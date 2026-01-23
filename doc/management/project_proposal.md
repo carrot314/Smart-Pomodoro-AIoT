@@ -177,28 +177,29 @@ stateDiagram-v2
 gantt
     title AIoT 番茄鐘開發進度表
     dateFormat  YYYY-MM-DD
+
     section 基礎設施
-    環境搭建(RPi/Django/Docker)   :a1, 2026-03-01, 3d
-    設備發現(UDP廣播)開發         :a2, after a1, 3d
+    環境搭建(RPi/Django/Docker)   :a1, 2026-01-23, 5d
+    設備發現(UDP廣播)開發         :a2, after a1, 5d
 
     section 物聯網端 (ESP32)
-    MicroPython 番茄鐘邏輯        :b1, 2026-03-05, 5d
-    WebSocket 客戶端實現          :b2, after b1, 4d
-    斷網緩存與同步機制            :b3, after b2, 3d
+    MicroPython 番茄鐘邏輯        :b1, after a2, 7d
+    WebSocket 客戶端實現          :b2, after b1, 6d
+    %% 春節假期 (2/15-2/22) 暫停任務
+    斷網緩存與同步機制            :b3, 2026-02-23, 7d
 
     section 後端核心 (Django)
-    數據模型與 REST API           :c1, 2026-03-05, 5d
-    Channels WebSocket 服務       :c2, after c1, 5d
+    數據模型與 REST API           :c1, 2026-02-23, 11d
+    Channels WebSocket 服務       :c2, after c1, 10d
 
     section AI 整合
-    ESP32-CAM 串流調試            :d1, 2026-03-20, 3d
-    MediaPipe 接入與邏輯判斷      :d2, after d1, 5d
-    LLM 本地部署與 Prompt 調優    :d3, after d2, 4d
+    ESP32-CAM 串流調試            :d1, after c2, 5d
+    MediaPipe 接入與邏輯判斷      :d2, after d1, 10d
+    LLM 本地部署與 Prompt 調優    :d3, after d2, 7d
 
     section 前端與聯調
-    React 儀表板開發              :e1, 2026-03-25, 7d
-    全系統聯調與測試              :e2, after e1, 5d
-
+    React 儀表板開發              :e1, after d3, 12d
+    全系統聯調與測試              :e2, after e1, 12d
 ```
 
 ## 8. 預期成果
