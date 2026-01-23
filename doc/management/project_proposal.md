@@ -179,8 +179,8 @@ gantt
     dateFormat  YYYY-MM-DD
 
     section 基礎設施
-    環境搭建(RPi/Django/Docker)   :a1, 2026-01-23, 5d
-    設備發現(UDP廣播)開發         :a2, after a1, 5d
+    環境搭建   :a1, 2026-01-23, 5d
+    設備發現開發         :a2, after a1, 5d
 
     section 物聯網端 (ESP32)
     MicroPython 番茄鐘邏輯        :b1, after a2, 7d
@@ -194,8 +194,8 @@ gantt
 
     section AI 整合
     ESP32-CAM 串流調試            :d1, after c2, 5d
-    MediaPipe 接入與邏輯判斷      :d2, after d1, 10d
-    LLM 本地部署與 Prompt 調優    :d3, after d2, 7d
+    MediaPipe 接入      :d2, after d1, 10d
+    LLM 本地部署    :d3, after d2, 7d
 
     section 前端與聯調
     React 儀表板開發              :e1, after d3, 12d
