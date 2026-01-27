@@ -89,6 +89,11 @@
 ```mermaid
 graph LR
     %% =======================
+    %% 全局設定：讓線條變圓滑，避免雜亂折線
+    %% =======================
+    linkStyle default interpolation basis
+
+    %% =======================
     %% Actors (行動者)
     %% =======================
     User((👤 使用者<br>Primary Actor))
@@ -97,70 +102,86 @@ graph LR
     %% =======================
     %% System Boundary (系統邊界)
     %% =======================
-    subgraph "智慧番茄鐘服務平台 (Raspberry Pi Core)"
-        direction TB
+    subgraph System ["智慧番茄鐘服務平台 (Raspberry Pi Core)"]
+        direction TB %% 強制系統內部由上而下排列
 
-        subgraph "1. 帳戶與計劃"
+        %% --- Group 1: 純 Web 功能 (靠近上層) ---
+        subgraph Group_Web ["🌐 Web 端功能 (帳戶 & 數據)"]
+            direction TB
             UC01([UC01 註冊與登入])
             UC02([UC02 自定義計劃])
-        end
-
-        subgraph "2. 專注執行"
-            UC03([UC03 本地啟動計時])
-            UC04([UC04 手動控制])
-            UC05([UC05 啟動智能專注])
-            UC06([UC06 疲勞自動暫停])
-        end
-
-        subgraph "3. 數據洞察"
             UC07([UC07 查看儀表板])
             UC08([UC08 AI 學習建議])
+            
+            %% 排版微調：讓 UC01/02 在 UC07/08 上面
+            UC01 ~~~ UC07
         end
 
-        subgraph "4. 設備連接 (Infra)"
-            UC09([UC09 設備自動發現])
-            UC10([UC10 離線數據同步])
+        %% --- Group 2: IoT 核心功能 (靠近下層) ---
+        subgraph Group_IoT ["⚙️ IoT 端功能 (專注 & 維運)"]
+            direction TB
+            
+            subgraph Focus ["專注執行模組"]
+                UC03([UC03 本地啟動計時])
+                UC04([UC04 手動控制])
+                UC05([UC05 啟動智能專注])
+                UC06([UC06 疲勞自動暫停])
+            end
+
+            subgraph Infra ["底層連接模組"]
+                UC09([UC09 設備自動發現])
+                UC10([UC10 離線數據同步])
+            end
         end
     end
+
+    %% =======================
+    %% 排版錨點 (Invisible Links)
+    %% 用來固定模組的上下順序，防止亂跑
+    %% =======================
+    Group_Web ~~~ Group_IoT
 
     %% =======================
     %% Relationships (關聯)
     %% =======================
 
-    %% --- User (左側主動發起) ---
+    %% --- User (左側連入) ---
+    %% 連接到 Web 功能
     User --> UC01
     User --> UC02
+    User --> UC07
+    User --> UC08
+    %% 連接到 IoT 功能
     User --> UC03
     User --> UC04
     User --> UC05
-    User --> UC07
-    User --> UC08
 
-    %% --- Device (右側外部設備接入) ---
-    %% 設備主動發起廣播尋找 Server
+    %% --- Device (右側連入 - 只集中在下方) ---
     Device --> UC09
-    %% 設備主動上傳離線數據
     Device --> UC10
-    %% 設備參與智能專注 (作為影像提供者與指令接收者)
     Device -.-> UC05
 
-    %% --- Internal Logic (內部邏輯關係) ---
-    
-    %% UC06 是 UC05 的擴充：在專注過程中，如果偵測到疲勞，則觸發暫停
-    UC06 -.->|<<extend>><br>偵測到疲勞/離席| UC05
+    %% --- Internal Logic (內部擴充) ---
+    UC06 -.->|"&lt;&lt;extend&gt;&gt;<br>疲勞/離席"| UC05
 
     %% =======================
-    %% Styling (樣式)
+    %% Styling (樣式優化)
     %% =======================
-    classDef actor fill:#2d2d2d,stroke:#fff,stroke-width:2px,color:#fff;
-    classDef web fill:#e1f5fe,stroke:#0277bd,stroke-width:1px,color:#000;
-    classDef iot fill:#fff3e0,stroke:#ef6c00,stroke-width:1px,color:#000;
-    classDef sys fill:#e8f5e9,stroke:#2e7d32,stroke-width:1px,color:#000;
+    classDef actor fill:#333,stroke:#fff,stroke-width:2px,color:#fff;
+    classDef web fill:#e3f2fd,stroke:#1565c0,stroke-width:1px,color:#0d47a1;
+    classDef iot fill:#fff3e0,stroke:#e65100,stroke-width:1px,color:#bf360c;
+    classDef sys fill:#f1f8e9,stroke:#33691e,stroke-width:1px,color:#1b5e20;
+    classDef infra fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px,color:#4a148c;
 
     class User,Device actor;
     class UC01,UC02,UC07,UC08 web;
     class UC03,UC04,UC05,UC06 iot;
-    class UC09,UC10 sys;
+    class UC09,UC10 infra;
+    
+    %% 設定系統邊界樣式，讓背景乾淨一點
+    style System fill:#fafafa,stroke:#666,stroke-width:2px,stroke-dasharray: 5 5
+    style Group_Web fill:#fff,stroke:none
+    style Group_IoT fill:#fff,stroke:none
 ```
 
 ### 3.3 核心功能詳細規格 (Core Function Details)
