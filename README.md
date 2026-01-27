@@ -85,9 +85,4 @@ graph TD
 
 ## 👥 項目團隊
 
-- **負責人**: 胡宇頡, 俞沛辰, 陳芷渝
-- **日期**: 2026 年 1 月
-
----
-
-_Created by Agent:Antigravity based on project documentation._
+- **負責人**: 胡宇頡, 俞沛辰, 陳芷渝, 林郁荃
