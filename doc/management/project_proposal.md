@@ -13,6 +13,9 @@
 3. [系統功能與使用者案例 (System Functions & Use Cases)](#3-系統功能與使用者案例-system-functions--use-cases)
     - [3.1 使用者案例列表 (Use Case List)](#31-使用者案例列表-use-case-list)
     - [3.2 系統功能架構圖 (Use Case Diagram)](#32-系統功能架構圖-use-case-diagram)
+        - [3.2.1 系統全景視圖 (System Context View)](#321-系統全景視圖-system-context-view)
+        - [3.2.2 使用者互動視圖 (User Interaction View)](#322-使用者互動視圖-user-interaction-view)
+        - [3.2.3 IoT 自動化視圖 (IoT Automation View)](#323-iot-自動化視圖-iot-automation-view)
     - [3.3 核心功能詳細規格 (Core Function Details)](#33-核心功能詳細規格-core-function-details)
 4. [系統架構設計](#4-系統架構設計)
     - [4.1 系統拓撲圖 (System Topology)](#41-系統拓撲圖-system-topology)
@@ -43,8 +46,6 @@
 2.  **實現閉環的專注力監測：** 通過 ESP32-CAM 與樹莓派後端聯動，利用 MediaPipe 實時檢測用戶疲勞/離席狀態，並自動控制計時器暫停/繼續。
 3.  **搭建本地化數據中心：** 利用樹莓派 5 作為邊緣服務器，部署 Django 後端與輕量化 LLM，保障數據隱私並提供智能分析。
 4.  **現代化前端展示：** 使用 React 開發響應式儀表板，展示學習曲線與 AI 建議。
-
-<div style="page-break-after: always;"></div>
 
 ## 3. 系統功能與使用者案例 (System Functions & Use Cases)
 
@@ -85,6 +86,12 @@
 | **UC10** | **離線數據同步** | IoT 設備 (ESP32) | 網絡恢復後，自動將離線期間存儲在本地的專注記錄上傳至服務器。 | Connected     |
 
 ### 3.2 系統功能架構圖 (Use Case Diagram)
+
+本章節透過三張不同視角的架構圖，分別從系統邊界、使用者互動以及 IoT 自動化邏輯來闡述功能運作。
+
+#### 3.2.1 系統全景視圖 (System Context View)
+
+此視圖展示了系統的整體邊界與模組劃分，區分了 Web 端功能群與 IoT 端功能群。
 
 ```mermaid
 graph LR
@@ -183,18 +190,133 @@ graph LR
     style Group_Web fill:#fff,stroke:none
     style Group_IoT fill:#fff,stroke:none
 ```
+<div style="page-break-after: always;"></div>
+
+#### 3.2.2 使用者互動視圖 (User Interaction View)
+
+此視圖聚焦於使用者 (User) 與系統各項功能的直接互動關係，略去底層 IoT 細節。
+
+```mermaid
+graph LR
+    %% 全局設定
+    linkStyle default interpolation basis
+
+    User((👤 使用者))
+
+    subgraph "前端與業務邏輯 (Web & Logic)"
+        direction TB
+        
+        subgraph "帳戶與數據"
+            UC01([UC01 註冊與登入])
+            UC02([UC02 自定義計劃])
+            UC07([UC07 查看儀表板])
+            UC08([UC08 獲取 AI 建議])
+        end
+
+        subgraph "實體操作"
+            UC03([UC03 本地啟動計時])
+            UC04([UC04 手動控制])
+            UC05([UC05 啟動智能專注])
+        end
+    end
+
+    %% 連線
+    User --> UC01
+    User --> UC02
+    User --> UC07
+    User --> UC08
+    User --> UC03
+    User --> UC04
+    User --> UC05
+
+    %% 樣式
+    classDef actor fill:#333,stroke:#fff,stroke-width:2px,color:#fff;
+    classDef web fill:#e3f2fd,stroke:#1565c0,stroke-width:1px,color:#0d47a1;
+    classDef iot fill:#fff3e0,stroke:#e65100,stroke-width:1px,color:#bf360c;
+
+    class User actor;
+    class UC01,UC02,UC07,UC08 web;
+    class UC03,UC04,UC05 iot;
+
+```
+
+<div style="page-break-after: always;"></div>
+
+#### 3.2.3 IoT 自動化視圖 (IoT Automation View)
+
+此視圖展示了 IoT 設備如何與後端系統協作，以及 AI 監測的自動化流程。
+
+```mermaid
+graph LR
+    %% 全局設定
+    linkStyle default interpolation basis
+
+    Device((📟 IoT 設備<br>ESP32/Cam))
+
+    subgraph "邊緣計算服務 (Edge Server)"
+        direction TB
+        
+        subgraph "連接與維運"
+            UC09([UC09 設備自動接入])
+            UC10([UC10 離線數據同步])
+        end
+
+        subgraph "AI 智能監測"
+            UC05_Sys([UC05 智能專注數據流])
+            UC06([UC06 疲勞自動暫停])
+        end
+    end
+
+    %% 連線
+    Device --> UC09
+    Device --> UC10
+    Device -.-> UC05_Sys
+
+    %% 內部邏輯
+    UC06 -.->|"&lt;&lt;extend&gt;&gt;<br>疲勞/離席"| UC05_Sys
+
+    %% 樣式
+    classDef device fill:#546e7a,stroke:#fff,stroke-width:2px,color:#fff;
+    classDef infra fill:#f3e5f5,stroke:#7b1fa2,stroke-width:1px,color:#4a148c;
+    classDef ai fill:#e0f2f1,stroke:#00695c,stroke-width:1px,color:#004d40;
+
+    class Device device;
+    class UC09,UC10 infra;
+    class UC05_Sys,UC06 ai;
+```
+
+<div style="page-break-after: always;"></div>
 
 ### 3.3 核心功能詳細規格 (Core Function Details)
 
+**UC01：使用者註冊與登入**
+
+| UC01 使用者註冊與登入 |
+| :----------------------------------------------------------- |
+| **行為者** : 使用者<br><br>**目標** : 讓使用者能建立並驗證個人身分，安全地存取與保存其專注紀錄、個人化設定與AI分析結果。<br><br>**使用模式** : Online<br><br>**前置條件** :<br>1. 使用者可正常存取前端網頁介面。<br>2. 後端 Django 認證服務正常運作。<br>3. 系統處於 Online 模式。<br><br>**後置條件** :<br>1. 使用者成功登入系統。<br>2. 系統建立使用者會議。<br>3. 使用者可存取個人化功能。<br><br>**主要流程**<br>1. 使用者開啟系統前端登入頁面。<br>2. 使用者輸入帳號與密碼。<br>3. 系統將登入資訊送至後端進行驗證。<br>4. 後端驗證成功後回傳認證結果（Token / Session）。<br>5. 使用者成功進入系統首頁或個人儀表板。<br><br>**例外流程**<br>- **A1: 新使用者註冊**<br> 1. 使用者選擇「註冊帳戶」。<br> 2. 輸入必要資訊（帳號、密碼等）。<br> 3. 系統建立新使用者資料。<br> 4. 自動登入並導向首頁。<br><br>- **A2: 登入失敗**<br> 1. 若帳號或密碼錯誤，系統提示錯誤訊息並要求重新輸入。 |
+
+<div style="page-break-after: always;"></div>
+
+**UC04：手動控制計時**
+
+| UC04 手動控制計時 |
+| :----------------------------------------------------------- |
+| **行為者** : 使用者<br><br>**目標** : 使用者透過 ESP32 實體按鈕，手動控制番茄鐘的暫停、繼續或重置，以因應臨時狀況或個人需求。<br><br>**使用模式** : Standalone（可支援 Connected）<br><br>**前置條件** :<br>1. ESP32 番茄鐘裝置已啟動。<br>2. 當前存在一個進行中的計時狀態。<br>3. 系統可在獨立式(Standalone)或連線式(Connected)模式下運作。<br><br>**後置條件** :<br>1. 計時器狀態依使用者操作更新（暫停／繼續／重置）。<br>2. Connected 模式，狀態同步回後端系統。<br><br>**主要流程**<br>1. 使用者在 **ESP32實體主控按鈕** 啟動番茄鐘計時。<br>2. ESP32 依按鍵事件判斷操作類型。<br>3. 系統執行對應動作：<br> - 暫停當前倒數<br> - 繼續計時<br> - 重置並回到初始狀態<br>4. 裝置更新顯示狀態與提示音效。<br><br>**替代流程**<br>- **A1: 重置計時**<br> 1. 使用者長按按鈕，系統立即終止本輪番茄鐘並清空暫存時間。<br><br>- **A2: Connected 模式同步**<br> 1. 全雙工(WebSocket連線存在)，ESP32 同步傳送狀態變更至後端。<br><br>**特殊需求**<br>1. 操作需具備低延遲（即時回應）。<br>2. 不依賴網路連線即可正常運作。 |
+
+<div style="page-break-after: always;"></div>
 **UC05 & UC06：智能專注與監測**
 
 | UC5 啟動智能專注                                             |
 | :----------------------------------------------------------- |
 | **行為者** : 使用者、ESP32 主控、ESP32-CAM<br><br>**目標** : 啟動計時的同時，同步開啟視覺監測並確保數據流穩定傳輸。<br><br/>**前置條件** :<br>1. 使用者已在系統中配置過 ESP32 主控 與 ESP32-CAM。<br>2. 樹莓伺服器（Daphne/Django）運行中。<br>3. ESP32 與 CAM 已透過 UDP 廣播獲取 樹莓派後端 地址,並回傳自己 IP 位址至 Django 後端。<br><br>**結束狀態** : <br/>ESP32 開始倒計時，且 Django 後端收到來自 MediaPipe 的實時狀態反饋。<br><br>**主要流程**<br>1. 使用者在 **ESP32 主控** 啟動番茄鐘計時。<br>2. **ESP32 主控** 向 **Django 後端** 發送請求開始計時申請。<br>3. **Django 後端** 向 **ESP32-CAM** 發送喚醒指令（透過已建立的連線或 API）。<br>4. **ESP32-CAM** 開始推送 MJPEG 影像流至 **RPi 視覺服務 (MediaPipe)**。<br>5. **RPi 視覺服務 (MediaPipe)** 確認辨識到人臉關鍵點後，向後端發送「Ready」信號。<br>6. **Django 後端** 透過 WebSocket 指令通知 **ESP32 主控**。<br>7. **ESP32 主控** 啟動倒計時，並開啟 LED/螢幕提示進入監測狀態。<br><br>**例外流程**<br>- **E1: 影像流中斷或無法啟動**<br> 1. **Django 後端**檢測到無法連接到 **ESP32-CAM**，或無法獲取影像。<br> 2. **Django 後端**推送錯誤訊息至前端頁面或ESP32主控。<br> 3. **使用者選擇：**<br> (a) **降級執行：** 略過影像監測，轉為一般計時模式。<br> (b) **等待重連：** 等待ESP32-CAM重新連線。<br> (c) **中斷計時：** 中斷本次計時。<br><br>- **E2: MediaPipe 無法辨識使用者（環境過暗或無人）**<br> 1. **MediaPipe** 反饋 `NO_FACE_DETECTED` 給後端。<br> 2. **Django 後端**推送錯誤訊息至前端頁面或ESP32主控。<br> 3. **使用者選擇：**<br> (a) **降級執行：** 略過影像監測，轉為一般計時模式。<br> (b) **自行校正：** 調整攝像位置或環境等待MediaPipe辨識到使用者。<br> (c) **中斷計時：** 中斷本次計時。 |
 
+<div style="page-break-after: always;"></div>
+
 | UC06 疲勞檢測自動暫停                                        |
 | :----------------------------------------------------------- |
 | **行為者:** 系統 (AI) + IoT 設備<br>**目標:** 當檢測到疲勞或離席時，自動掛起計時並提醒用戶，待狀態恢復後自動繼續。<br><br>**前置條件:**<br>1. 已通過 UC05 啟動智能專注模式，WebSocket 連線正常。<br>2. 影像流正持續傳輸至 MediaPipe 服務。<br><br>**結束狀態:**<br>系統恢復計時，或因異常持續過久而終止本次專注。<br><br>**主要流程:**<br>1. **MediaPipe** 辨識到使用者閉眼、低頭或離席狀態。<br>2. **MediaPipe** 持續追蹤，確認該異常狀態超過 **5秒**。<br>3. **Django 後端** 接收到異常信號，記錄該異常事件至資料庫。<br>4. **Django 後端** 向 **ESP32 主控** 發送指令。<br>5. **ESP32 主控** 停止倒計時，通過蜂鳴器或其它外設提示使用者。<br>6. **MediaPipe** 檢測到使用者恢復專注狀態（睜眼且位於畫面中心）。<br>7. **Django 後端** 確認正常狀態持續超過 **5秒**（避免瞬時誤判）。<br>8. **Django 後端** 向 **ESP32 主控** 發送指令。<br>9. **ESP32 主控** 恢復倒計時。<br><br>**例外流程**<br>- **E1: 異常狀態持續過長（例如離席超過 10 分鐘）**<br><br>1. **Django 後端** 判定該次番茄鐘無效。<br>2. 發送指令關閉 **ESP32-CAM** 影像流以省電。<br>3. 自動結束本次專注 session 並標記為「未完成」。<br><br>- **E2: 暫停期間 WebSocket 斷線**<br>1. **ESP32 主控** 檢測到 Heartbeat 遺失。<br>2. 自動轉入「UC10 離線數據同步」模式，保存當前計時進度。 |
+
+<div style="page-break-after: always;"></div>
 
 **UC07 & UC08：數據展示與 AI 分析**
 
@@ -202,11 +324,15 @@ graph LR
 | :----------------------------------------------------------- |
 | **行為者** : 使用者<br><br>**目標** : 透過視覺化圖表，直觀掌握歷史專注數據、疲勞頻率及效率趨勢。<br><br>**使用模式** : Online (連接 Django + React)<br><br>**前置條件** :<br>1. 使用者已完成註冊與登入 (UC01)。<br>2. 系統已累積歷史資料：包括基礎計時資料 (UC03) 及 AI 監測產生的疲勞事件記錄 (UC06)。<br>3. 後端服務 (Django/Daphne) 運行中。<br><br>**主要流程**<br>1. **使用者** 在 React 網頁端進入「專注報告」頁面發起請求。<br>2. **前端** 透過 REST API 向 Django 發送請求。<br>3. **Django 後端** 根據 `user_id` 從資料庫檢索 `FocusSession` 與 `FatigueEvent`。<br>4. **Django 後端** 處理數據（時長統計、效率映射、趨勢分析）並返回 JSON 格式數據。<br>5. **前端** 接收數據並渲染視覺化圖表（柱狀圖、效率曲線、熱圖）。<br>6. **使用者** 互動切換時間範圍（日/週/月）查看不同維度的分析。<br><br>**例外流程**<br>- **E1: 無數據狀態**<br> 1. 若為新用戶或無完成記錄。<br> 2. 系統顯示「尚未有記錄，快啟動你的第一個番茄鐘吧！」並引導至主頁面。<br><br>- **E2: 數據同步延遲**<br> 1. 若 ESP32 剛完成離線模式 (UC10) 的同步。<br> 2. 儀表板需點擊「重新整理」以獲取最新上傳的資料。 |
 
+<div style="page-break-after: always;"></div>
+
 | UC08 獲取 AI 學習建議                                        |
 | :----------------------------------------------------------- |
 | **行為者** : 使用者、系統 (Ollama LLM)<br><br>**目標** : 基於數據分析結果，由本地 AI 模型生成可落實的專注改進建議。<br><br>**使用模式** : Connected (需 RPi 運行的 Ollama 服務)<br><br>**前置條件** :<br>1. 符合 UC07 的資料基礎。<br>2. RPi 上的 Ollama 服務已啟動並掛載對應模型（如 Llama 3 或 Phi-3）。<br><br>**後置條件** :<br>使用者可根據 AI 建議，前往 UC02 調整其「自定義專注計劃」。<br><br>**主要流程**<br>1. **使用者** 在儀表板點擊「生成 AI 專注診斷」。<br>2. **Django 後端** 將最近 7 天的數據轉化為特徵文字。<br>3. **系統** 將特徵文字與預設指令 (Prompt) 合併。<br>4. **Django 後端** 透過 API 調用本地 Ollama 獲取分析文本。<br>5. **Django 後端** 接收 AI 返回的 Markdown 文字串並存入緩存。<br>6. **前端** 以「AI 導師的話」卡片展示診斷內容（專注力評級、具體建議、休息提醒）。<br><br>**例外流程**<br>- **E1: AI 服務逾時/未響應**<br> 1. **Django** 檢測到 Ollama 請求失敗。<br> 2. 系統切換至「基於規則的靜態建議」，確保用戶依然獲得基本的反饋。<br> 3. 提示用戶：「AI 深度分析服務忙碌中，當前顯示基礎建議」。<br><br>- **E2: 數據樣本過少**<br> 1. 若 Session 數量 < 3。<br> 2. AI 將返回「我還不夠了解你，請多進行幾次專注以便我給出精確建議」。 |
 
-| UC09 設備註冊與接入 (Device Registration & Access) 06|
+<div style="page-break-after: always;"></div>
+
+| UC09 設備註冊與接入 (Device Registration & Access) |
 | :--- |
 | **行為者** : IoT 設備 (ESP32)<br><br>**目標** : 設備啟動時自動探索伺服器並建立連線；若無法連線則自動切換至離線運作模式。<br><br>**前置條件** :<br>1. IoT 設備已上電啟動。<br>2. **(僅連線模式)** IoT 設備與核心服務平台 (RPi) 位於同一區域網路 (LAN) 下且無客戶端隔離。<br><br>**結束狀態** : <br/>**情況 A (在家/連線):** 建立 WebSocket 連線，同步伺服器時間與狀態，進入「在線模式 (Online)」。<br>**情況 B (外出/離線):** 無法連接伺服器，使用本地 RTC 計時，進入「離線模式 (Offline)」。<br><br>**主要流程 (在家/連線模式)**<br>1. **IoT 設備** 啟動或重連時，向 LAN 發送 UDP 廣播封包（含握手請求）。<br>2. **Django 後端** 監聽到廣播，驗證格式後回傳 Server IP 與 Port。<br>3. **IoT 設備** 收到 IP 後，向 **Django 後端** 發起 WebSocket 連線請求。<br>4. **Django 後端** 驗證設備 Token 或 ID 有效性。<br>5. **Django 後端** 接受連線，並將當前計時狀態（剩餘時間/暫停中）推播給設備。<br>6. **IoT 設備** 更新本地顯示器，進入 **「在線模式 (Online)」**，啟用 AI 影像傳輸功能。<br><br>**例外流程 (外出/離線模式)**<br>- **E1: 服務器無回應 (外出或網路不通)**<br> 1. **IoT 設備** 在 5 秒內未收到 Server IP 回應（判斷為外出或 Server 未開啟）。<br> 2. **IoT 設備** 自動切換至 **「離線模式 (Offline)」**。<br> 3. **IoT 設備** 停用 AI 影像傳輸功能（節省電力與頻寬）。<br> 4. **IoT 設備** 啟用 Flash 本地存儲功能，準備記錄接下來的專注數據。<br> 5. **IoT 設備** 在背景啟動定時器，每隔 60 秒嘗試發送一次廣播（以便回家時自動重連）。<br><br>- **E2: 身份驗證失敗 (Auth Failed)**<br> 1. **Django 後端** 判定設備 ID 無效或被封鎖，拒絕連線 (HTTP 403)。<br> 2. **IoT 設備** 亮起錯誤指示燈 (Error LED) 並停止重試，等待人工排查。 |
 
@@ -252,7 +378,6 @@ graph TD
     %% 服務發現
     Django -. "UDP Broadcast (IP廣播)" .-> ESP32
     Django -. "UDP Broadcast (IP廣播)" .-> CAM
-
 ```
 
 <div style="page-break-after: always;"></div>
@@ -319,8 +444,9 @@ sequenceDiagram
             ESP->>ESP: 恢復計時
         end
     end
-
 ```
+
+<div style="page-break-after: always;"></div>
 
 ### 6.3 數據同步策略 (Offline-First)
 
@@ -328,23 +454,29 @@ ESP32 具備本地緩存能力，確保網絡波動不丟失學習記錄。
 
 ```mermaid
 stateDiagram-v2
-    [*] --> Idle
+    direction LR
+    %% 設定方向為左右，視覺上更流暢
 
-    state "離線運行模式" as Offline {
-        TimerRunning --> CacheData: 番茄鐘結束
-        CacheData --> TimerRunning: 新週期開始
+    state "💾 離線模式 (Offline)" as Offline {
+        Running: 計時進行中
+        Cache: 寫入 Flash 緩存
+        
+        Running --> Cache: 週期結束
+        Cache --> Running: 開始新週期
     }
 
-    state "在線同步模式" as Online {
-        ConnectServer --> UploadQueue: 檢測緩存隊列
-        UploadQueue --> ClearCache: 服務器確認收到 (HTTP 201)
-        ClearCache --> SyncTime: 同步服務器時間
+    state "☁️ 在線同步 (Online Sync)" as Online {
+        Idle: 等待 / 心跳維持
+        Upload: 隊列上傳 & 時間校正
+        
+        Idle --> Upload: 檢測到緩存
+        Upload --> Idle: 同步完成
     }
 
-    Idle --> Offline: 網絡斷開
-    Offline --> Online: 網絡恢復 (收到UDP廣播)
-    Online --> Offline: 連接超時
-
+    %% 狀態切換
+    [*] --> Offline
+    Offline --> Online: 網絡恢復 (UDP廣播)
+    Online --> Offline: 連線中斷 / 超時
 ```
 
 <div style="page-break-after: always;"></div>
@@ -360,8 +492,6 @@ stateDiagram-v2
 
 - **Django Channels：** 使用 ASGI 異步服務器，能夠輕鬆處理 ESP32 的長連接心跳，延遲可控制在 100ms 級別。
 - **MicroPython：** 利用 `uasyncio` 可實現非阻塞編程，確保在計時的同時能夠響應 WebSocket 暫停指令。
-
-<div style="page-break-after: always;"></div>
 
 ## 8. 項目開發計劃 (Roadmap)
 
@@ -393,8 +523,6 @@ gantt
     React 儀表板開發              :e1, after d3, 12d
     全系統聯調與測試              :e2, after e1, 12d
 ```
-
-<div style="page-break-after: always;"></div>
 
 ## 9. 預期成果
 
