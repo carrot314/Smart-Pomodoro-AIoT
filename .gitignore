@@ -1,5 +1,6 @@
 個人資料/
 .agent/
+pyrightconfig.json
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
