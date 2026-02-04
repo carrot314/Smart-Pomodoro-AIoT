@@ -1,18 +1,17 @@
 [project]
 name = "vision-utils"
 version = "0.1.0"
-description = ""
+description = "Vision utility functions for smart pomodoro"
 authors = [
-    {name = "carrot-pea",email = "carrotpea0810@gmail.com"}
+    {name = "carrot-pea", email = "carrotpea0810@gmail.com"}
 ]
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    # 如果這裡會用到 OpenCV 或 numpy，建議寫在這裡
+    # "opencv-python>=4.8.0",
 ]
 
-[tool.poetry]
-packages = [{include = "vision_utils", from = "src"}]
-
 [build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"

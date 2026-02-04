@@ -1,18 +1,17 @@
 [project]
 name = "pomodoro"
 version = "0.1.0"
-description = ""
+description = "Core pomodoro logic module"
 authors = [
-    {name = "carrot-pea",email = "carrotpea0810@gmail.com"}
+    {name = "carrot-pea", email = "carrotpea0810@gmail.com"}
 ]
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    # 如果這個模組未來有用到特定套件（例如 pydantic），請寫在這裡
 ]
 
-[tool.poetry]
-packages = [{include = "pomodoro", from = "src"}]
-
 [build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
-build-backend = "poetry.core.masonry.api"
+# 建議換成 hatchling，這是 uv 預設且最推薦的輕量後端
+requires = ["hatchling"]
+build-backend = "hatchling.build"
