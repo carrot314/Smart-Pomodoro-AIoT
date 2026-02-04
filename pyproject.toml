@@ -1,36 +1,31 @@
 [project]
-name = "smart-pomodoro"
+name = "smart-pomodoro-root"                      # 改個名字以示區別
 version = "0.1.0"
-description = ""
-authors = [{ name = "carrot-pea", email = "carrotpea0810@gmail.com" }]
-readme = "README.md"
+description = "Root workspace for smart-pomodoro"
 requires-python = ">=3.12,<3.13"
+dependencies = ["pomodoro", "vision-utils"]       # 根目錄可以不放依賴，或只放全局工具
 
-dependencies = ["django (>=5.2.10,<6.0.0)"]
+[tool.uv]
+package = false
+workspace = { members = ["libs/*", "backend"] }
+
+[tool.uv.sources]
+pomodoro = { workspace = true }
+vision-utils = { workspace = true }
 
 [build-system]
-requires = ["poetry-core>=2.0.0,<3.0.0"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
 
-[tool.poetry]
-package-mode = false
-
-[tool.poetry.dependencies]
-pomodoro = { path = "./libs/pomodoro", develop = true }
-vision-utils = { path = "./libs/vision_utils", develop = true }
-
-
+# --- 以下保留你優秀的 Ruff 配置 ---
 [tool.ruff]
-line-length = 88
+line-length = 100
 target-version = "py312"
 
 [tool.ruff.lint]
-# 啟用 Django 相關插件規則 (DJ)
-# 加入 N (命名規範) 和 UP (語法升級) 對 Django 專案也很有幫助
 select = ["E", "F", "I", "DJ", "N", "UP"]
 
 [tool.ruff.lint.isort]
-# 讓 Django 相關的 import 放在一起
 known-first-party = ["apps", "pomodoro", "vision_utils"]
 section-order = [
     "future",
@@ -41,10 +36,8 @@ section-order = [
 ]
 
 [tool.ruff.lint.per-file-ignores]
-# settings.py 經常有未使用的導入或隱式導入，可以適度放寬
 "**/settings.py" = ["F401", "F403", "E501"]
-# 遷移文件不需要檢查太嚴格
 "**/migrations/*" = ["E501"]
 
 [dependency-groups]
-dev = ["django-stubs (>=5.2.9,<6.0.0)"]
+dev = ["django-stubs (>=5.2.9,<6.0.0)", "pytest>=8.0.0"]
