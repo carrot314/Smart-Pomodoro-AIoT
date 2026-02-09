@@ -83,6 +83,20 @@ graph TD
 4.  **AI 整合**: MediaPipe 串流對接與 LLM 本地部署。
 5.  **前端聯調**: React 儀表板開發與全系統測試。
 
+## 📂 文檔索引 (Documentation)
+
+### 📊 管理文檔 (Management)
+- [開發規範指南](docs/management/development_guidelines.md): 定義項目的代碼風格、命名規範與 Git 協作流程。
+- [項目提案書](docs/management/project_proposal.md): 完整的項目背景、Use Cases 詳細定義與系統架構設計。
+- [項目大綱](docs/management/project_outline.md): 項目核心結構與初期規劃。
+
+### 📝 需求分析 (Requirements)
+- [功能分析](docs/requirements/feature_analysis.md): 系統各模塊的功能點詳解。
+
+### 🔬 技術研究 (Research)
+- [Django Channels 研究](docs/research/django_channels.md): 基於 WebSocket 的實時通訊方案調研。
+- [UDP 設備發現](docs/research/udp_discovery.md): 實現 IoT 設備自動發現與配對的技術細節。
+
 ## 👥 項目團隊
 
 - **負責人**: 胡宇頡, 俞沛辰, 陳芷渝, 林郁荃
