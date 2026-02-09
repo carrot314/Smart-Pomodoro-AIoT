@@ -1,3 +1,3 @@
-# core.py 存放主要的對外類別
+# core.py 存放狀態機邏輯
 class PomodoroTimer:
     pass
