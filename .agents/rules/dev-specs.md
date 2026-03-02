@@ -33,17 +33,17 @@ trigger: always_on
 
 ```python
 def calculate_area(length: float, width: float) -> float:
-    """計算矩形的面積。
+    """計算矩形的面積
 
     Args:
-        length (float): 矩形的長度。
-        width (float): 矩形的寬度。
+        length (float): 矩形的長度
+        width (float): 矩形的寬度
 
     Returns:
-        float: 計算出的面積。
+        float: 計算出的面積
 
     Raises:
-        ValueError: 如果長度或寬度為負數。
+        ValueError: 如果長度或寬度為負數
     """
     if length < 0 or width < 0:
         raise ValueError("Dimensions must be non-negative.")
