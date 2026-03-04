@@ -74,6 +74,7 @@ class User:
 def process_users(users: List[User]) -> None:
     for user in users:
         print(user.get_display_name())
+```
 
 ## 四. 待辦事項與標註規範 (TODO Tree)
 為了方便追蹤與管理代碼中的待辦事項、已知問題與架構構想，專案統一使用 **TODO Tree** (例如 VS Code 擴充套件) 進行標註管理。請在註解中依照以下情境使用對應的標籤：
