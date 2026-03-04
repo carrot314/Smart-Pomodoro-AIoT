@@ -5,6 +5,8 @@
 透過非同步事件佇列與倒數計時迴圈，實現了雙層決策機制的狀態切換。
 """
 
+# XXX: 我靠你個傻逼東西忘記返回子狀態機的狀態了!
+
 import asyncio
 import time
 
@@ -92,7 +94,8 @@ class PomodoroTimer:
             None
         """
         await self.event_queue.put((event, msg))
-        # FUTURE: 為了提升正式環境的可維護性，建議使用標準庫 logging 模組替代 print，以便統一管理日誌輸出
+        # FUTURE: 為了提升正式環境的可維護性，建議使用標準庫 logging 模組
+        # 替代 print，以便統一管理日誌輸出
         print(f"[事件發送] 已將事件 '{event}' 送入狀態機")
 
     async def start(self, data: dict | None = None) -> None:
@@ -119,7 +122,7 @@ class PomodoroTimer:
         # 當主狀態機處於 WORK，且目標次數未滿時持續執行
         while (
             self.state == PomodoroState.WORK
-            and self.context["current_count"] < self.context["target_count"]
+            and self.context["current_count"] <= self.context["target_count"]
         ):
             # FUTURE: 似乎可以使用 asyncio.wait_for(..., timeout=1) 替代 get_nowait() 和 sleep(1)
             # 的輪詢模式，能進一步避免可能的延遲並提升響應時間
@@ -141,7 +144,7 @@ class PomodoroTimer:
                     session.transition(PomodoroSignal.NEXT, data)
                     
                     # 判斷是否已經達成使用者設定的目標次數，若達成則傳送停止訊號中止循環
-                    if self.context["current_count"] >= self.context["target_count"]:
+                    if self.context["current_count"] > self.context["target_count"]:
                         self._transition(PomodoroSignal.STOP)
 
     def _transition(self, signal: int, data: dict | None = None) -> None:
@@ -208,7 +211,8 @@ class PomodoroTimer:
         Returns:
             None
         """
-        # FUTURE: 當前暫停部分無需特殊操作，因為 while 迴圈會在狀態變更為 PAUSE 時結束倒數，預留後續如儲存中斷時間的擴充點
+        # FUTURE: 當前暫停部分無需特殊操作，因為 while 迴圈會在狀態變更為 PAUSE 時
+        # 結束倒數，預留後續如儲存中斷時間的擴充點
         pass
 
     def _to_idle(self, data: dict | None = None) -> None:
