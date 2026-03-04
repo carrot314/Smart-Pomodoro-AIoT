@@ -15,15 +15,15 @@ from .states import PomodoroSignal, PomodoroState
 # 初始番茄鐘的上下文屬性定義
 # 上下文 (Context) 用於在狀態流轉時保持資料的共享與持續性
 INIT_CONTEXT = {
-    "start_time": None,         # 記錄番茄鐘開始運行的 Unix 時間戳
-    "target_count": 4,          # 目標番茄鐘循環次數 (達標後會自動停止)
-    "current_count": 1,         # 目前正在進行的循環次數 (從 1 開始)
-    "learning_t": 25,           # 每次專注學習的時長 (單位: 分鐘)
-    "short_rest_t": 5,          # 每次短休息的時長 (單位: 分鐘)
-    "long_rest_t": 15,          # 每次長休息的時長 (單位: 分鐘)
-    "long_rest_interval": 4,    # 每經歷幾次學習後進入長休息 (預設為 4 次)
-    "countdown": 0,             # 當前狀態下的剩餘倒數計時 (單位: 秒)
-    "history": [],              # 用來追蹤狀態轉換的歷史紀錄列表
+    "start_time": None,  # 記錄番茄鐘開始運行的 Unix 時間戳
+    "target_count": 4,  # 目標番茄鐘循環次數 (達標後會自動停止)
+    "current_count": 1,  # 目前正在進行的循環次數 (從 1 開始)
+    "learning_t": 25,  # 每次專注學習的時長 (單位: 分鐘)
+    "short_rest_t": 5,  # 每次短休息的時長 (單位: 分鐘)
+    "long_rest_t": 15,  # 每次長休息的時長 (單位: 分鐘)
+    "long_rest_interval": 4,  # 每經歷幾次學習後進入長休息 (預設為 4 次)
+    "countdown": 0,  # 當前狀態下的剩餘倒數計時 (單位: 秒)
+    "history": [],  # 用來追蹤狀態轉換的歷史紀錄列表
 }
 
 
@@ -51,7 +51,7 @@ class PomodoroTimer:
         """
         # 如果沒有指定，預設狀態就是 IDLE (待機)
         self.state = PomodoroState.IDLE if init_state is None else init_state
-        
+
         # rules 定義了狀態轉換表 (Transitions)
         # 字典結構: { 目前狀態: { 觸發訊號: (目標狀態, 觸發時執行的回呼函數) } }
         self.rules = {
@@ -68,7 +68,7 @@ class PomodoroTimer:
                 PomodoroSignal.STOP: (PomodoroState.IDLE, self._to_idle),
             },
         }
-        
+
         # 設置上下文資料，若未提供則深拷貝 INIT_CONTEXT 並初始化開始時間
         if context is not None:
             self.context = context
@@ -76,9 +76,9 @@ class PomodoroTimer:
             self.context = INIT_CONTEXT.copy()
             if self.context["start_time"] is None:
                 self.context["start_time"] = time.time()
-                
+
         # 建立非同步佇列，作為外部事件傳遞進狀態機的通道
-        self.event_queue = asyncio.Queue()  
+        self.event_queue = asyncio.Queue()
 
     # TODO: 模板,待修改 (此處為統一對外的訊息發送接口)
     async def send_event(self, event: int, msg: str | None = None) -> None:
@@ -117,8 +117,8 @@ class PomodoroTimer:
         # 手動觸發從 IDLE 轉換為 WORK 狀態
         self._transition(PomodoroSignal.START, data)
         # 初始化並綁定次級狀態機，接手 WORK 狀態內的邏輯
-        session = _SessionStateMachine(context=self.context)
-        
+        self.session = _SessionStateMachine(context=self.context)
+
         # 當主狀態機處於 WORK，且目標次數未滿時持續執行
         while (
             self.state == PomodoroState.WORK
@@ -137,12 +137,12 @@ class PomodoroTimer:
                 # 沒有收到事件，則被動進入 1 秒的等待，模擬倒計時流逝
                 await asyncio.sleep(1)
                 self.context["countdown"] -= 1
-                
+
                 # 如果計時器歸零
                 if self.context["countdown"] <= 0:
                     # 告知次級狀態機進行 "學習 <-> 休息" 切換
-                    session.transition(PomodoroSignal.NEXT, data)
-                    
+                    self.session.transition(PomodoroSignal.NEXT, data)
+
                     # 判斷是否已經達成使用者設定的目標次數，若達成則傳送停止訊號中止循環
                     if self.context["current_count"] > self.context["target_count"]:
                         self._transition(PomodoroSignal.STOP)
@@ -172,7 +172,7 @@ class PomodoroTimer:
         try:
             old_state = self.state
             action(data)  # 執行對應的鉤子函數 (例如 _on_start, _to_idle 等)
-            add_history(self.context, old_state, state) # 紀錄軌跡
+            add_history(self.context, old_state, state)  # 紀錄軌跡
             self.state = state
         except Exception as e:
             # FUTURE: 改用 logging.error(e, exc_info=True) 處理異常日誌
@@ -192,11 +192,11 @@ class PomodoroTimer:
         if self.context["history"]:
             # TODO: 處理 "再啓動" (從暫停恢復或是重新開始) 的具體邏輯細節
             pass
-            
+
         # 若有新資料則覆蓋更新當前上下文 (使用 Python 3.9+ 的字典合併語法)
         if data is not None:
             self.context |= data
-            
+
         # 設定番茄鐘開始的時間戳
         self.context["start_time"] = time.time()
         # 更新初始倒計時為設定的學習時間 (轉換為秒)
@@ -204,7 +204,7 @@ class PomodoroTimer:
 
     def _to_pause(self, data: dict | None = None) -> None:
         """內部呼叫用以處理 INTERRUPT (暫停) 訊號。
-        
+
         Args:
             data (dict | None): 外部傳入可更新配置用的字典參數。
 
@@ -217,7 +217,7 @@ class PomodoroTimer:
 
     def _to_idle(self, data: dict | None = None) -> None:
         """內部呼叫處理 STOP (停止/返回待機) 訊號。
-        
+
         負責重置內部的倒數計時以便下一次的啟動。
 
         Args:
@@ -237,8 +237,14 @@ class PomodoroTimer:
             dict: 包含當前所有上下文與字母表示的 state 狀態的字典。
         """
         state_dict = self.context.copy()
-        # 使用狀態定義中提供的 get_name 方法，將 Enum 值轉換為具讀性的字串
+        # 1. 取得主狀態 (例如: WORK, IDLE, PAUSE)
         state_dict["state"] = PomodoroState.get_name(self.state)
+        # 2. 如果正在 WORK 狀態，且 session 已經建立，就把次級狀態也加進去
+        if self.state == PomodoroState.WORK and hasattr(self, "session"):
+            state_dict["sub_state"] = PomodoroState.get_name(self.session.state)
+        else:
+            # 如果不在 WORK (比如暫停或待機)，就沒有次級狀態
+            state_dict["sub_state"] = None
         return state_dict
 
 
@@ -264,7 +270,7 @@ class _SessionStateMachine:
         """
         # 預設次級狀態機起手為學習狀態
         self.state = PomodoroState.LEARNING if init_state is None else init_state
-        
+
         # 定義次級狀態的轉換規則
         self.rules = {
             PomodoroState.LEARNING: {
@@ -274,13 +280,13 @@ class _SessionStateMachine:
                 PomodoroSignal.NEXT: (PomodoroState.LEARNING, self._to_learning),
             },
         }
-        
+
         # 共享主狀態機的 context 以便更新次數與倒計時
         if context is not None:
             self.context = context
         else:
             self.context = INIT_CONTEXT.copy()
-            
+
         # 同樣設立佇列接收事件 (提供更細緻控制的可能性)
         self.event_queue = asyncio.Queue()
 
@@ -322,7 +328,7 @@ class _SessionStateMachine:
 
         try:
             old_state = self.state
-            action(data) # 觸發具體的倒數設定和計數累加
+            action(data)  # 觸發具體的倒數設定和計數累加
             self.state = state
             add_history(self.context, old_state, self.state)
             return PomodoroState.get_name(self.state)
