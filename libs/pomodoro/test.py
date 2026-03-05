@@ -10,11 +10,11 @@ async def main():
     # 1. 為了方便測試，我們自訂一下 Context (把時間縮短)
     test_context = {
         "start_time": None,
-        "target_count": 2,  # 只跑 2 次循環就結束
+        "target_count": 6,  # 只跑 2 次循環就結束
         "current_count": 1,
         "learning_t": 0.1,  # 學習時間設為 0.1 分鐘 (6 秒) 方便觀察
         "short_rest_t": 0.05,  # 短休息設為 3 秒
-        "long_rest_t": 15,
+        "long_rest_t": 0.1,
         "long_rest_interval": 4,
         "countdown": 0,
         "history": [],
@@ -29,7 +29,7 @@ async def main():
 
     print("\n=== 開始模擬外部監聽 (UI/主程式) ===")
     # 3. 模擬前端或主程式每秒去查詢一次番茄鐘的狀態
-    for i in range(12):
+    for i in range(50):
         await asyncio.sleep(1)
         # 取得當前狀態快照
         status = timer.now()

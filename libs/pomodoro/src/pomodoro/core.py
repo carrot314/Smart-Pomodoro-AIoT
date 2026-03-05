@@ -5,7 +5,12 @@
 透過非同步事件佇列與倒數計時迴圈，實現了雙層決策機制的狀態切換。
 """
 
-import asyncio
+# TODO: micro python 適配
+
+try:
+    import asyncio
+except ImportError:
+    import uasyncio as asyncio  # pyright: ignore[reportMissingImports]
 import time
 
 from .states import PomodoroSignal, PomodoroState
@@ -21,8 +26,30 @@ INIT_CONTEXT = {
     "long_rest_t": 15,  # 每次長休息的時長 (單位: 分鐘)
     "long_rest_interval": 4,  # 每經歷幾次學習後進入長休息 (預設為 4 次)
     "countdown": 0,  # 當前狀態下的剩餘倒數計時 (單位: 秒)
-    "history": [],  # 用來追蹤狀態轉換的歷史紀錄列表
+    "history": None,  # 用來追蹤狀態轉換的歷史紀錄列表
 }
+
+# TODO: micro python上簡易的 asyncio.Queue 替代方案
+try:
+    # 嘗試使用 CPython 完整的 asyncio.Queue
+    _Queue = asyncio.Queue  # pyright: ignore[reportAssignmentType]
+    _QueueEmptyError = asyncio.QueueEmpty  # pyright: ignore[reportAssignmentType]
+except AttributeError:
+    # MicroPython 環境：使用輕量替代實作
+    class _QueueEmptyError(Exception):  # pyright: ignore[reportGeneralTypeIssues]
+        pass
+
+    class _Queue:  # pyright: ignore[reportGeneralTypeIssues]
+        def __init__(self):
+            self._data = []
+
+        async def put(self, item):
+            self._data.append(item)
+
+        def get_nowait(self):
+            if not self._data:
+                raise _QueueEmptyError()
+            return self._data.pop(0)
 
 
 # 主狀態機
@@ -74,9 +101,11 @@ class PomodoroTimer:
             self.context = INIT_CONTEXT.copy()
             if self.context["start_time"] is None:
                 self.context["start_time"] = time.time()
+            if self.context["history"] is None:
+                self.context["history"] = []
 
         # 建立非同步佇列，作為外部事件傳遞進狀態機的通道
-        self.event_queue = asyncio.Queue()
+        self.event_queue = _Queue()
 
     # TODO: 模板,待修改 (此處為統一對外的訊息發送接口)
     async def send_event(self, event: int, msg: str | None = None) -> None:
@@ -130,8 +159,7 @@ class PomodoroTimer:
                 # --- 有收到事件的處理邏輯 ---
                 # 將訊號導向狀態轉移函數
                 self._transition(signal, data)
-                self.event_queue.task_done()
-            except asyncio.QueueEmpty:
+            except _QueueEmptyError:
                 # 沒有收到事件，則被動進入 1 秒的等待，模擬倒計時流逝
                 await asyncio.sleep(1)
                 self.context["countdown"] -= 1
@@ -193,7 +221,7 @@ class PomodoroTimer:
 
         # 若有新資料則覆蓋更新當前上下文 (使用 Python 3.9+ 的字典合併語法)
         if data is not None:
-            self.context |= data
+            self.context.update(data)
 
         # 設定番茄鐘開始的時間戳
         self.context["start_time"] = time.time()
@@ -284,9 +312,13 @@ class _SessionStateMachine:
             self.context = context
         else:
             self.context = INIT_CONTEXT.copy()
+            if self.context["start_time"] is None:
+                self.context["start_time"] = time.time()
+            if self.context["history"] is None:
+                self.context["history"] = []
 
         # 同樣設立佇列接收事件 (提供更細緻控制的可能性)
-        self.event_queue = asyncio.Queue()
+        self.event_queue = _Queue()
 
     # TODO: 模板,待修改 (同主狀態機，為後續擴充預留的事件入口)
     async def send_event(self, event_name: str, data: dict | None = None) -> None:
