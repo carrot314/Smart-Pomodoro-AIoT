@@ -139,14 +139,16 @@ class PomodoroTimer:
         Returns:
             None
         """
-        # 手動觸發從 IDLE 轉換為 WORK 狀態
-        self._transition(PomodoroSignal.START, data)
-        # 初始化並綁定次級狀態機，接手 WORK 狀態內的邏輯
-        self.session = _SessionStateMachine(context=self.context)
+        # [修改 1]：只有在剛啟動 (IDLE) 時，才需要手動觸發進入 WORK 並初始化 session
+        if self.state == PomodoroState.IDLE:
+            # 手動觸發從 IDLE 轉換為 WORK 狀態
+            self._transition(PomodoroSignal.START, data)
+            # 初始化並綁定次級狀態機，接手 WORK 狀態內的邏輯
+            self.session = _SessionStateMachine(context=self.context)
 
-        # 當主狀態機處於 WORK，且目標次數未滿時持續執行
+        # 當主狀態機處於非 IDLE，且目標次數未滿時持續執行
         while (
-            self.state == PomodoroState.WORK
+            self.state != PomodoroState.IDLE
             and self.context["current_count"] <= self.context["target_count"]
         ):
             # FUTURE: 似乎可以使用 asyncio.wait_for(..., timeout=1) 替代 get_nowait() 和 sleep(1)
@@ -159,8 +161,9 @@ class PomodoroTimer:
                 self._transition(signal, data, msg)
             except _QueueEmptyError:
                 # 沒有收到事件，則被動進入 1 秒的等待，模擬倒計時流逝
-                await asyncio.sleep(1)
-                self.context["countdown"] -= 1
+                if self.state != PomodoroState.PAUSE:
+                    await asyncio.sleep(1)
+                    self.context["countdown"] -= 1
 
                 # 如果計時器歸零
                 if self.context["countdown"] <= 0:

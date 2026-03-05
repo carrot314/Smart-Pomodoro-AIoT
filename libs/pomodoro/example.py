@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import time
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
 
@@ -63,9 +64,9 @@ async def main() -> None:
             "start_time": None,
             "target_count": 5,  # 目標 5 輪，確保長休息能被觸發
             "current_count": 1,
-            "learning_t": 0.07,  # 學習 ~4 秒 (0.07 分鐘)
-            "short_rest_t": 0.03,  # 短休息 ~2 秒 (0.03 分鐘)
-            "long_rest_t": 0.07,  # 長休息 ~4 秒 (0.07 分鐘)
+            "learning_t": 0.05,  # 學習 3 秒 (0.07 分鐘)
+            "short_rest_t": 0.05,  # 短休息 3 秒 (0.03 分鐘)
+            "long_rest_t": 0.1,  # 長休息 3 秒 (0.07 分鐘)
             "long_rest_interval": 2,  # 每 2 輪進入一次長休息
             "countdown": 0,
             "history": [],
@@ -79,24 +80,17 @@ async def main() -> None:
     monitor_task = asyncio.create_task(monitor(timer))
 
     # ── 3. 運行 3 秒後中斷暫停 ──
-    await asyncio.sleep(3)
+    await asyncio.sleep(4)
     print("\n⏸️  使用者發送中斷訊號...")
+    # 送出暫停訊號即可，不用再去 await 或 cancel task
     await timer.send_event(PomodoroSignal.INTERRUPT, "使用者需要休息一下")
-    await timer_task  # 等待 start() 結束
-    await asyncio.sleep(0.5)  # 讓 monitor 印完最後一行
-    monitor_task.cancel()
-    try:
-        await monitor_task
-    except asyncio.CancelledError:
-        pass
-    print(f"   目前狀態: {timer.now()['state']}")
 
     # ── 4. 暫停 2 秒後恢復 ──
     print("\n💤 暫停中... (等待 2 秒)")
-    await asyncio.sleep(2)
+    time.sleep(2)
     print("▶️  恢復運行!")
-    timer_task = asyncio.create_task(timer.start())
-    monitor_task = asyncio.create_task(monitor(timer))
+    # [關鍵修改]：直接透過佇列發送 START 訊號來恢復，而不是重新呼叫 timer.start()
+    await timer.send_event(PomodoroSignal.START, "恢復計時")
 
     # ── 5. 讓番茄鐘自然跑完 ──
     await timer_task
