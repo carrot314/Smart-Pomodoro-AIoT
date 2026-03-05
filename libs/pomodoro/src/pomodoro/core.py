@@ -5,8 +5,6 @@
 透過非同步事件佇列與倒數計時迴圈，實現了雙層決策機制的狀態切換。
 """
 
-# TODO: micro python 適配
-
 try:
     import asyncio
 except ImportError:
@@ -29,7 +27,7 @@ INIT_CONTEXT = {
     "history": None,  # 用來追蹤狀態轉換的歷史紀錄列表
 }
 
-# TODO: micro python上簡易的 asyncio.Queue 替代方案
+
 try:
     # 嘗試使用 CPython 完整的 asyncio.Queue
     _Queue = asyncio.Queue  # pyright: ignore[reportAssignmentType]
@@ -158,7 +156,7 @@ class PomodoroTimer:
                 signal, msg = self.event_queue.get_nowait()
                 # --- 有收到事件的處理邏輯 ---
                 # 將訊號導向狀態轉移函數
-                self._transition(signal, data)
+                self._transition(signal, data, msg)
             except _QueueEmptyError:
                 # 沒有收到事件，則被動進入 1 秒的等待，模擬倒計時流逝
                 await asyncio.sleep(1)
@@ -173,7 +171,9 @@ class PomodoroTimer:
                     if self.context["current_count"] > self.context["target_count"]:
                         self._transition(PomodoroSignal.STOP)
 
-    def _transition(self, signal: int, data: dict | None = None) -> None:
+    def _transition(
+        self, signal: int, data: dict | None = None, msg: str | None = None
+    ) -> None:
         """執行主狀態機的狀態轉換與歷史紀錄寫入。
 
         從 self.rules 中查找對應的轉換目標並執行定義的 callback，如果轉換成功則會新增一筆歷史紀錄。
@@ -181,6 +181,7 @@ class PomodoroTimer:
         Args:
             signal (int): 觸發轉換的訊號 (PomodoroSignal 列舉值)。
             data (dict | None): 傳遞給轉換回呼動作的資料參數。
+            msg (str | None): 與本次轉換相關聯的附加說明文字，會一併寫入歷史紀錄。
 
         Returns:
             None
@@ -198,7 +199,7 @@ class PomodoroTimer:
         try:
             old_state = self.state
             action(data)  # 執行對應的鉤子函數 (例如 _on_start, _to_idle 等)
-            add_history(self.context, old_state, state)  # 紀錄軌跡
+            add_history(self.context, old_state, state, msg)  # 紀錄軌跡
             self.state = state
         except Exception as e:
             # FUTURE: 改用 logging.error(e, exc_info=True) 處理異常日誌
@@ -216,10 +217,10 @@ class PomodoroTimer:
             None
         """
         if self.context["history"]:
-            # TODO: 處理 "再啓動" (從暫停恢復或是重新開始) 的具體邏輯細節
-            pass
+            # TODO: 處理 "再啓動" (從暫停恢復) 的具體邏輯細節
+            return
 
-        # 若有新資料則覆蓋更新當前上下文 (使用 Python 3.9+ 的字典合併語法)
+        # 若有新資料則覆蓋更新當前上下文
         if data is not None:
             self.context.update(data)
 
@@ -335,7 +336,9 @@ class _SessionStateMachine:
         # FUTURE: 可考慮替換為標準庫 logging 模組
         print(f"[事件發送] 已將事件 '{event_name}' 送入狀態機")
 
-    def transition(self, signal: int, data: dict | None = None) -> str | None:
+    def transition(
+        self, signal: int, data: dict | None = None, msg: str | None = None
+    ) -> str | None:
         """執行次級狀態機的狀態轉換邏輯。
 
         會接手主動呼叫 `_to_rest` 或 `_to_learning` 以精確計算剩餘秒數，並做歷史紀錄存放。
@@ -360,7 +363,7 @@ class _SessionStateMachine:
             old_state = self.state
             action(data)  # 觸發具體的倒數設定和計數累加
             self.state = state
-            add_history(self.context, old_state, self.state)
+            add_history(self.context, old_state, self.state, msg)
             return PomodoroState.get_name(self.state)
         except Exception as e:
             # FUTURE: 改用 logging.error(e, exc_info=True) 記錄異常
