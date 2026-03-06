@@ -161,6 +161,8 @@ class PomodoroTimer:
                 self._transition(signal, data, msg)
             except _QueueEmptyError:
                 # 沒有收到事件，則被動進入 1 秒的等待，模擬倒計時流逝
+                # FUTURE: 改成取當前時間與結束時間的差值，系統時間偏移，
+                # 產生實際時間超過排程時間的問題
                 if self.state != PomodoroState.PAUSE:
                     await asyncio.sleep(1)
                     self.context["countdown"] -= 1
@@ -230,7 +232,7 @@ class PomodoroTimer:
         # 設定番茄鐘開始的時間戳
         self.context["start_time"] = time.time()
         # 更新初始倒計時為設定的學習時間 (轉換為秒)
-        self.context["countdown"] = self.context["learning_t"] * 60
+        self.context["countdown"] = int(self.context["learning_t"] * 60)
 
     def _to_pause(self, data: dict | None = None) -> None:
         """內部呼叫用以處理 INTERRUPT (暫停) 訊號。
@@ -256,7 +258,10 @@ class PomodoroTimer:
         Returns:
             None
         """
-        self.context["countdown"] = self.context["learning_t"] * 60
+        self.context["countdown"] = int(self.context["learning_t"] * 60)
+        self.context["start_time"] = None
+        self.context["history"] = []
+        self.context["current_count"] = 1
 
     def now(self) -> dict:
         """回傳當前狀態的完整資訊。
