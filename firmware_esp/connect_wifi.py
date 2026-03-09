@@ -11,7 +11,7 @@ def connect_wifi():
         password = config['WIFI_PASS']
     except Exception as e:
         print(f"讀取設定檔失敗: {e}")
-        return
+        return False
 
  
     wlan = network.WLAN(network.STA_IF)
@@ -38,4 +38,5 @@ def connect_wifi():
         return False
 
 
-connect_wifi()~
+if __name__ == '__main__':
+    connect_wifi()
