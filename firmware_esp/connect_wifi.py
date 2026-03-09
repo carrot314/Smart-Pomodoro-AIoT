@@ -38,4 +38,4 @@ def connect_wifi():
         return False
 
 
-connect_wifi()
+connect_wifi()~
