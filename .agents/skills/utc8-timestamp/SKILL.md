@@ -1,19 +1,19 @@
 ---
 name: utc8-timestamp
-description: 強制獲取 UTC+8 (Asia/Taipei) 時間。當需要生成包含時間戳的文件名、日誌或任何需要精確時間的任務時使用。請優先使用 Python 腳本獲取。
+description: 強制獲取 UTC+8 (Asia/Taipei) 時間。當需要生成包含時間戳的文件名、日誌或任何需要精確時間的任務時使用。
 ---
 
 # UTC+8 Timestamp (Asia/Taipei)
 
 ## 概述
-本技能提供獲取精確時間的指令，確保返回的時間始終符合 UTC+8 (Asia/Taipei) 時區，避免受宿主機預設時區干擾。
+本技能提供獲取精確時間的腳本，確保返回的時間始終符合 UTC+8 (Asia/Taipei) 時區，避免受宿主機預設時區干擾。
 
 ## 獲取指令 (優先使用)
 
-無論當前是何種操作系統，請**優先嘗試**在終端機執行以下 Python 指令。這是最穩定的跨平台方法：
+無論當前是何種操作系統，請**優先嘗試**執行技能目錄下的 Python 腳本。
 
 ```bash
-python -c "from datetime import datetime, timezone, timedelta; print(datetime.now(timezone(timedelta(hours=8))).strftime('%Y%m%d_%H%M%S'))"
+python .agents/skills/utc8-timestamp/scripts/get_timestamp.py
 ```
 
 ## 備用指令 (當 Python 無法執行時)
