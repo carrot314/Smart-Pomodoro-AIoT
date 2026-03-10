@@ -40,4 +40,9 @@ section-order = [
 "**/migrations/*" = ["E501"]
 
 [dependency-groups]
-dev = ["django-stubs (>=5.2.9,<6.0.0)", "pytest>=8.0.0"]
+dev = [
+    "pytest>=8.0.0",
+    "ruff>=0.15.5",
+]
+
+
