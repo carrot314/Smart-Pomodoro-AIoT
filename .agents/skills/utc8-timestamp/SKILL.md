@@ -13,7 +13,7 @@ description: 強制獲取 UTC+8 (Asia/Taipei) 時間。當需要生成包含時�
 無論當前是何種操作系統，請**優先嘗試**執行技能目錄下的 Python 腳本。
 
 ```bash
-python .agents/skills/utc8-timestamp/scripts/get_timestamp.py
+python {baseDir}/scripts/get_timestamp.py
 ```
 
 ## 備用指令 (當 Python 無法執行時)
