@@ -30,7 +30,8 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # SECURITY WARNING: keep the secret key used in production secret!
 # 專案的密鑰，用於加密簽章。在正式環境中務必透過環境變數注入，且不可洩漏。
 SECRET_KEY = os.environ.get(
-    "DJANGO_SECRET_KEY", "django-insecure-l@%3qocrn$js1he4394!3lh*ry&373u4vn2@s7ayfgcf0n2#q3"
+    "DJANGO_SECRET_KEY",
+    "django-insecure-l@%3qocrn$js1he4394!3lh*ry&373u4vn2@s7ayfgcf0n2#q3",
 )
 
 # SECURITY WARNING: don't run with debug turned on in production!
@@ -67,6 +68,9 @@ INSTALLED_APPS = [
     "drf_spectacular",  # OpenAPI 3 (Swagger) 文件自動生成套件
     # 本機自訂應用模組
     "common",
+    "filesmanage",
+    "accounts",
+    "devices",
 ]
 
 # 中介軟體設定：處理 HTTP 請求與回應的鉤子 (Hooks)
@@ -88,7 +92,7 @@ ROOT_URLCONF = "smart_pomodoro.urls"
 TEMPLATES = [
     {
         "BACKEND": "django.template.backends.django.DjangoTemplates",
-        "DIRS": [],  # 可自訂額外的樣板目錄
+        "DIRS": [BASE_DIR / "templates"],  # 可自訂額外的樣板目錄
         "APP_DIRS": True,  # 自動尋找每個 installed app 下的 'templates' 資料夾
         "OPTIONS": {
             "context_processors": [  # 負責將特定變數自動注入到樣板的上下文中
@@ -169,11 +173,11 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 # User authentication and model
 # 指定自訂的使用者模型，覆寫 Django 預設的 auth.User 模型
-# AUTH_USER_MODEL = "accounts.WebUser"
+AUTH_USER_MODEL = "accounts.User"
 
 # 驗證後端設定 (Authentication Backends)
 AUTHENTICATION_BACKENDS = [
-    # "accounts.backends.UseridOrEmailBackend",  # 自訂後端：允許使用 user_id 或 email 登入
+    "accounts.backends.UseridOrEmailBackend",  # 自訂後端：允許使用 user_id 或 email 登入
     "django.contrib.auth.backends.ModelBackend",  # Django 預設後端做為備用機制
 ]
 
@@ -209,8 +213,14 @@ REST_FRAMEWORK = {
 REST_KNOX = {"TOKEN_TTL": timedelta(days=7), "AUTO_REFRESH": True}
 
 # drf-spectacular 的進階設定：API 文件在 Swagger 畫面上所呈現的標題名稱
-SPECTACULAR_SETTINGS = {"TITLE": "Smart Pomodoro API"}
-
+SPECTACULAR_SETTINGS = {
+    "TITLE": "Smart Pomodoro API",
+    "VERSION": "0.1.0",  # 版本號
+    "SERVE_INCLUDE_SCHEMA": False,  # 提供 schema JSON
+    "GENERATE_EXAMPLES": True,  # 自動生成範例
+    "SORT_OPERATIONS": True,  # API 文件排序
+    "COMPONENT_SPLIT_REQUEST": True,  # 將請求與回應拆開
+}
 # CORS Configuration
 # 跨域資源共用 (CORS) 設定
 if DEBUG:
