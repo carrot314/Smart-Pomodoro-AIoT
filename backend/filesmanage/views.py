@@ -1,36 +1,24 @@
 import os
-from django.shortcuts import render
+
+from common.my_extend_schema import (
+    create_object_extend_schema,
+)
 from django.shortcuts import get_object_or_404
-
-# Create your views here.
-
-from rest_framework.response import Response
-from rest_framework.views import APIView
-from rest_framework import status
-from rest_framework import serializers
 from drf_spectacular.utils import (
-    extend_schema,
     OpenApiResponse,
-    OpenApiExample,
-    OpenApiParameter,
+    extend_schema,
     inline_serializer,
 )
+from PIL import Image
+from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
+from filesmanage.handlers import ImageHandler
 from filesmanage.models import ImageFile
 from filesmanage.serializers import ImageFileSerializer
-from filesmanage.handlers import ImageHandler
-
-from PIL import Image, UnidentifiedImageError
-from common.my_extend_schema import (
-    get_details_extend_schema,
-    create_object_extend_schema,
-    get_list_extend_schema,
-    updata_object_extend_schema,
-    delete_object_extend_schema,
-    check_is_acteve_extend_schema,
-    delete_list_extend_schema,
-)
 
 
 class ImageFileView(APIView):
@@ -45,8 +33,13 @@ class ImageFileView(APIView):
             return [AllowAny()]
         return super().get_permissions()
 
-    @get_list_extend_schema(view_obj="圖片", response_serializer=ImageFileSerializer)
-    def get(self, request):
+    @extend_schema(
+        tags=["圖片"],
+        summary="查詢圖片列表",
+        description="獲得所有已上傳的圖片清單（不含分頁）",
+        responses={status.HTTP_200_OK: ImageFileSerializer(many=True)},
+    )
+    def get(self, request: Request):
         images = ImageFile.objects.all()
         serializer = ImageFileSerializer(images, many=True)
         return Response(serializer.data, status=status.HTTP_200_OK)
@@ -60,7 +53,9 @@ class ImageFileView(APIView):
                 "files": serializers.ListField(
                     child=serializers.FileField(), help_text="要上傳的圖片，可以多張"
                 ),
-                "purpose": serializers.CharField(help_text="上傳圖片的用途")
+                "purpose": serializers.CharField(
+                    help_text="上傳圖片的用途。可選值：'USER_PROFILE', 'BLOG_HERO'"
+                )
             },
         ),
         response_serializer=inline_serializer(
@@ -83,9 +78,9 @@ class ImageFileView(APIView):
         ),
         need_permissions=True,
     )
-    def post(self, request):
-        images = self.request.FILES.getlist("files")
-        purpose = str(self.request.data.get("purpose")).upper()
+    def post(self, request: Request):
+        images = request.FILES.getlist("files")
+        purpose = str(request.data.get("purpose")).upper()
         if purpose in self.DEFAULT_SIZES:
             size = self.DEFAULT_SIZES[purpose]
         else:
@@ -105,7 +100,8 @@ class ImageFileView(APIView):
                 if str(e).startswith("e3"):
                     img = Image.open(image)
                     img.thumbnail(size=size)
-                    img.save(image.name)
+                    save_name = getattr(image, "name", "resized_image.jpg") or "resized_image.jpg"
+                    img.save(save_name)
                     pk, url, _ = ih.only_save_once(file=image) # 獲取 pk
                     images_urls.append(url)
                     images_pk.append(pk) # 添加 pk
@@ -123,26 +119,28 @@ class ImageFileView(APIView):
             ),
         )
 
-    @delete_list_extend_schema(
-        view_obj="圖片",
-        request_serializer=inline_serializer(
+    @extend_schema(
+        tags=["圖片"],
+        summary="刪除多張圖片",
+        description="傳入指定的圖片主鍵列表進行刪除",
+        request=inline_serializer(
             name="刪除多張圖片",
             fields={
-                "images_urls": serializers.ListField(
-                    child=serializers.IntegerField(), help_text="要刪除的圖片的id列表"
-                ),
-                "errors": serializers.ListField(
-                    child=serializers.CharField(),
-                    required=False,
-                    help_text="失敗時的錯誤信息",
+                "delete_images_id": serializers.ListField(
+                    child=serializers.IntegerField(), help_text="要刪除的圖片主鍵列表"
                 ),
             },
         ),
+        responses={
+            status.HTTP_204_NO_CONTENT: OpenApiResponse(description="刪除成功"),
+            status.HTTP_404_NOT_FOUND: OpenApiResponse(description="圖片找不到"),
+        },
     )
-    def delete(self, request):
-        images_id = self.request.data["delete_images_id"]
+    def delete(self, request: Request):
+        images_id = request.data.get("delete_images_id", [])
         for image in images_id:
-            image_boj = get_object_or_404(ImageFile, pk=image)
-            os.remove(image_boj.file.path)
-            image_boj.delete()
+            image_obj = get_object_or_404(ImageFile, pk=image)
+            if image_obj.file and os.path.exists(image_obj.file.path):
+                os.remove(image_obj.file.path)
+            image_obj.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)

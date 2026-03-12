@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import Any
+
 from drf_spectacular.utils import (
     OpenApiExample,
     OpenApiParameter,
@@ -8,10 +12,23 @@ from drf_spectacular.utils import (
 from rest_framework import serializers, status
 
 
-def get_details_extend_schema(response_serializer, view_obj: str, key: tuple):
-    """
-    自動生成 extend_schema 用於 GET 詳細資料 API
-    key: (param_name: str, param_type: OpenApiTypes)
+def get_details_extend_schema(
+    response_serializer: Any,
+    view_obj: str,
+    key: tuple[str, type],
+) -> Any:
+    """產生用於 GET 詳細資料 API 的 extend_schema 裝飾器
+
+    根據傳入的 Serializer 與物件名稱，自動組裝包含 200 / 404 回應範例的
+    OpenAPI 文件描述。
+
+    Args:
+        response_serializer (Any): 回應所使用的 DRF Serializer 類別或實例
+        view_obj (str): API 文件中顯示的物件名稱（如「賬號」）
+        key (tuple[str, type]): 路徑參數 (參數名, 參數型別) 的元組
+
+    Returns:
+        Any: drf-spectacular 的 extend_schema 裝飾器
     """
     param_name, param_type = key
 
@@ -50,12 +67,26 @@ def get_details_extend_schema(response_serializer, view_obj: str, key: tuple):
 
 
 def create_object_extend_schema(
-    request_serializer,
-    response_serializer,
+    request_serializer: Any,
+    response_serializer: Any,
     view_obj: str,
-    need_permissions=True,
-    upload=False,
-):
+    need_permissions: bool = True,
+    upload: bool = False,
+) -> Any:
+    """產生用於 POST 創建物件 API 的 extend_schema 裝飾器
+
+    支援一般 JSON 請求與 multipart/form-data 上傳兩種模式。
+
+    Args:
+        request_serializer (Any): 請求所使用的 DRF Serializer 類別或實例
+        response_serializer (Any): 回應所使用的 DRF Serializer 類別或實例
+        view_obj (str): API 文件中顯示的物件名稱
+        need_permissions (bool): 是否需要在文件中加入 403 回應說明，預設為 True
+        upload (bool): 是否為檔案上傳模式（使用 multipart/form-data），預設為 False
+
+    Returns:
+        Any: drf-spectacular 的 extend_schema 裝飾器
+    """
     response = {
         status.HTTP_201_CREATED: OpenApiResponse(
             response=response_serializer,
@@ -103,11 +134,24 @@ def create_object_extend_schema(
 
 def get_list_extend_schema(
     view_obj: str,
-    response_serializer,
-    extra_parameters=None,
-    ordering_fields=None,
-):
-    parameters = [
+    response_serializer: Any,
+    extra_parameters: list[OpenApiParameter] | None = None,
+    ordering_fields: list[str] | None = None,
+) -> Any:
+    """產生用於 GET 列表 API 的 extend_schema 裝飾器
+
+    自動加入分頁 (page, page_size) 參數，可選擇性加入額外過濾參數與排序欄位。
+
+    Args:
+        view_obj (str): API 文件中顯示的物件名稱
+        response_serializer (Any): 回應所使用的 DRF Serializer 類別或實例
+        extra_parameters (list[OpenApiParameter] | None): 額外的查詢參數列表，預設為 None
+        ordering_fields (list[str] | None): 支援排序的欄位名稱列表，預設為 None
+
+    Returns:
+        Any: drf-spectacular 的 extend_schema 裝飾器
+    """
+    parameters: list[OpenApiParameter] = [
         # 分頁
         OpenApiParameter(
             name="page",
@@ -177,13 +221,25 @@ def get_list_extend_schema(
     )
 
 
-def updata_object_extend_schema(
-    request_serializer,
-    response_serializer,
+def update_object_extend_schema(
+    request_serializer: Any,
+    response_serializer: Any,
     view_obj: str,
-    setid: int | str,
-    need_permissions=True,
-):
+    setid: str,
+    need_permissions: bool = True,
+) -> Any:
+    """產生用於 PUT/PATCH 更新物件 API 的 extend_schema 裝飾器
+
+    Args:
+        request_serializer (Any): 請求所使用的 DRF Serializer 類別或實例
+        response_serializer (Any): 回應所使用的 DRF Serializer 類別或實例
+        view_obj (str): API 文件中顯示的物件名稱
+        setid (str): 路徑參數名稱（如 "user_id"）
+        need_permissions (bool): 是否需要在文件中加入 403 回應說明，預設為 True
+
+    Returns:
+        Any: drf-spectacular 的 extend_schema 裝飾器
+    """
     response = {
         status.HTTP_200_OK: OpenApiResponse(
             response=response_serializer,
@@ -194,8 +250,8 @@ def updata_object_extend_schema(
             description="數據有問題時回傳錯誤原因",
             examples=[
                 OpenApiExample(
-                    name="創建失敗",
-                    summary="創建信息未通過",
+                    name="更新失敗",
+                    summary="更新信息未通過",
                     description="填寫的信息存在錯誤內容",
                     value={"錯誤字段": ["錯誤原因"]},
                 )
@@ -220,7 +276,7 @@ def updata_object_extend_schema(
         parameters=[
             OpenApiParameter(
                 name=setid,
-                type=int | str,
+                type=str,
                 location=OpenApiParameter.PATH,
                 description=f"傳入的{view_obj} ID",
                 required=True,
@@ -232,41 +288,55 @@ def updata_object_extend_schema(
 
 def delete_object_extend_schema(
     view_obj: str,
-    setid: int | str,
-):
+    setid: str,
+) -> Any:
+    """產生用於 DELETE 刪除物件 API 的 extend_schema 裝飾器
+
+    Args:
+        view_obj (str): API 文件中顯示的物件名稱
+        setid (str): 路徑參數名稱（如 "user_id"）
+
+    Returns:
+        Any: drf-spectacular 的 extend_schema 裝飾器
+    """
     return extend_schema(
         tags=[view_obj],
-        summary=(f"註銷/刪除{view_obj}"),
-        description=(f"用戶可註銷/刪除自己的{view_obj}。後端實現部分為軟刪除"),
-        parameters=(
-            [
-                OpenApiParameter(
-                    name=setid,
-                    type=str,
-                    location=OpenApiParameter.PATH,
-                    description=f"要操作的{view_obj} ID",
-                    required=True,
-                )
-            ]
-        ),
-        responses=(
-            {
-                status.HTTP_200_OK: OpenApiResponse(
-                    description=f"驗證為本人操作後將{view_obj}進行軟刪除隱藏，狀態碼200",
-                    response=None,
-                ),
-                status.HTTP_403_FORBIDDEN: OpenApiResponse(
-                    description="若非傳遞註銷/刪除操作的非用戶本人，則拒絕操作，狀態碼403",
-                    response=None,
-                ),
-            }
-        ),
+        summary=f"註銷/刪除{view_obj}",
+        description=f"用戶可註銷/刪除自己的{view_obj}。後端實現部分為軟刪除",
+        parameters=[
+            OpenApiParameter(
+                name=setid,
+                type=str,
+                location=OpenApiParameter.PATH,
+                description=f"要操作的{view_obj} ID",
+                required=True,
+            )
+        ],
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                description=f"驗證為本人操作後將{view_obj}進行軟刪除隱藏，狀態碼200",
+                response=None,
+            ),
+            status.HTTP_403_FORBIDDEN: OpenApiResponse(
+                description="若非傳遞註銷/刪除操作的非用戶本人，則拒絕操作，狀態碼403",
+                response=None,
+            ),
+        },
     )
 
 
-def check_is_acteve_extend_schema(view_obj: str, check: tuple[str, str]):
-    """
-    check:(值名,描述)
+def check_is_active_extend_schema(
+    view_obj: str,
+    check: tuple[str, str],
+) -> Any:
+    """產生用於檢查物件是否啟用的 extend_schema 裝飾器
+
+    Args:
+        view_obj (str): API 文件中顯示的物件名稱
+        check (tuple[str, str]): (檢查值名稱, 路徑參數顯示名稱) 的元組
+
+    Returns:
+        Any: drf-spectacular 的 extend_schema 裝飾器
     """
     check_key, check_value = check
     return extend_schema(
@@ -289,24 +359,33 @@ def check_is_acteve_extend_schema(view_obj: str, check: tuple[str, str]):
         },
     )
 
+
 def delete_list_extend_schema(
-    view_obj: str,request_serializer,
-):
+    view_obj: str,
+    request_serializer: Any,
+) -> Any:
+    """產生用於批次刪除物件 API 的 extend_schema 裝飾器
+
+    Args:
+        view_obj (str): API 文件中顯示的物件名稱
+        request_serializer (Any): 請求所使用的 DRF Serializer 類別或實例
+
+    Returns:
+        Any: drf-spectacular 的 extend_schema 裝飾器
+    """
     return extend_schema(
         tags=[view_obj],
-        summary=(f"註銷/刪除{view_obj}"),
-        description=(f"用戶可註銷/刪除自己的{view_obj}"),
+        summary=f"註銷/刪除{view_obj}",
+        description=f"用戶可註銷/刪除自己的{view_obj}",
         request=request_serializer,
-        responses=(
-            {
-                status.HTTP_200_OK: OpenApiResponse(
-                    description=f"驗證為本人操作後將{view_obj}進行軟刪除隱藏，狀態碼200",
-                    response=None,
-                ),
-                status.HTTP_403_FORBIDDEN: OpenApiResponse(
-                    description="若傳遞註銷/刪除操作的非用戶本人，則拒絕操作，狀態碼403",
-                    response=None,
-                ),
-            }
-        ),
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                description=f"驗證為本人操作後將{view_obj}進行軟刪除隱藏，狀態碼200",
+                response=None,
+            ),
+            status.HTTP_403_FORBIDDEN: OpenApiResponse(
+                description="若傳遞註銷/刪除操作的非用戶本人，則拒絕操作，狀態碼403",
+                response=None,
+            ),
+        },
     )

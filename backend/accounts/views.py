@@ -1,12 +1,12 @@
 from typing import Any
 
 from common.my_extend_schema import (
-    check_is_acteve_extend_schema,
+    check_is_active_extend_schema,
     create_object_extend_schema,
     delete_object_extend_schema,
     get_details_extend_schema,
     get_list_extend_schema,
-    updata_object_extend_schema,
+    update_object_extend_schema,
 )
 from django.contrib.auth import login
 from django.shortcuts import get_object_or_404
@@ -60,22 +60,21 @@ from accounts.serializers import UserSerializer
                     description="用戶名或密碼錯誤時返回",
                     value={"non_field_errors": ["Unable to log in with provided credentials."]},
                     response_only=True,
-                    status_codes=["400"],
-                )
-            ],
-        ),
-        status.HTTP_403_FORBIDDEN: OpenApiResponse(
-            response=dict,
-            description="登入失敗或 token 過多",
-            examples=[
+                ),
                 OpenApiExample(
-                    "Token 過多回應",
-                    summary="登入失敗或 token 過多",
-                    description="當用戶 token 超過上限時返回",
-                    value={"error": "Maximum amount of tokens allowed per user exceeded."},
+                    "無效的使用者",
+                    summary="無效的使用者",
+                    description="提供的帳號資訊在系統中為無效狀態（例如註銷）",
+                    value={"error": "無效的使用者"},
                     response_only=True,
-                    status_codes=["403"],
-                )
+                ),
+                OpenApiExample(
+                    "重試次數過多",
+                    summary="登入失敗",
+                    description="當系統自動重試清理 token 後仍無法登入時返回",
+                    value={"error": "登入失敗，請重試"},
+                    response_only=True,
+                ),
             ],
         ),
     },
@@ -172,9 +171,14 @@ class LogoutView(KnoxLogoutView):
 
 
 @create_object_extend_schema(
-    # 直接使用 UserSerializer，因為我們之前寫的 Serializer 已經完美處理了 profile_picture_id
     request_serializer=UserSerializer(create_and_update=True),
-    response_serializer=UserSerializer(),
+    response_serializer=inline_serializer(
+        name="註冊成功回應",
+        fields={
+            "user": UserSerializer(),
+            "token": serializers.CharField(),
+        },
+    ),
     view_obj="賬號",
     need_permissions=False,
 )
@@ -241,6 +245,13 @@ class UserList(APIView):
                 description="依 user_id 過濾",
                 required=False,
             ),
+            OpenApiParameter(
+                name="email",
+                type=str,
+                location=OpenApiParameter.QUERY,
+                description="依 email 過濾",
+                required=False,
+            ),
         ],
     )
     def get(self, request: Request) -> Response:
@@ -259,8 +270,13 @@ class UserList(APIView):
 
         paginator = PageNumberPagination()
         page_size = request.query_params.get("page_size", None)
-        if page_size and int(page_size) > 0:
-            paginator.page_size = int(page_size)
+        if page_size:
+            try:
+                page_size_int = int(page_size)
+                if page_size_int > 0:
+                    paginator.page_size = page_size_int
+            except (ValueError, TypeError):
+                pass  # 忽略無效的 page_size 值，使用預設分頁大小
         result_page = paginator.paginate_queryset(filtered_users, request)
 
         user_serializer = UserSerializer(result_page, many=True)
@@ -299,12 +315,12 @@ class UserDetail(APIView):
         user_serializer = UserSerializer(user)
         return Response(data=user_serializer.data, status=status.HTTP_200_OK)
 
-    @updata_object_extend_schema(
+    @update_object_extend_schema(
         # 更新時也是直接用 UserSerializer
         request_serializer=UserSerializer(create_and_update=True),
         response_serializer=UserSerializer(),
         view_obj="賬號",
-        need_permissions=False,
+        need_permissions=True,
         setid="user_id",
     )
     def put(self, request: Request, user_id: str) -> Response:
@@ -370,7 +386,7 @@ class UserIsActive(APIView):
 
     permission_classes = [AllowAny]
 
-    @check_is_acteve_extend_schema(view_obj="賬號", check=("user_id_or_email", "user_id 或 email"))
+    @check_is_active_extend_schema(view_obj="賬號", check=("user_id_or_email", "user_id 或 email"))
     def get(self, request: Request, user_id_or_email: str) -> Response:
         """
         檢查指定的帳號識別碼 (Email 或 user_id) 是否存在且狀態為活躍中。

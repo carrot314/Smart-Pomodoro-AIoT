@@ -42,12 +42,12 @@
 3.  **`get_details_extend_schema`**:
     *   **用途**: 用於獲取單一對象詳細信息。
     *   **特性**: 自動定義路徑參數（如 `user_id` 或 `pk`）及其類型。
-4.  **`updata_object_extend_schema`**:
+4.  **`update_object_extend_schema`**:
     *   **用途**: 用於 PUT/PATCH 更新接口。
 5.  **`delete_object_extend_schema`**:
     *   **用途**: 用於刪除/註銷接口。
     *   **特性**: 預設軟刪除描述，定義權限校驗失敗的 403 回應。
-6.  **`check_is_acteve_extend_schema`**:
+6.  **`check_is_active_extend_schema`**:
     *   **用途**: 用於檢查資源可用性（如檢查用戶名是否已被佔用）。
 
 ---

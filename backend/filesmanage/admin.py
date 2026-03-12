@@ -1,5 +1,7 @@
 from django.contrib import admin
+
 from filesmanage.models import ImageFile
+
 # Register your models here.
 
 @admin.register(ImageFile)
