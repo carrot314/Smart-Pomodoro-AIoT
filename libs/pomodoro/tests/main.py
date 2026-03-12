@@ -2,11 +2,11 @@
 
 針對 PomodoroTimer（主狀態機）、_SessionStateMachine（次級狀態機）、
 PomodoroState / PomodoroSignal（狀態常數）以及 add_history 輔助函數進行測試。
+（基於最新同步 start 與 update 機制）
 """
 
-import asyncio
+import time
 import unittest
-from unittest.mock import AsyncMock, patch
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
 from pomodoro.core import INIT_CONTEXT, _SessionStateMachine, add_history
@@ -100,18 +100,6 @@ class TestAddHistory(unittest.TestCase):
         entry = context["history"][0]
         self.assertEqual(entry["msg"], "使用者暫停")
 
-    def test_add_history_multiple(self) -> None:
-        """驗證多筆歷史紀錄的累積"""
-        context: dict = {"history": []}
-        add_history(context, PomodoroState.IDLE, PomodoroState.WORK)
-        add_history(context, PomodoroState.WORK, PomodoroState.PAUSE)
-        add_history(context, PomodoroState.PAUSE, PomodoroState.WORK)
-
-        self.assertEqual(len(context["history"]), 3)
-        # 確認時間順序遞增
-        times = [e["time"] for e in context["history"]]
-        self.assertEqual(times, sorted(times))
-
 
 # ---------------------------------------------------------------------------
 # PomodoroTimer 主狀態機測試
@@ -126,7 +114,6 @@ class TestPomodoroTimerInit(unittest.TestCase):
         self.assertEqual(pt.state, PomodoroState.IDLE)
         self.assertEqual(pt.context["target_count"], INIT_CONTEXT["target_count"])
         self.assertEqual(pt.context["current_count"], 1)
-        self.assertIsNotNone(pt.context["start_time"])
         self.assertIsInstance(pt.context["history"], list)
         self.assertEqual(len(pt.context["history"]), 0)
 
@@ -150,66 +137,82 @@ class TestPomodoroTimerInit(unittest.TestCase):
         self.assertEqual(pt.state, PomodoroState.PAUSE)
 
 
-class TestPomodoroTimerTransition(unittest.TestCase):
-    """測試 PomodoroTimer 狀態轉換"""
+class TestPomodoroTimerSync(unittest.TestCase):
+    """測試同步 PomodoroTimer 的 start 與 update (基於 timestamp 的轉換)"""
 
     def _make_timer(self) -> PomodoroTimer:
         """建立具有短計時的 PomodoroTimer，方便測試"""
         context = {
-            "start_time": None,
             "target_count": 3,
             "current_count": 1,
             "learning_t": 1,
             "short_rest_t": 1,
             "long_rest_t": 2,
             "long_rest_interval": 4,
-            "countdown": 0,
             "history": [],
         }
         return PomodoroTimer(context=context)
 
-    def test_idle_to_work(self) -> None:
-        """驗證 IDLE → WORK 轉換"""
+    def test_start_to_work(self) -> None:
+        """驗證 IDLE → WORK 轉換 (透過 start())"""
         pt = self._make_timer()
         self.assertEqual(pt.state, PomodoroState.IDLE)
 
-        pt._transition(PomodoroSignal.START)
+        timestamp = time.time()
+        pt.start()
+        
         self.assertEqual(pt.state, PomodoroState.WORK)
-        # countdown 應設定為 learning_t * 60
         self.assertEqual(pt.context["countdown"], pt.context["learning_t"] * 60)
+        self.assertAlmostEqual(pt.context["trigger_time"], timestamp + pt.context["countdown"], delta=0.5)
 
-    def test_work_to_pause(self) -> None:
-        """驗證 WORK → PAUSE 轉換"""
+    def test_update_signal_transition(self) -> None:
+        """驗證帶有 signal 的 update 轉換 (暫停與恢復)"""
         pt = self._make_timer()
-        pt._transition(PomodoroSignal.START)  # IDLE → WORK
-        pt._transition(PomodoroSignal.INTERRUPT)  # WORK → PAUSE
-
+        pt.start()
+        self.assertEqual(pt.state, PomodoroState.WORK)
+        
+        # 發送暫停訊號
+        pt.update(signal=PomodoroSignal.INTERRUPT)
         self.assertEqual(pt.state, PomodoroState.PAUSE)
-
-    def test_pause_to_work(self) -> None:
-        """驗證 PAUSE → WORK (再啟動) 轉換"""
-        pt = self._make_timer()
-        pt._transition(PomodoroSignal.START)  # IDLE → WORK
-        pt._transition(PomodoroSignal.INTERRUPT)  # WORK → PAUSE
-        pt._transition(PomodoroSignal.START)  # PAUSE → WORK
-
+        
+        # 發送恢復訊號
+        pt.update(signal=PomodoroSignal.START)
         self.assertEqual(pt.state, PomodoroState.WORK)
 
-    def test_work_to_idle(self) -> None:
-        """驗證 WORK → IDLE (停止) 轉換"""
+    def test_update_time_progression(self) -> None:
+        """驗證隨著時間經過的自然狀態轉換 (WORK -> REST -> WORK ...)"""
         pt = self._make_timer()
-        pt._transition(PomodoroSignal.START)  # IDLE → WORK
-        pt._transition(PomodoroSignal.STOP)  # WORK → IDLE
+        pt.start()
+        
+        # 初始狀態: LEARNING
+        self.assertEqual(pt.session.state, PomodoroState.LEARNING)
+        trigger = pt.context["trigger_time"]
+        
+        # 尚未達到觸發時間
+        pt.update(timestamp=trigger - 1)
+        self.assertEqual(pt.session.state, PomodoroState.LEARNING)
+        
+        # 達到觸發時間，切換為休息
+        pt.update(timestamp=trigger)
+        self.assertEqual(pt.session.state, PomodoroState.REST)
+        self.assertEqual(pt.context["countdown"], pt.context["short_rest_t"] * 60)
 
-        self.assertEqual(pt.state, PomodoroState.IDLE)
-
-    def test_pause_to_idle(self) -> None:
-        """驗證 PAUSE → IDLE (停止) 轉換"""
+    def test_work_to_idle_on_complete(self) -> None:
+        """驗證完成所有輪數後自動轉回 IDLE"""
         pt = self._make_timer()
-        pt._transition(PomodoroSignal.START)  # IDLE → WORK
-        pt._transition(PomodoroSignal.INTERRUPT)  # WORK → PAUSE
-        pt._transition(PomodoroSignal.STOP)  # PAUSE → IDLE
-
+        pt.context["target_count"] = 1
+        pt.start()
+        
+        # 學習 -> 休息
+        t1 = pt.context["trigger_time"]
+        pt.update(timestamp=t1)
+        self.assertEqual(pt.session.state, PomodoroState.REST)
+        
+        # 休息 -> 學習結束，因達到目標而停止
+        t2 = pt.context["trigger_time"]
+        pt.update(timestamp=t2)
+        
+        # 由於 current_count (2) > target_count (1)，應停止
         self.assertEqual(pt.state, PomodoroState.IDLE)
 
     def test_invalid_transition_raises(self) -> None:
@@ -217,12 +220,12 @@ class TestPomodoroTimerTransition(unittest.TestCase):
         pt = self._make_timer()
         # IDLE 狀態不支援 STOP 訊號
         with self.assertRaises(ValueError):
-            pt._transition(PomodoroSignal.STOP)
+            pt.update(signal=PomodoroSignal.STOP)
 
     def test_transition_records_history(self) -> None:
         """驗證轉換後歷史紀錄被正確寫入"""
         pt = self._make_timer()
-        pt._transition(PomodoroSignal.START)
+        pt.start()
 
         self.assertEqual(len(pt.context["history"]), 1)
         entry = pt.context["history"][0]
@@ -243,10 +246,11 @@ class TestPomodoroTimerNow(unittest.TestCase):
     def test_now_after_start(self) -> None:
         """驗證啟動後 now() 狀態為 WORK"""
         pt = PomodoroTimer()
-        pt._transition(PomodoroSignal.START)
+        pt.start()
         result = pt.now()
 
         self.assertEqual(result["state"], "WORK")
+        self.assertIn("countdown", result)
 
     def test_now_returns_copy(self) -> None:
         """驗證 now() 回傳的是上下文的副本"""
@@ -256,24 +260,6 @@ class TestPomodoroTimerNow(unittest.TestCase):
 
         # 原上下文應該不受影響
         self.assertNotEqual(pt.context["target_count"], 9999)
-
-
-class TestPomodoroTimerSendEvent(unittest.TestCase):
-    """測試 PomodoroTimer.send_event() 非同步事件接口"""
-
-    def test_send_event_enqueues(self) -> None:
-        """驗證 send_event 將事件放入佇列"""
-        pt = PomodoroTimer()
-
-        async def _run() -> None:
-            await pt.send_event(PomodoroSignal.START, "test_msg")  # pyright: ignore[reportArgumentType]
-
-        asyncio.run(_run())
-
-        self.assertFalse(pt.event_queue.empty())
-        event, msg = pt.event_queue.get_nowait()
-        self.assertEqual(event, PomodoroSignal.START)
-        self.assertEqual(msg, "test_msg")
 
 
 # ---------------------------------------------------------------------------
@@ -317,7 +303,6 @@ class TestSessionStateMachineTransition(unittest.TestCase):
     def _make_context(self) -> dict:
         """建立測試用 context"""
         return {
-            "start_time": None,
             "target_count": 4,
             "current_count": 1,
             "learning_t": 25,
@@ -333,7 +318,7 @@ class TestSessionStateMachineTransition(unittest.TestCase):
         ctx = self._make_context()
         sm = _SessionStateMachine(context=ctx)
 
-        result = sm.transition(PomodoroSignal.NEXT)
+        result = sm._transition(PomodoroSignal.NEXT)
 
         self.assertEqual(sm.state, PomodoroState.REST)
         self.assertEqual(result, "REST")
@@ -345,9 +330,9 @@ class TestSessionStateMachineTransition(unittest.TestCase):
         ctx = self._make_context()
         sm = _SessionStateMachine(context=ctx)
 
-        sm.transition(PomodoroSignal.NEXT)  # LEARNING → REST
+        sm._transition(PomodoroSignal.NEXT)  # LEARNING → REST
         old_count = ctx["current_count"]
-        result = sm.transition(PomodoroSignal.NEXT)  # REST → LEARNING
+        result = sm._transition(PomodoroSignal.NEXT)  # REST → LEARNING
 
         self.assertEqual(sm.state, PomodoroState.LEARNING)
         self.assertEqual(result, "LEARNING")
@@ -360,7 +345,7 @@ class TestSessionStateMachineTransition(unittest.TestCase):
         ctx["current_count"] = 4  # 4 % 4 == 0 → 應觸發長休息
         sm = _SessionStateMachine(context=ctx)
 
-        sm.transition(PomodoroSignal.NEXT)  # LEARNING → REST
+        sm._transition(PomodoroSignal.NEXT)  # LEARNING → REST
 
         self.assertEqual(ctx["countdown"], ctx["long_rest_t"] * 60)
 
@@ -370,7 +355,7 @@ class TestSessionStateMachineTransition(unittest.TestCase):
         ctx["current_count"] = 3  # 3 % 4 ≠ 0 → 應觸發短休息
         sm = _SessionStateMachine(context=ctx)
 
-        sm.transition(PomodoroSignal.NEXT)  # LEARNING → REST
+        sm._transition(PomodoroSignal.NEXT)  # LEARNING → REST
 
         self.assertEqual(ctx["countdown"], ctx["short_rest_t"] * 60)
 
@@ -380,7 +365,7 @@ class TestSessionStateMachineTransition(unittest.TestCase):
         sm = _SessionStateMachine(context=ctx)
         # LEARNING 狀態只支援 NEXT，不支援 STOP
         with self.assertRaises(ValueError):
-            sm.transition(PomodoroSignal.STOP)
+            sm._transition(PomodoroSignal.STOP)
 
     def test_full_cycle(self) -> None:
         """驗證完整的學習-休息循環"""
@@ -393,18 +378,18 @@ class TestSessionStateMachineTransition(unittest.TestCase):
         self.assertEqual(ctx["current_count"], 1)
 
         # 第 1 輪：LEARNING → REST → LEARNING
-        sm.transition(PomodoroSignal.NEXT)
+        sm._transition(PomodoroSignal.NEXT)
         self.assertEqual(sm.state, PomodoroState.REST)
 
-        sm.transition(PomodoroSignal.NEXT)
+        sm._transition(PomodoroSignal.NEXT)
         self.assertEqual(sm.state, PomodoroState.LEARNING)
         self.assertEqual(ctx["current_count"], 2)
 
         # 第 2 輪：LEARNING → REST → LEARNING
-        sm.transition(PomodoroSignal.NEXT)
+        sm._transition(PomodoroSignal.NEXT)
         self.assertEqual(sm.state, PomodoroState.REST)
 
-        sm.transition(PomodoroSignal.NEXT)
+        sm._transition(PomodoroSignal.NEXT)
         self.assertEqual(sm.state, PomodoroState.LEARNING)
         self.assertEqual(ctx["current_count"], 3)
 
@@ -413,68 +398,11 @@ class TestSessionStateMachineTransition(unittest.TestCase):
         ctx = self._make_context()
         sm = _SessionStateMachine(context=ctx)
 
-        sm.transition(PomodoroSignal.NEXT)  # LEARNING → REST
+        sm._transition(PomodoroSignal.NEXT)  # LEARNING → REST
 
         self.assertEqual(len(ctx["history"]), 1)
         entry = ctx["history"][0]
         self.assertEqual(entry["change"], (PomodoroState.LEARNING, PomodoroState.REST))
-
-
-# ---------------------------------------------------------------------------
-# PomodoroTimer.start() 非同步整合測試
-# ---------------------------------------------------------------------------
-class TestPomodoroTimerStartAsync(unittest.TestCase):
-    """測試 PomodoroTimer.start() 的非同步執行流程"""
-
-    def test_start_completes_all_cycles(self) -> None:
-        """驗證 start() 能完成所有番茄鐘循環並回到 IDLE"""
-        context = {
-            "start_time": None,
-            "target_count": 3,
-            "current_count": 1,
-            "learning_t": 0,   # 使用 0 分鐘以加速測試
-            "short_rest_t": 0,
-            "long_rest_t": 0,
-            "long_rest_interval": 4,
-            "countdown": 0,
-            "history": [],
-        }
-        pt = PomodoroTimer(context=context)
-
-        # 使用 mock 讓 asyncio.sleep 不實際等待
-        with patch("pomodoro.core.asyncio.sleep", new_callable=AsyncMock):
-            asyncio.run(pt.start())
-
-        # start() 完成後應回到 IDLE
-        self.assertEqual(pt.state, PomodoroState.IDLE)
-        # 歷史紀錄中應包含多次轉換
-        self.assertGreater(len(pt.context["history"]), 0)
-
-    def test_start_with_interrupt(self) -> None:
-        """驗證在 start() 執行中發送 INTERRUPT 會轉到 PAUSE"""
-        context = {
-            "start_time": None,
-            "target_count": 5,
-            "current_count": 1,
-            "learning_t": 1,
-            "short_rest_t": 1,
-            "long_rest_t": 2,
-            "long_rest_interval": 4,
-            "countdown": 60,
-            "history": [],
-        }
-        pt = PomodoroTimer(context=context)
-
-        async def _run() -> None:
-            # 先將 INTERRUPT 事件放入佇列
-            await pt.send_event(PomodoroSignal.INTERRUPT)  # pyright: ignore[reportArgumentType]
-            # start() 會在第一次迴圈讀到 INTERRUPT 後轉為 PAUSE，迴圈因 state != WORK 而結束
-            await pt.start()
-
-        asyncio.run(_run())
-
-        # 經過 START → WORK → INTERRUPT → PAUSE，迴圈結束
-        self.assertEqual(pt.state, PomodoroState.PAUSE)
 
 
 if __name__ == "__main__":

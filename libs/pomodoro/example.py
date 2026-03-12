@@ -1,54 +1,50 @@
-"""example.py 番茄鐘使用範例
+"""example.py 番茄鐘同步使用範例
 
-展示如何使用 pomodoro 庫建立一個實際可運行的番茄鐘，
+展示如何使用 pomodoro 庫的新版同步 API (start, update)
+建立一個實際可運行的番茄鐘，
 包含啟動、即時監控、中斷暫停、恢復繼續以及手動停止等操作。
 """
 
-import asyncio
 import time
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
 
 
-async def monitor(timer: PomodoroTimer, interval: float = 1.0) -> None:
-    """持續監控番茄鐘狀態並輸出至終端
+def print_status(timer: PomodoroTimer) -> None:
+    """列印目前番茄鐘狀態快照的函數"""
+    snap = timer.now()
+    state = snap["state"]
+    sub = snap.get("sub_state") or ""
+    count = snap["current_count"]
+    target = snap["target_count"]
+    # cd = int(snap["countdown"]) + 1
+    # mins, secs = divmod(cd, 60)
+    cd = snap["countdown"]
 
-    Args:
-        timer (PomodoroTimer): 番茄鐘主狀態機實例
-        interval (float): 每次查詢間隔秒數
-    """
-    while timer.state != PomodoroState.IDLE:
-        snap = timer.now()
-        state = snap["state"]
-        sub = snap.get("sub_state") or ""
-        count = snap["current_count"]
-        target = snap["target_count"]
-        cd = int(snap["countdown"])
-        mins, secs = divmod(cd, 60)
+    # 判斷當前階段的中文標簽
+    if state == "PAUSE":
+        phase = "⏸ 暫停中"
+    elif sub == "LEARNING":
+        phase = "📖 學習中"
+    elif sub == "REST":
+        # 透過 countdown 長度區分短/長休息
+        rest_secs = snap["short_rest_t"] * 60
+        phase = "🛏 長休息" if cd > rest_secs else "☕ 短休息"
+    else:
+        phase = state
 
-        # 判斷當前階段的中文標簽
-        if state == "PAUSE":
-            phase = "⏸ 暫停中"
-        elif sub == "LEARNING":
-            phase = "📖 學習中"
-        elif sub == "REST":
-            # 透過 countdown 長度區分短/長休息
-            rest_secs = snap["short_rest_t"] * 60
-            phase = "🛏 長休息" if cd > rest_secs else "☕ 短休息"
-        else:
-            phase = state
-
-        print(
-            f"  🍅 第 {count}/{target} 輪 | {phase:<8} | " f"剩餘 {mins:02d}:{secs:02d}"
-        )
-        await asyncio.sleep(interval)
+    print(
+        # f"  🍅 第 {count}/{target} 輪 | {phase:<8} | 剩餘 {mins:02d}:{secs:02d}",
+        f"  🍅 第 {count}/{target} 輪 | {phase:<8} | 剩餘 {cd}",
+        end="\r",
+    )
 
 
-async def main() -> None:
-    """番茄鐘使用範例主程式"""
+def main() -> None:
+    """番茄鐘使用範例主程式 (同步版)"""
 
     print("=" * 50)
-    print("  🍅 Smart Pomodoro 使用範例")
+    print("  🍅 Smart Pomodoro 同步 API 使用範例")
     print("=" * 50)
 
     # ── 1. 建立番茄鐘 ──
@@ -56,52 +52,58 @@ async def main() -> None:
     # target_count=5, long_rest_interval=2:
     #   第 1 輪學習 → 短休息
     #   第 2 輪學習 → 長休息 (2 整除)
-    #   第 3 輪學習 → 短休息
-    #   第 4 輪學習 → 長休息 (4 整除)
-    #   第 5 輪學習 → 結束
+    #   ... (以此類推)
     timer = PomodoroTimer(
         context={
-            "start_time": None,
             "target_count": 5,  # 目標 5 輪，確保長休息能被觸發
             "current_count": 1,
-            "learning_t": 0.05,  # 學習 3 秒 (0.07 分鐘)
-            "short_rest_t": 0.05,  # 短休息 3 秒 (0.03 分鐘)
-            "long_rest_t": 0.1,  # 長休息 3 秒 (0.07 分鐘)
+            "learning_t": 0.05,  # 學習 3 秒 (0.05 分鐘)
+            "short_rest_t": 0.05,  # 短休息 3 秒 (0.05 分鐘)
+            "long_rest_t": 0.1,  # 長休息 6 秒 (0.1 分鐘)
             "long_rest_interval": 2,  # 每 2 輪進入一次長休息
-            "countdown": 0,
-            "history": [],
         }
     )
     print("\n✅ 番茄鐘已建立")
-    print("   設定: 學習 ~4s / 短休息 ~2s / 長休息 ~4s / 每 2 輪長休息 / 目標 5 輪\n")
+    print("   設定: 學習 ~3s / 短休息 ~3s / 長休息 ~6s / 每 2 輪長休息 / 目標 5 輪\n")
 
-    # ── 2. 啟動番茄鐘 (背景任務) ──
-    timer_task = asyncio.create_task(timer.start())
-    monitor_task = asyncio.create_task(monitor(timer))
+    # ── 2. 啟動番茄鐘 ──
+    timer.start()
 
-    # ── 3. 運行 3 秒後中斷暫停 ──
-    await asyncio.sleep(4)
-    print("\n⏸️  使用者發送中斷訊號...")
-    # 送出暫停訊號即可，不用再去 await 或 cancel task
-    await timer.send_event(PomodoroSignal.INTERRUPT, "使用者需要休息一下")
+    # 此處用於控制我們模擬的中斷/復原操作只觸發一次
+    interrupted = False
+    resumed = False
 
-    # ── 4. 暫停 2 秒後恢復 ──
-    print("\n💤 暫停中... (等待 2 秒)")
-    time.sleep(2)
-    print("▶️  恢復運行!")
-    # [關鍵修改]：直接透過佇列發送 START 訊號來恢復，而不是重新呼叫 timer.start()
-    await timer.send_event(PomodoroSignal.START, "恢復計時")
+    start_time = time.time()
 
-    # ── 5. 讓番茄鐘自然跑完 ──
-    await timer_task
-    await asyncio.sleep(0.5)
-    monitor_task.cancel()
-    try:
-        await monitor_task
-    except asyncio.CancelledError:
-        pass
+    # ── 3. 主迴圈：定期呼叫 update() 以步進狀態 ──
+    while timer.state != PomodoroState.IDLE:
+        current_time = time.time()
+        elapsed = current_time - start_time
 
-    # ── 6. 輸出最終結果 ──
+        # 模擬在第 4 秒 (通常正在第 2 輪學習) 收到了外部暫停
+        if not interrupted and elapsed >= 4.0:
+            print("\n\n⏸️  模擬使用者發送中斷訊號...")
+            timer.update(signal=PomodoroSignal.INTERRUPT, msg="使用者需要休息一下")
+            interrupted = True
+
+        # 模擬暫停經過 2 秒後在第 6 秒恢復
+        if interrupted and not resumed and elapsed >= 6.0:
+            print("\n\n▶️  模擬恢復運行!")
+            timer.update(signal=PomodoroSignal.START, msg="恢復計時")
+            resumed = True
+
+        # 這是心跳函數，每次迴圈都必須呼叫它（預設使用當前時間）
+        timer.update()
+
+        print_status(timer)
+
+        # 由於是同步展示，可降低查詢頻率即可
+        time.sleep(0.1)
+
+    # ── 4. 輸出最終結果 ──
+    # 清除 \r 時的殘留字元
+    print(" " * 50)
+
     final = timer.now()
     history = timer.context["history"]
     print("\n" + "=" * 50)
@@ -126,16 +128,13 @@ async def main() -> None:
     print("  " + "-" * 48)
     for key, value in final.items():
         if key == "history":
-            # 歷史紀錄上面印過了，這裡只顯示數量避免洗版
             print(f"    {key:<20}: [{len(value)} 筆紀錄]")
-        elif isinstance(value, float) and key == "start_time":
-            # 將時間戳稍微格式化，去掉過長的小數位
+        elif isinstance(value, float) and "time" in key:
             print(f"    {key:<20}: {value:.2f}")
         else:
-            # 一般數值或字串對齊輸出
             print(f"    {key:<20}: {value}")
     print("=" * 50 + "\n")
 
 
 if __name__ == "__main__":
-    asyncio.run(main())
+    main()

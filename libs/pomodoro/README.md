@@ -10,276 +10,203 @@
     - [PomodoroState（狀態）](#pomodorostate狀態)
     - [PomodoroSignal（訊號）](#pomodorosignal訊號)
   - [上下文 (Context)](#上下文-context)
-    - [欄位定義（`INIT_CONTEXT` 預設值）](#欄位定義init_context-預設值)
-  - [狀態機架構](#狀態機架構)
-    - [主狀態機 (PomodoroTimer)](#主狀態機-pomodorotimer)
-    - [次級狀態機 (\_SessionStateMachine)](#次級狀態機-_sessionstatemachine)
-  - [輔助函數](#輔助函數)
-    - [`add_history(context, from_state, to_state, msg=None)`](#add_historycontext-from_state-to_state-msgnone)
+    - [預設模板與運行實例](#預設模板與運行實例)
+    - [欄位定義](#欄位定義)
+  - [雙層狀態機設計](#雙層狀態機設計)
+    - [主狀態機 (PomodoroTimer / APomodoroTimer)](#主狀態機-pomodorotimer--apomodorotimer)
+    - [次級狀態機 (\_SessionStateMachine / \_ASessionStateMachine)](#次級狀態機-_sessionstatemachine--_asessionstatemachine)
+  - [技術實作細節](#技術實作細節)
+    - [歷史紀錄 (add\_history)](#歷史紀錄-add_history)
   - [API 參考](#api-參考)
-    - [`PomodoroTimer(init_state=None, context=None)`](#pomodorotimerinit_statenone-contextnone)
-    - [`await timer.send_event(event, msg=None)`](#await-timersend_eventevent-msgnone)
-    - [`await timer.start(data=None)`](#await-timerstartdatanone)
-    - [`timer.now() -> dict`](#timernow---dict)
+    - [同步模式 (PomodoroTimer)](#同步模式-pomodorotimer)
+    - [非同步模式 (APomodoroTimer)](#非同步模式-apomodorotimer)
   - [狀態流轉圖](#狀態流轉圖)
   - [使用範例](#使用範例)
+    - [同步版本 (推薦用於硬體驅動)](#同步版本-推薦用於硬體驅動)
+    - [非同步版本 (推薦用於網頁或 GUI)](#非同步版本-推薦用於網頁或-gui)
+
+---
 
 ## 模組結構
 
 ```
 src/pomodoro/
-├── __init__.py   # 對外公開接口，匯出 PomodoroTimer, PomodoroState, PomodoroSignal
-├── core.py       # [核心] 雙層狀態機邏輯實作、上下文定義、歷史紀錄管理
-└── states.py     # [定義] 狀態常數 (PomodoroState)、訊號常數 (PomodoroSignal) 及名稱映射
+├── __init__.py   # 對外公開接口，匯出同步與非同步 Timer
+├── core.py       # [核心] 同步雙層狀態機實作 (適合嵌入式)
+├── a_core.py     # [非同步] 非同步雙層狀態機實作 (基於 asyncio)
+├── states.py     # [定義] 狀態與訊號常數、名稱映射
+└── utils.py      # [工具] (可選) 輔助邏輯
 ```
 
 | 模組 | 說明 |
 |------|------|
-| `__init__.py` | 匯出外部可用的 API：`PomodoroTimer`, `PomodoroState`, `PomodoroSignal` |
-| `core.py` | 包含 `PomodoroTimer` (主狀態機)、`_SessionStateMachine` (次級狀態機) 的具體邏輯實作，以及上下文的流轉管理與 `add_history` 輔助函數 |
-| `states.py` | 定義 `PomodoroState`、`PomodoroSignal` 兩個類別，透過 `const()` 提供狀態/訊號的整數常數及名稱映射 |
+| `core.py` | 實作 `PomodoroTimer`。透過外部主動呼叫 `update()` 推進，無非同步負擔。 |
+| `a_core.py` | 實作 `APomodoroTimer`。內部維護事件佇列與協程任務。 |
+| `states.py` | 提供 `PomodoroState` 與 `PomodoroSignal` 類別，包含名稱查詢與常數定義。 |
 
 ## 核心概念概述
 
-本系統採用 **雙層狀態機 (Dual-Layer State Machine)** 的設計模式來管理番茄鐘的運行。
-番茄鐘的運作並非單一平面的狀態轉換，而是包含「整體工作進程的控制」與「工作期間反覆的學習/休息循環」。
-
-- **上下文 (Context):** 狀態機之間共享的一份資料字典 (`INIT_CONTEXT`)，紀錄包括目標次數、當前次數、時間設定、倒數計時器以及歷史紀錄等資訊。詳見[上下文 (Context)](#上下文-context) 章節。
-- **事件驅動 (Event-Driven):** 狀態轉換主要由外部訊號 (`PomodoroSignal`) 觸發，透過非同步事件佇列進行傳遞與處理。
+本系統採用 **雙層狀態機 (Dual-Layer State Machine)** 的設計模式：
+- **層級化管理**：外層管理「大生命週期」(工作/暫停/待機)，內層管理「工作細節」(學習/短休息/長休息)。
+- **上下文共享 (Context Driven)**：所有狀態變更與數據（如計數、剩餘時間）均存放於共享的 `context` 字典中。
+- **雙模支援**：
+    - **同步 (Sync)**：適合 ESP32 等資源受限環境，由開發者控制 `tick`。
+    - **非同步 (Async)**：適合高階應用，自發運行且易於與其他非同步 I/O 整合。
 
 ## MicroPython 相容性設計
 
-本庫在設計時同時考慮了 **CPython** 與 **MicroPython** 兩種運行環境，以下為關鍵的相容性處理：
-
-| 項目 | CPython | MicroPython |
-|------|---------|-------------|
-| `const()` | 使用 fallback 替代函數（直接回傳原值） | 使用 `micropython.const` 進行記憶體優化 |
-| `asyncio` | 標準庫 `asyncio` | 使用 `uasyncio` |
-| 事件佇列 | `asyncio.Queue` / `asyncio.QueueEmpty` | 自行實作的輕量 `_Queue` / `_QueueEmptyError` |
-
-> **設計原則：** 透過 `try/except ImportError` 或 `try/except AttributeError` 進行環境偵測，無需修改代碼即可在兩個平台上運行。
+套件在設計時確保了跨平台一致性：
+- **常數優化**：在 MicroPython 下會自動使用 `micropython.const` 優化記憶體。
+- **排程機制**：非同步模式支援 `uasyncio` 與標準 `asyncio`。
+- **輕量化**：同步模式不引入任何非同步開銷，僅依賴 `time` 模組。
 
 ## 狀態與訊號定義
 
 ### PomodoroState（狀態）
 
-定義於 `states.py`，使用整數常數搭配 `const()` 以兼顧效能與可讀性。
+定義於 `states.py`。除了常數外，還提供以下工具：
+- **`get_name(id)`**：將狀態 ID 轉為字串 (如 `2` -> `"WORK"`)。
+- **`ALL_STATES`**：可用於檢索所有定義好的狀態。
 
 | 常數 | 值 | 說明 |
 |------|----|------|
-| `IDLE` | 0 | 待機：番茄鐘尚未開始或已完全結束 |
-| `PAUSE` | 1 | 暫停：中斷目前的進度，倒數暫停 |
-| `WORK` | 2 | 工作/運行：正在進行番茄鐘排程（由次級狀態機接手） |
-| `LEARNING` | 21 | 學習：（次級狀態）專注的工作期間 |
-| `REST` | 22 | 休息：（次級狀態）工作後的放鬆期間 |
-
-- **`get_name(state_id)`**：類別方法，將狀態 ID 轉換為名稱字串。
-- **`ALL_STATES`**：所有狀態名稱的元組。
+| `IDLE` | 0 | 待機：番茄鐘尚未開始。 |
+| `PAUSE` | 1 | 暫停：暫停計時，保留當前進度。 |
+| `WORK` | 2 | 運行：正在進行工作排程。 |
+| `LEARNING` | 21 | 學習：(子) 專注學習期間。 |
+| `REST` | 22 | 休息：(子) 放鬆期間。 |
 
 ### PomodoroSignal（訊號）
 
+驅動狀態機轉換的誘因。
+- **`get_name(id)`**：訊號名稱查詢。
+
 | 常數 | 值 | 說明 |
 |------|----|------|
-| `STOP` | 0 | 停止當前活動 |
-| `INTERRUPT` | 1 | 中斷當前活動 |
-| `START` | 2 | 開始計時 |
-| `NEXT` | 3 | 前進到下一個階段（內部使用） |
-
-- **`get_name(signal_id)`**：類別方法，將訊號 ID 轉換為名稱字串。
-- **`ALL_SIGNALS`**：所有訊號名稱的元組。
+| `STOP` | 0 | 強制停止，返回 IDLE。 |
+| `INTERRUPT` | 1 | 收到干擾，進入 PAUSE。 |
+| `START` | 2 | 開始任務或從 PAUSE 恢復。 |
+| `NEXT` | 3 | 時間抵達目標，進入下一個子階段。 |
 
 ## 上下文 (Context)
 
-上下文分為 **默認設置** 與 **運行實例** 兩個層級：
+狀態機之間共享的一份資料字典，是整個系統的「單一事實來源」。
 
-- **`INIT_CONTEXT`**（默認設置）：定義於 `core.py` 模組頂層，作為上下文的**預設模板**。當建構 `PomodoroTimer` 時未提供 `context` 參數，將自動複製此模板作為初始值。
-- **`self.context`**（運行上下文）：狀態機實例在**實際運行過程中使用的上下文**。雙層狀態機之間共享同一份 `self.context`，所有倒數計時、次數累加、歷史紀錄等狀態變動都直接反映在此字典上。
+### 預設模板與運行實例
+- **`INIT_CONTEXT`**：定義於 `core.py`，作為初始模板。
+- **`self.context`**：實際運行時的字典，建構時可由用戶傳入自定義字典以複寫預設值。
 
-### 欄位定義（`INIT_CONTEXT` 預設值）
+### 欄位定義
 
 | 欄位 | 預設值 | 說明 |
 |------|--------|------|
-| `start_time` | `None` | 番茄鐘開始運行的 Unix 時間戳 |
-| `target_count` | `4` | 目標番茄鐘循環次數（達標後自動停止） |
-| `current_count` | `1` | 目前正在進行的循環次數（從 1 開始） |
-| `learning_t` | `25` | 每次專注學習的時長（單位：分鐘） |
-| `short_rest_t` | `5` | 每次短休息的時長（單位：分鐘） |
-| `long_rest_t` | `15` | 每次長休息的時長（單位：分鐘） |
-| `long_rest_interval` | `4` | 每經歷幾次學習後進入長休息 |
-| `countdown` | `0` | 當前狀態下的剩餘倒數計時（單位：秒） |
-| `history` | `None` | 狀態轉換的歷史紀錄列表（初始化時自動設為 `[]`） |
+| `target_count` | 4 | 目標總輪數。 |
+| `current_count` | 1 | 當前進行到第幾輪。 |
+| `learning_t` | 25 | 學習時長 (分鐘)。 |
+| `short_rest_t` | 5 | 短休息時長 (分鐘)。 |
+| `long_rest_t` | 15 | 長休息時長 (分鐘)。 |
+| `long_rest_interval` | 4 | 觸發長休息的頻率。 |
+| `countdown` | 0 | **核心屬性**：當前階段剩餘秒數 (同步模式下由 `update` 動態寫入)。 |
+| `trigger_time` | 0 | **重要**：預計切換到下一個階段的目標時間戳 (Unix Time)。 |
+| `history` | `[]` | 存放歷史轉換紀錄的清單。 |
 
-> [!NOTE]
-> 建立 `PomodoroTimer` 時可透過 `context` 參數傳入自訂字典，該字典將直接作為 `self.context` 使用，不會與 `INIT_CONTEXT` 合併。若未提供，則自動複製 `INIT_CONTEXT` 並初始化 `start_time` 與 `history`。
+## 雙層狀態機設計
 
-## 狀態機架構
+### 主狀態機 (PomodoroTimer / APomodoroTimer)
+*掌握大局：*
+1. **控制流程**：決定何時開始、暫停或完全停止。
+2. **時間監控**：計算 `trigger_time`，並負責觸發整體的結束。
+3. **事件中轉**：將外部輸入 (如按鈕訊號) 轉譯為狀態變更。
 
-### 主狀態機 (PomodoroTimer)
+### 次級狀態機 (_SessionStateMachine / _ASessionStateMachine)
+*處理細節：*
+1. **內部循環**：專責「學習 <-> 休息」的切換。
+2. **模式判定**：判斷當前是該進入「短休息」還是「長休息」。
+3. **步進累加**：在切回學習狀態時自動遞增輪數 (`current_count`)。
 
-負責處理番茄鐘最上層的大生命週期邏輯。
+## 技術實作細節
 
-- **管轄狀態:** `IDLE` (待機)、`WORK` (工作/運行)、`PAUSE` (暫停)
-- **狀態轉換規則:**
-
-| 來源狀態 | 訊號 | 目標狀態 | 回呼函數 |
-|----------|------|----------|----------|
-| `IDLE` | `START` | `WORK` | `_on_start` |
-| `WORK` | `STOP` | `IDLE` | `_to_idle` |
-| `WORK` | `INTERRUPT` | `PAUSE` | `_to_pause` |
-| `PAUSE` | `START` | `WORK` | `_on_start` |
-| `PAUSE` | `STOP` | `IDLE` | `_to_idle` |
-
-- **負責職責:**
-  1. 接收外部的 `START`, `STOP`, `INTERRUPT` 訊號。
-  2. 維護整體的非同步輪詢迴圈 (`start` 方法)。
-  3. 控制倒數計時 (`countdown`) 每秒遞減。
-  4. 當計時歸零時，委派次級狀態機處理 `NEXT` 訊號切換學習/休息。
-  5. 當工作次數達成目標時，自動觸發停止訊號進入待機。
-
-### 次級狀態機 (\_SessionStateMachine)
-
-負責處理番茄鐘進入 `WORK` 狀態後，內部的子狀態流轉。
-
-- **管轄狀態:** `LEARNING` (學習)、`REST` (休息)
-- **狀態轉換規則:**
-
-| 來源狀態 | 訊號 | 目標狀態 | 回呼函數 |
-|----------|------|----------|----------|
-| `LEARNING` | `NEXT` | `REST` | `_to_rest` |
-| `REST` | `NEXT` | `LEARNING` | `_to_learning` |
-
-- **負責職責:**
-  1. 處理內部的 `NEXT` 訊號，自動在「學習」和「休息」狀態間切換。
-  2. 計算當前的休息應該是「短休息」還是「長休息」（`current_count % long_rest_interval == 0`）。
-  3. 根據不同的時間設定，重置主狀態機的倒數計時 (`countdown`)。
-  4. 當從休息切回學習時，自動累加 `current_count`。
-
-## 輔助函數
-
-### `add_history(context, from_state, to_state, msg=None)`
-
-模組層級的輔助函數，負責將每次狀態轉換資訊寫入上下文的 `history` 列表。
-
-每筆歷史紀錄包含：
-| 欄位 | 型別 | 說明 |
-|------|------|------|
-| `time` | `float` | 轉換發生的 Unix 時間戳 |
-| `change` | `tuple[int, int]` | `(來源狀態, 目標狀態)` |
-| `msg` | `str \| None` | 附加說明文字 |
+### 歷史紀錄 (add_history)
+每當狀態發生變遷，系統會調用 `add_history` 紀錄：
+- `time`: 變遷發生的 Unix 時間戳。
+- `change`: 一個元組 `(old_state, new_state)`。
+- `msg`: 描述變遷原因的文字訊息。
 
 ## API 參考
 
-### `PomodoroTimer(init_state=None, context=None)`
+### 同步模式 (PomodoroTimer)
+- **`start(data=None)`**: 手動啟動，從 IDLE 進入 WORK 並初始化 trigger_time。
+- **`update(signal=None, timestamp=None)`**: 
+    - 外部在 While 迴圈中應頻繁調用。
+    - 若傳入 `signal`，則優先執行強制跳轉。
+    - 若無訊號且時間超過 `trigger_time`，自動發送 NEXT 推向下一階段。
+- **`now()`**: 取得當前 Context 的快照，並會動態計算精確的 `countdown` 殘量。
 
-建構主狀態機實例。
-
-| 參數 | 型別 | 說明 |
-|------|------|------|
-| `init_state` | `int \| None` | 初始狀態，預設為 `PomodoroState.IDLE` |
-| `context` | `dict \| None` | 初始上下文，若未提供則使用 `INIT_CONTEXT` 副本 |
-
-### `await timer.send_event(event, msg=None)`
-
-非同步地將事件訊號推送至主狀態機的事件佇列。
-
-| 參數 | 型別 | 說明 |
-|------|------|------|
-| `event` | `int` | `PomodoroSignal` 列舉值 |
-| `msg` | `str \| None` | 附加訊息，寫入歷史紀錄 |
-
-### `await timer.start(data=None)`
-
-啟動主狀態機的非同步輪詢迴圈。執行流程：
-1. 觸發 `START` 訊號從 `IDLE` → `WORK`（或從 `PAUSE` → `WORK`）。
-2. 建立並綁定次級狀態機。
-3. 進入 `while` 迴圈持續監聽事件佇列並逐秒倒數。
-4. 倒數歸零時委派次級狀態機處理 `NEXT`。
-5. 達成 `target_count` 時自動停止。
-
-### `timer.now() -> dict`
-
-回傳當前狀態的完整快照，包含所有上下文欄位以及：
-| 額外欄位 | 說明 |
-|----------|------|
-| `state` | 主狀態名稱字串（如 `"WORK"`, `"IDLE"`, `"PAUSE"`） |
-| `sub_state` | 次級狀態名稱字串（如 `"LEARNING"`, `"REST"`），不在 WORK 時為 `None` |
+### 非同步模式 (APomodoroTimer)
+- **`await start(data=None)`**: 啟動一個 Long-running 協程，內部會自行每秒倒數。
+- **`await send_event(signal, msg=None)`**: 安全地將外部訊號壓入事件佇列。
 
 ## 狀態流轉圖
 
-下列流轉圖展示了雙層狀態機的運作邏輯：
-
 ```mermaid
----
-title: 番茄鐘雙層狀態機流轉圖
----
 stateDiagram-v2
-    state "待機 (IDLE)" as idle
-    state "運行 (WORK)" as run
-    state run {
-        state "學習 (LEARNING)" as learning
-        state "休息 (REST)" as rest
-
-        [*] --> learning : 進入工作狀態
-        learning --> rest : 學習計時結束 / 觸發 NEXT 
-        rest --> learning : 休息計時結束 / 觸發 NEXT
-        rest --> [*] : 達成 target_count 結束
+    state "IDLE (待機)" as idle
+    state "WORK (工作中)" as work {
+        [*] --> LEARNING
+        LEARNING --> REST : 下一階段 (NEXT)
+        REST --> LEARNING : 下一階段 (NEXT) / 輪數+1
     }
-    state "暫停 (PAUSE)" as paused
+    state "PAUSE (暫停)" as pause
     
-    %% 初始狀態
     [*] --> idle
-
-    %% 待機轉換
-    idle --> run : 收到 START 訊號
-    idle --> [*] : 系統關閉
-
-    %% 運行轉換
-    run --> paused : 收到 INTERRUPT 訊號
-    run --> idle : 收到 STOP 訊號 / 目標達成
-
-    %% 暫停轉換
-    paused --> run : 收到 START 訊號 (繼續)
-    paused --> idle : 收到 STOP 訊號 (終止)
+    idle --> work : START / 設定 trigger_time
+    work --> pause : INTERRUPT / 計算剩餘 countdown
+    pause --> work : START / 補償 trigger_time
+    work --> idle : STOP / 目標次數達成
+    pause --> idle : STOP
 ```
 
 ## 使用範例
 
-詳細的使用範例請參考 [`example.py`](./example.py)，以下為基本的使用流程：
+### 同步版本 (推薦用於硬體驅動)
+```python
+from pomodoro import PomodoroTimer, PomodoroSignal
+import time
 
+timer = PomodoroTimer()
+timer.start() # 啟動第一輪
+
+try:
+    while timer.state != PomodoroState.IDLE:
+        # 在遊戲或硬體迴圈中調用 update
+        timer.update()
+        
+        info = timer.now()
+        print(f"狀態: {info['sub_state']} | 剩餘: {info['countdown']:.1f}s", end="\r")
+        time.sleep(0.1)
+except KeyboardInterrupt:
+    timer.update(signal=PomodoroSignal.STOP)
+```
+
+### 非同步版本 (推薦用於網頁或 GUI)
 ```python
 import asyncio
-from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
+from pomodoro import APomodoroTimer, PomodoroSignal
 
 async def main():
-    # 1. 建立番茄鐘（可自訂上下文覆蓋預設值）
-    timer = PomodoroTimer(
-        context={
-            "start_time": None,
-            "target_count": 4,
-            "current_count": 1,
-            "learning_t": 25,       # 學習 25 分鐘
-            "short_rest_t": 5,      # 短休息 5 分鐘
-            "long_rest_t": 15,      # 長休息 15 分鐘
-            "long_rest_interval": 4, # 每 4 輪一次長休息
-            "countdown": 0,
-            "history": [],
-        }
-    )
-
-    # 2. 啟動（非同步背景任務）
-    timer_task = asyncio.create_task(timer.start())
-
-    # 3. 查詢當前狀態
-    snap = timer.now()
-    print(snap["state"], snap["sub_state"], snap["countdown"])
-
-    # 4. 中斷暫停
-    await timer.send_event(PomodoroSignal.INTERRUPT, "使用者暫停")
-    await timer_task  # 等待 start() 結束
-
-    # 5. 恢復運行
-    timer_task = asyncio.create_task(timer.start())
-    await timer_task  # 等待自然結束
+    atimer = APomodoroTimer()
+    
+    # 在背景啟動
+    loop_task = asyncio.create_task(atimer.start())
+    
+    await asyncio.sleep(5)
+    print("發送暫停訊號...")
+    await atimer.send_event(PomodoroSignal.INTERRUPT)
+    
+    await asyncio.sleep(2)
+    await atimer.send_event(PomodoroSignal.START) # 繼續
+    
+    await loop_task # 等待全部結束
 
 asyncio.run(main())
 ```
