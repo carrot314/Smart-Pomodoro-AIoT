@@ -57,7 +57,7 @@
 ### 第一步：環境準備
 確保您的專案已安裝必要套件：
 ```bash
-poetry add djangorestframework drf-spectacular
+uv add djangorestframework drf-spectacular
 ```
 
 ### 第二步：註冊應用

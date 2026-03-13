@@ -434,6 +434,7 @@ name = "smart-pomodoro-root"
 version = "0.1.0"
 source = { virtual = "." }
 dependencies = [
+    { name = "backend" },
     { name = "pomodoro" },
     { name = "vision-utils" },
 ]
@@ -447,6 +448,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "backend", virtual = "backend" },
     { name = "pomodoro", editable = "libs/pomodoro" },
     { name = "vision-utils", editable = "libs/vision_utils" },
 ]
