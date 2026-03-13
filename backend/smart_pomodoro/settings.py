@@ -71,6 +71,8 @@ INSTALLED_APPS = [
     "filesmanage",
     "accounts",
     "devices",
+    # 第三方套件
+    "django_cleanup",
 ]
 
 # 中介軟體設定：處理 HTTP 請求與回應的鉤子 (Hooks)

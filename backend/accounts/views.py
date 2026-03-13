@@ -228,7 +228,7 @@ class UserList(APIView):
 
     @get_list_extend_schema(
         view_obj="賬號",
-        response_serializer=UserSerializer(many=True),
+        response_serializer=UserSerializer(many=True, short_user_info=True),
         ordering_fields=None,  # 如果需要排序可以填 ["username", "user_id"] 等
         extra_parameters=[
             OpenApiParameter(
@@ -279,7 +279,7 @@ class UserList(APIView):
                 pass  # 忽略無效的 page_size 值，使用預設分頁大小
         result_page = paginator.paginate_queryset(filtered_users, request)
 
-        user_serializer = UserSerializer(result_page, many=True)
+        user_serializer = UserSerializer(result_page, many=True, short_user_info=True)
         return paginator.get_paginated_response(user_serializer.data)
 
 
@@ -386,7 +386,7 @@ class UserIsActive(APIView):
 
     permission_classes = [AllowAny]
 
-    @check_is_active_extend_schema(view_obj="賬號", check=("user_id_or_email", "user_id 或 email"))
+    @check_is_active_extend_schema(view_obj="賬號", check=("user_id 或 email", "user_id_or_email"))
     def get(self, request: Request, user_id_or_email: str) -> Response:
         """
         檢查指定的帳號識別碼 (Email 或 user_id) 是否存在且狀態為活躍中。

@@ -15,6 +15,7 @@ dependencies = [
     "django-cors-headers",
     "django-filter",
     "Pillow",
+    "django-cleanup>=9.0.0",
 ]
 
 [build-system]

@@ -77,7 +77,7 @@ class UserSerializer(serializers.ModelSerializer):
         if create_and_update:
             self.fields.pop("profile_picture", None)
         if short_user_info:
-            self.fields.pop("is_staff", None)
+            # self.fields.pop("is_staff", None)
             self.fields.pop("permissions", None)
 
     SENSITIVE_FIELDS: list[str] = ["is_staff", "is_active", "is_superuser", "password"]

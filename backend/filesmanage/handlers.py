@@ -1,7 +1,9 @@
 import hashlib
 from abc import ABC, abstractmethod
-from filesmanage.models import ImageFile
+
 from PIL import Image, UnidentifiedImageError
+
+from filesmanage.models import ImageFile
 
 
 class BaseFileHandler(ABC):
@@ -28,12 +30,13 @@ class ImageHandler(BaseFileHandler):
 
     model = ImageFile
 
-    DEFAULT_FORMATS = ['PNG', 'APNG', 'GIF', 'JPEG', 'WEBP']
+    DEFAULT_FORMATS = ["PNG", "APNG", "GIF", "JPEG", "WEBP"]
     DEFAULT_SIZE = (400, 400)  # width, height
 
     def getObj(self, pk):
-        obj=self.model.objects.get(pk=pk)
+        obj = self.model.objects.get(pk=pk)
         return obj
+
     def only_save_once(self, file):
         """只保存一次，去重处理"""
         file_hash = self._calculate_hash(file, "sha256")
@@ -60,7 +63,9 @@ class ImageHandler(BaseFileHandler):
         width, height = img.size
         max_width, max_height = allow_size
         if width > max_width or height > max_height:
-            raise ValueError(f"e3 圖片{file.name}尺寸過大: {width}x{height}, 已縮放為最大允許 {max_width}x{max_height}")
+            raise ValueError(
+                f"e3 圖片{file.name}尺寸過大: {width}x{height}, 已縮放為最大允許 {max_width}x{max_height}"
+            )
 
     def is_valid_file(self, file, allow_formats=None, allow_size=None):
         """快速布尔检查文件是否合法"""
