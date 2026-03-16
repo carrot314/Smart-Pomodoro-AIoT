@@ -3,7 +3,7 @@ name = "smart-pomodoro-root"                      # 改個名字以示區別
 version = "0.1.0"
 description = "Root workspace for smart-pomodoro"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pomodoro", "vision-utils"]       # 根目錄可以不放依賴，或只放全局工具
+dependencies = ["pomodoro", "vision-utils", "backend"]       # 根目錄可以不放依賴，或只放全局工具
 
 [tool.uv]
 package = false
@@ -12,6 +12,7 @@ workspace = { members = ["libs/*", "backend"] }
 [tool.uv.sources]
 pomodoro = { workspace = true }
 vision-utils = { workspace = true }
+backend = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
@@ -40,4 +41,10 @@ section-order = [
 "**/migrations/*" = ["E501"]
 
 [dependency-groups]
-dev = ["django-stubs (>=5.2.9,<6.0.0)", "pytest>=8.0.0"]
+dev = [
+    "basedpyright>=1.38.2",
+    "pytest>=8.0.0",
+    "ruff>=0.15.5",
+]
+
+
