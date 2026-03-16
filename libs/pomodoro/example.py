@@ -15,6 +15,7 @@ def print_status(timer: PomodoroTimer) -> None:
     snap = timer.now()
     state = snap["state"]
     sub = snap.get("sub_state") or ""
+    rest_type = snap.get("rest_type") or ""
     count = snap["current_count"]
     target = snap["target_count"]
     # cd = int(snap["countdown"]) + 1
@@ -22,14 +23,14 @@ def print_status(timer: PomodoroTimer) -> None:
     cd = snap["countdown"]
 
     # 判斷當前階段的中文標簽
-    if state == "PAUSE":
+    if state == PomodoroState.PAUSE:
         phase = "⏸ 暫停中"
-    elif sub == "LEARNING":
+    elif sub == PomodoroState.LEARNING:
         phase = "📖 學習中"
-    elif sub == "REST":
+    elif sub == PomodoroState.REST:
         # 透過 countdown 長度區分短/長休息
-        rest_secs = snap["short_rest_t"] * 60
-        phase = "🛏 長休息" if cd > rest_secs else "☕ 短休息"
+        # rest_secs = snap["short_rest_t"] * 60
+        phase = "🛏 長休息" if rest_type == PomodoroState.LONG_REST else "☕ 短休息"
     else:
         phase = state
 

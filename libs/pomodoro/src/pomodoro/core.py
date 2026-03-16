@@ -26,6 +26,7 @@ INIT_CONTEXT: dict[str, Any] = {
     # "countdown": 0,  # 當前狀態下的剩餘倒數計時 (單位: 秒)
     # "history": None,  # 用來追蹤狀態轉換的歷史紀錄列表
     # "trigger_time": 0,  # 預計轉換到下一個階段的時間戳
+    "rest_type": None,  # 當前休息類型 (LONG_REST 或 SHORT_REST)
 }
 
 
@@ -203,21 +204,23 @@ class PomodoroTimer:
         Returns:
             None
         """
-        if self.context["history"]:
-            # TODO: 處理 "再啓動" 的具體邏輯細節(對於從暫停恢復直接return即可)
+        timestamp = time.time() if timestamp is None else timestamp
+        if self.state == PomodoroState.PAUSE:
+            # 處理 "再啓動" 的具體邏輯細節
             if self.context.get("trigger_time", None) is not None:
-                timestamp = time.time() if timestamp is None else timestamp
                 self.context["trigger_time"] = timestamp + self.context.get(
                     "countdown", 0
                 )
             return
-
-        # 若有新資料則覆蓋更新當前上下文
-        if data is not None:
-            self.context.update(data)
-
-        # 更新初始倒計時為設定的學習時間 (轉換為秒)
-        self.context["countdown"] = int(self.context["learning_t"] * 60)
+        else:
+            # 設置上下文資料，若未提供則深拷貝 INIT_CONTEXT 並初始化
+            # if data is not None:
+            #     self.context = data
+            # else:
+            #     self.context = INIT_CONTEXT.copy()
+            self.context.setdefault("history", [])
+            self.context.setdefault("countdown", self.context["learning_t"] * 60)
+            self.context.setdefault("trigger_time", timestamp + self.context["countdown"])
 
     def _to_pause(
         self, data: dict | None = None, timestamp: float | None = None
@@ -249,8 +252,6 @@ class PomodoroTimer:
         Returns:
             None
         """
-        # XXX: 正常完成番茄鐘時也會經過這裏,直接重置會導致無法得到正確資訊
-
         # self.context["countdown"] = int(self.context["learning_t"] * 60)
         # self.context["history"] = []
         # self.context["current_count"] = 1
@@ -271,10 +272,10 @@ class PomodoroTimer:
             # state_dict["countdown"] = max(0, remaining)
             state_dict["countdown"] = max(0, state_dict["trigger_time"] - time.time())
         # 1. 取得主狀態 (例如: WORK, IDLE, PAUSE)
-        state_dict["state"] = PomodoroState.get_name(self.state)
+        state_dict["state"] = self.state
         # 2. 如果正在 WORK 狀態，且 session 已經建立，就把次級狀態也加進去
         if self.state == PomodoroState.WORK and hasattr(self, "session"):
-            state_dict["sub_state"] = PomodoroState.get_name(self.session.state)
+            state_dict["sub_state"] = self.session.state
         else:
             # 如果不在 WORK (比如暫停或待機)，就沒有次級狀態
             state_dict["sub_state"] = None
@@ -370,6 +371,7 @@ class _SessionStateMachine:
         self.context["current_count"] += 1
         # 重設倒計時秒數為學習時間
         self.context["countdown"] = self.context["learning_t"] * 60
+        self.context["rest_type"] = None  # 新增標記
 
     def _to_rest(self, data: dict | None) -> None:
         """從學習狀態轉換到休息狀態時的處理邏輯。
@@ -386,8 +388,10 @@ class _SessionStateMachine:
         # 利用取餘數判斷是否已達長休息間隔條件
         if self.context["current_count"] % self.context["long_rest_interval"] == 0:
             self.context["countdown"] = self.context["long_rest_t"] * 60
+            self.context["rest_type"] = PomodoroState.LONG_REST  # 新增標記
         else:
             self.context["countdown"] = self.context["short_rest_t"] * 60
+            self.context["rest_type"] = PomodoroState.SHORT_REST  # 新增標記
 
 
 def add_history(

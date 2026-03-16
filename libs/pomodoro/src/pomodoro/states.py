@@ -32,6 +32,8 @@ class PomodoroState:
     # 運行次級狀態: 學習/短休息/長休息
     LEARNING = const(21)
     REST = const(22)
+    LONG_REST = const(221)
+    SHORT_REST = const(222)
 
     # 狀態名稱映射
     _STATE_NAMES = {
@@ -39,7 +41,9 @@ class PomodoroState:
         PAUSE: "PAUSE",
         WORK: "WORK",
         LEARNING: "LEARNING",
-        REST: "REST"
+        REST: "REST",
+        LONG_REST: "LONG_REST",
+        SHORT_REST: "SHORT_REST"
     }
     ALL_STATES = tuple(_STATE_NAMES.values())
 

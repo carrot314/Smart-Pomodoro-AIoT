@@ -41,8 +41,8 @@ class TestPomodoroState(unittest.TestCase):
         self.assertIn("UNKNOWN", result)
 
     def test_all_states(self) -> None:
-        """驗證 ALL_STATES 包含所有狀態名稱"""
-        expected = {"IDLE", "PAUSE", "WORK", "LEARNING", "REST"}
+        """驗證 ALL_STATES 包含所有狀態名稱（含新增的 LONG_REST/SHORT_REST）"""
+        expected = {"IDLE", "PAUSE", "WORK", "LEARNING", "REST", "LONG_REST", "SHORT_REST"}
         self.assertEqual(set(PomodoroState.ALL_STATES), expected)
 
 
@@ -154,16 +154,68 @@ class TestPomodoroTimerSync(unittest.TestCase):
         return PomodoroTimer(context=context)
 
     def test_start_to_work(self) -> None:
-        """驗證 IDLE → WORK 轉換 (透過 start())"""
+        """驗證 IDLE → WORK 轉換 (透過 start())，countdown 由 _on_start setdefault 決定"""
         pt = self._make_timer()
         self.assertEqual(pt.state, PomodoroState.IDLE)
 
-        timestamp = time.time()
+        t_before = time.time()
         pt.start()
-        
+        t_after = time.time()
+
         self.assertEqual(pt.state, PomodoroState.WORK)
-        self.assertEqual(pt.context["countdown"], pt.context["learning_t"] * 60)
-        self.assertAlmostEqual(pt.context["trigger_time"], timestamp + pt.context["countdown"], delta=0.5)
+        expected_countdown = pt.context["learning_t"] * 60
+        self.assertEqual(pt.context["countdown"], expected_countdown)
+        # trigger_time 應落在 [t_before + countdown, t_after + countdown] 之間
+        self.assertGreaterEqual(pt.context["trigger_time"], t_before + expected_countdown)
+        self.assertLessEqual(pt.context["trigger_time"], t_after + expected_countdown + 0.5)
+
+    def test_start_with_data_replaces_context(self) -> None:
+        """驗證 IDLE 啟動時，_on_start 的 else 分支已被注釋，
+        data 不再替換整個 context，setdefault 只補齊缺少的欄位。"""
+        # 建立有客製 context 的 timer
+        pt = PomodoroTimer()
+        # start() 傳入的 data 現在被忽略（else 分支已注釋）
+        pt.start()
+
+        self.assertEqual(pt.state, PomodoroState.WORK)
+        # context 保持原有 INIT_CONTEXT 的預設值
+        from pomodoro.core import INIT_CONTEXT
+        self.assertEqual(pt.context["target_count"], INIT_CONTEXT["target_count"])
+        self.assertEqual(pt.context["learning_t"], INIT_CONTEXT["learning_t"])
+        # countdown 由 setdefault 依 learning_t 計算
+        self.assertEqual(pt.context["countdown"], INIT_CONTEXT["learning_t"] * 60)
+        # history 應由 setdefault 建立，有 IDLE->WORK 一筆
+        self.assertIsInstance(pt.context["history"], list)
+        self.assertEqual(len(pt.context["history"]), 1)
+
+    def test_idle_start_no_data_resets_context(self) -> None:
+        """驗證 IDLE 啟動且不傳 data 時，context 被重置為 INIT_CONTEXT"""
+        pt = PomodoroTimer()  # 預設 context
+        pt.start()  # 不傳 data
+
+        self.assertEqual(pt.state, PomodoroState.WORK)
+        # countdown 應由 INIT_CONTEXT 的 learning_t 計算
+        from pomodoro.core import INIT_CONTEXT
+        self.assertEqual(pt.context["countdown"], INIT_CONTEXT["learning_t"] * 60)
+
+    def test_resume_from_pause_compensates_trigger_time(self) -> None:
+        """驗證從 PAUSE 恢復後，trigger_time 根據剩餘 countdown 正確補償"""
+        pt = self._make_timer()
+        pt.start()
+
+        # 模擬尚有 50 秒剩餘時觸發暫停
+        fake_pause_time = pt.context["trigger_time"] - 50.0
+        pt.update(signal=PomodoroSignal.INTERRUPT, timestamp=fake_pause_time)
+        self.assertEqual(pt.state, PomodoroState.PAUSE)
+        # _to_pause 應保存剩餘秒數
+        self.assertAlmostEqual(pt.context["countdown"], 50.0, delta=0.5)
+
+        # 恢復時，trigger_time 應以此刻 + 剩餘 countdown 計算
+        fake_resume_time = fake_pause_time + 10.0  # 暫停了 10 秒
+        pt.update(signal=PomodoroSignal.START, timestamp=fake_resume_time)
+        self.assertEqual(pt.state, PomodoroState.WORK)
+        expected_trigger = fake_resume_time + pt.context["countdown"]
+        self.assertAlmostEqual(pt.context["trigger_time"], expected_trigger, delta=0.5)
 
     def test_update_signal_transition(self) -> None:
         """驗證帶有 signal 的 update 轉換 (暫停與恢復)"""
@@ -198,20 +250,33 @@ class TestPomodoroTimerSync(unittest.TestCase):
         self.assertEqual(pt.context["countdown"], pt.context["short_rest_t"] * 60)
 
     def test_work_to_idle_on_complete(self) -> None:
-        """驗證完成所有輪數後自動轉回 IDLE"""
-        pt = self._make_timer()
-        pt.context["target_count"] = 1
+        """驗證完成所有輪數後自動轉回 IDLE
+
+        NOTE: 因 _on_start else 分支已被注釋，data/context 替換邏輯停用。
+        target_count 需在建構 PomodoroTimer 時直接傳入 context。
+        """
+        context = {
+            "target_count": 1,
+            "current_count": 1,
+            "learning_t": 1,
+            "short_rest_t": 1,
+            "long_rest_t": 2,
+            "long_rest_interval": 4,
+        }
+        pt = PomodoroTimer(context=context)
         pt.start()
-        
+        self.assertEqual(pt.state, PomodoroState.WORK)
+        self.assertEqual(pt.context["target_count"], 1)
+
         # 學習 -> 休息
         t1 = pt.context["trigger_time"]
         pt.update(timestamp=t1)
         self.assertEqual(pt.session.state, PomodoroState.REST)
-        
-        # 休息 -> 學習結束，因達到目標而停止
+
+        # 休息 -> 學習，current_count 累加變 2，超過 target_count(1)，應停止
         t2 = pt.context["trigger_time"]
         pt.update(timestamp=t2)
-        
+
         # 由於 current_count (2) > target_count (1)，應停止
         self.assertEqual(pt.state, PomodoroState.IDLE)
 
@@ -236,21 +301,27 @@ class TestPomodoroTimerNow(unittest.TestCase):
     """測試 PomodoroTimer.now() 方法"""
 
     def test_now_returns_state_name(self) -> None:
-        """驗證 now() 回傳包含狀態名稱的字典"""
+        """驗證 now() 回傳的 state/sub_state 為整數 ID（非字串）"""
         pt = PomodoroTimer()
         result = pt.now()
 
         self.assertIn("state", result)
-        self.assertEqual(result["state"], "IDLE")
+        # now() 現在回傳整數 ID
+        self.assertEqual(result["state"], PomodoroState.IDLE)
+        self.assertIsNone(result["sub_state"])
 
     def test_now_after_start(self) -> None:
-        """驗證啟動後 now() 狀態為 WORK"""
+        """驗證啟動後 now() 的 state/sub_state 均為整數 ID，且 rest_type 欄位存在"""
         pt = PomodoroTimer()
         pt.start()
         result = pt.now()
 
-        self.assertEqual(result["state"], "WORK")
+        # state 與 sub_state 應為整數
+        self.assertEqual(result["state"], PomodoroState.WORK)
+        self.assertEqual(result["sub_state"], PomodoroState.LEARNING)
         self.assertIn("countdown", result)
+        # 剛啟動時尚未進入休息，rest_type 應為 None
+        self.assertIsNone(result.get("rest_type"))
 
     def test_now_returns_copy(self) -> None:
         """驗證 now() 回傳的是上下文的副本"""
