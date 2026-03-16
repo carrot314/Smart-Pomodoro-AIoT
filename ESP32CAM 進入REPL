@@ -2,7 +2,7 @@ from acamera import Camera, GrabMode, PixelFormat, FrameSize
 
 cam = Camera(
     pixel_format=PixelFormat.JPEG,
-    frame_size=FrameSize.QVGA,
+    frame_size=FrameSize.QVGA, */可以用VGA QVGABYTE太小
     jpeg_quality=80,
     fb_count=2,
     grab_mode=GrabMode.WHEN_EMPTY
