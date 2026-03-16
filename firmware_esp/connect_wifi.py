@@ -72,6 +72,61 @@ def ping_with_retry(host, port=80, retries=3, interval=2):
     return False
 
 
+# ── 從本地文件或廣播獲取 IP ────────────────────────────────────
+def get_cam_ip_from_file_or_broadcast(filepath='cam_ip.txt', port=50000, timeout=60):
+    """
+    1. 嘗試讀取本地文件以獲取 CAM IP
+    2. 若失敗，則監聽 UDP 廣播，成功後儲存至文件
+    """
+    # 1. 嘗試讀取本地文件
+    try:
+        with open(filepath, 'r') as f:
+            cam_ip = f.read().strip()
+            if cam_ip:
+                print(f"[IP Discovery] 從文件 {filepath} 讀取到 CAM IP: {cam_ip}")
+                return cam_ip
+    except OSError:
+        pass # 文件不存在或無法讀取，繼續執行廣播監聽
+        
+    print(f"[IP Discovery] 未找到本地 IP 紀錄，開始監聽 UDP 廣播 (Port: {port})...")
+    
+    # 2. 監聽 UDP 廣播
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.bind(('0.0.0.0', port)) # 綁定本機與指定埠
+    s.settimeout(timeout)
+
+    try:
+        while True:
+            data, addr = s.recvfrom(1024)
+            message = data.decode('utf-8').strip()
+            print(f"[IP Discovery] 收到來自 {addr[0]} 的廣播: {message}")
+            
+            # 假設廣播訊息格式為 "CAM_IP:192.168.X.X"
+            if message.startswith("CAM_IP:"):
+                cam_ip = message.split(":", 1)[1].strip()
+                print(f"[IP Discovery] 解析到 CAM IP: {cam_ip}")
+
+                # 3. 寫入本地文件保存起來
+                try:
+                    with open(filepath, 'w') as f:
+                        f.write(cam_ip)
+                    print(f"[IP Discovery] 已將 CAM IP ({cam_ip}) 儲存至 {filepath}")
+                except OSError as e:
+                    print(f"[ERROR] 儲存 IP 到文件時發生錯誤: {e}")
+                
+                s.close()
+                return cam_ip
+                
+    except OSError as e:
+        if str(e) == "ETIMEDOUT" or "timeout" in str(e).lower():
+             print("[ERROR] 監聽廣播超時")
+        else:
+             print(f"[ERROR] Socket發生錯誤: {e}")
+    
+    s.close()
+    return None
+
+
 # ── 主程式 ───────────────────────────────────────────────────
 def main():
     config = load_config()
@@ -83,8 +138,12 @@ def main():
     if wlan is None:
         return
 
-    # 讀取 CAM 位址（從設定檔取得，預設 port 80）
-    cam_host = config.get('CAM_IP', '192.168.1.100')
+    # 讀取 CAM 位址（先嘗試 本地文件 -> UDP廣播尋找）
+    cam_host = get_cam_ip_from_file_or_broadcast()
+    if cam_host is None:
+        print("[主程式] 廣播尋找失效，嘗試使用設定檔預設 IP")
+        cam_host = config.get('CAM_IP', '192.168.1.100')
+        
     cam_port = config.get('CAM_PORT', 80)
 
     print(f"\n[主程式] 開始確認 ESP32-CAM ({cam_host}:{cam_port}) 是否在線...")
