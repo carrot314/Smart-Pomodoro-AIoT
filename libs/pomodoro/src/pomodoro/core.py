@@ -73,9 +73,9 @@ class PomodoroTimer:
             },
         }
 
-        # 設置上下文資料，若未提供則深拷貝 INIT_CONTEXT 並初始化
+        # 設置上下文資料，若未提供則拷貝 INIT_CONTEXT 並初始化
         if context is not None:
-            self.context = context
+            self.context = context.copy()
         else:
             self.context = INIT_CONTEXT.copy()
         # 初始化並綁定次級狀態機，接手 WORK 狀態內的邏輯
@@ -195,6 +195,7 @@ class PomodoroTimer:
 
         Args:
             data (dict | None): 外部傳入可更新配置用的字典參數。
+            timestamp (float | None): 當前的 Unix 時間戳。如果未提供，將自動採用系統當前時間。
 
         Returns:
             None
@@ -203,7 +204,7 @@ class PomodoroTimer:
         # 1. 當前狀態是 IDLE，表示用戶希望開始一個新的番茄鐘--此時應該進行數據初始化
         # 2. 當前狀態是 PAUSE，表示用戶希望再啓動番茄鐘--此時應該進行數據復原
 
-        # timestamp = time.time() if timestamp is None else timestamp
+        timestamp = time.time() if timestamp is None else timestamp
         if self.state == PomodoroState.PAUSE:
             # 處理 "再啓動" 的具體邏輯細節
             if self.context.get("trigger_time", None) is not None:
@@ -233,14 +234,15 @@ class PomodoroTimer:
 
         Args:
             data (dict | None): 外部傳入可更新配置用的字典參數。
+            timestamp (float | None): 當前的 Unix 時間戳。如果未提供，將自動採用系統當前時間。
 
         Returns:
             None
         """
         # FUTURE: 當前暫停部分無需特殊操作，因為 while 迴圈會在狀態變更為 PAUSE 時
         # 結束倒數，預留後續如儲存中斷時間的擴充點
+        timestamp = time.time() if timestamp is None else timestamp
         if self.context.get("trigger_time", None) is not None:
-            # timestamp = time.time() if timestamp is None else timestamp
             self.context["countdown"] = max(0, self.context["trigger_time"] - timestamp)
 
     def _to_idle(
