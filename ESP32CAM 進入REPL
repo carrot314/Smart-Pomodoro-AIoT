@@ -1,0 +1,47 @@
+from acamera import Camera, GrabMode, PixelFormat, FrameSize
+
+cam = Camera(
+    pixel_format=PixelFormat.JPEG,
+    frame_size=FrameSize.QVGA,
+    jpeg_quality=80,
+    fb_count=2,
+    grab_mode=GrabMode.WHEN_EMPTY
+)
+
+cam.init()
+
+import time
+time.sleep(1)
+
+img = cam.capture() *拍攝圖片
+
+print(len(img)) *確認圖片大小
+
+with open("test.jpg","wb") as f:  *存成JPG 出現數字就是正確
+    f.write(img)
+
+------
+
+from acamera import Camera, GrabMode, PixelFormat, FrameSize
+import time
+
+cam = Camera(pixel_format=PixelFormat.JPEG, frame_size=FrameSize.
+
+VGA,
+             fb_count=2, grab_mode=GrabMode.LATEST)
+cam.init()
+
+# 等相機穩定
+time.sleep(1)
+
+# 丟掉前兩張
+cam.capture()
+cam.capture()
+
+# 拍攝正式照片
+img = cam.capture()
+print("Image size:", len(img))
+
+# 存檔
+with open("test.jpg", "wb") as f:
+    f.write(img)
