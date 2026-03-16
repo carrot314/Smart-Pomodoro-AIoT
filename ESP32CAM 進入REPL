@@ -27,6 +27,7 @@ import time
 
 cam = Camera(pixel_format=PixelFormat.JPEG, frame_size=FrameSize.
 
+
 VGA,
              fb_count=2, grab_mode=GrabMode.LATEST)
 cam.init()
@@ -45,3 +46,8 @@ print("Image size:", len(img))
 # 存檔
 with open("test.jpg", "wb") as f:
     f.write(img)
+
+退出REPL
+cd C:\esp32cam
+
+mpremote connect COM3 exec "import sys;sys.stdout.buffer.write(open('test.jpg','rb').read())" > test.jpg */會出現亂碼 不過點開資料夾會有照片
