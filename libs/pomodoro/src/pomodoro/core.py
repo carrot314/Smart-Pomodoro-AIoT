@@ -2,52 +2,33 @@
 
 本模組內含負責處理番茄鐘各個階段的核心狀態機，
 包含主狀態機 (PomodoroTimer) 和次級狀態機 (_SessionStateMachine)。
-透過非同步事件佇列與倒數計時迴圈，實現了雙層決策機制的狀態切換。
+透過時間戳與同步 update 機制，實現了雙層決策機制的狀態切換。
 """
 
-try:
-    import asyncio
-except ImportError:
-    import uasyncio as asyncio  # pyright: ignore[reportMissingImports]
+# import copy
 import time
 
+try:
+    from typing import Any
+except ImportError:
+    pass
 from .states import PomodoroSignal, PomodoroState
 
 # 初始番茄鐘的上下文屬性定義
 # 上下文 (Context) 用於在狀態流轉時保持資料的共享與持續性
-INIT_CONTEXT = {
-    "start_time": None,  # 記錄番茄鐘開始運行的 Unix 時間戳
+INIT_CONTEXT: dict[str, Any] = {
+    # "start_time": None,  # 記錄番茄鐘開始運行的 Unix 時間戳
     "target_count": 4,  # 目標番茄鐘循環次數 (達標後會自動停止)
     "current_count": 1,  # 目前正在進行的循環次數 (從 1 開始)
     "learning_t": 25,  # 每次專注學習的時長 (單位: 分鐘)
     "short_rest_t": 5,  # 每次短休息的時長 (單位: 分鐘)
     "long_rest_t": 15,  # 每次長休息的時長 (單位: 分鐘)
     "long_rest_interval": 4,  # 每經歷幾次學習後進入長休息 (預設為 4 次)
-    "countdown": 0,  # 當前狀態下的剩餘倒數計時 (單位: 秒)
-    "history": None,  # 用來追蹤狀態轉換的歷史紀錄列表
+    # "countdown": 0,  # 當前狀態下的剩餘倒數計時 (單位: 秒)
+    # "history": None,  # 用來追蹤狀態轉換的歷史紀錄列表
+    # "trigger_time": 0,  # 預計轉換到下一個階段的時間戳
+    "rest_type": None,  # 當前休息類型 (LONG_REST 或 SHORT_REST)
 }
-
-
-try:
-    # 嘗試使用 CPython 完整的 asyncio.Queue
-    _Queue = asyncio.Queue  # pyright: ignore[reportAssignmentType]
-    _QueueEmptyError = asyncio.QueueEmpty  # pyright: ignore[reportAssignmentType]
-except AttributeError:
-    # MicroPython 環境：使用輕量替代實作
-    class _QueueEmptyError(Exception):  # pyright: ignore[reportGeneralTypeIssues]
-        pass
-
-    class _Queue:  # pyright: ignore[reportGeneralTypeIssues]
-        def __init__(self):
-            self._data = []
-
-        async def put(self, item):
-            self._data.append(item)
-
-        def get_nowait(self):
-            if not self._data:
-                raise _QueueEmptyError()
-            return self._data.pop(0)
 
 
 # 主狀態機
@@ -55,7 +36,7 @@ class PomodoroTimer:
     """番茄鐘主狀態機
 
     負責處理最上層的任務生命週期，如工作 (WORK)、暫停 (PAUSE)、待機 (IDLE) 等大狀態控制，
-    並接收外部非同步事件的驅動訊號以觸發狀態轉換。
+    外部可透過 update 函式推進時間，或注入驅動訊號以觸發狀態轉換。
     """
 
     def __init__(
@@ -92,46 +73,22 @@ class PomodoroTimer:
             },
         }
 
-        # 設置上下文資料，若未提供則深拷貝 INIT_CONTEXT 並初始化開始時間
+        # 設置上下文資料，若未提供則深拷貝 INIT_CONTEXT 並初始化
         if context is not None:
             self.context = context
         else:
             self.context = INIT_CONTEXT.copy()
-            if self.context["start_time"] is None:
-                self.context["start_time"] = time.time()
-            if self.context["history"] is None:
-                self.context["history"] = []
+        # 初始化並綁定次級狀態機，接手 WORK 狀態內的邏輯
+        self.session = _SessionStateMachine(context=self.context)
 
-        # 建立非同步佇列，作為外部事件傳遞進狀態機的通道
-        self.event_queue = _Queue()
-
-    # TODO: 模板,待修改 (此處為統一對外的訊息發送接口)
-    async def send_event(self, event: int, msg: str | None = None) -> None:
-        """提供外部將事件推送至主狀態機的接口。
-
-        非同步地將事件訊號壓入佇列中，以便主狀態機輪詢時讀取處理。
-
-        Args:
-            event (int): 觸發狀態轉換的訊號 (PomodoroSignal 列舉值)。
-            msg (str | None): 與事件相關聯的額外文字訊息，便於日誌與追蹤。
-
-        Returns:
-            None
-        """
-        await self.event_queue.put((event, msg))
-        # FUTURE: 為了提升正式環境的可維護性，建議使用標準庫 logging 模組
-        # 替代 print，以便統一管理日誌輸出
-        print(f"[事件發送] 已將事件 '{event}' 送入狀態機")
-
-    async def start(self, data: dict | None = None) -> None:
-        """啟動主狀態機的非同步輪詢迴圈。
+    def start(self, data: dict | None = None) -> None:
+        """啟動主狀態機的狀態機。
 
         這是狀態機的心臟，啟動後會:
         1. 首先從當前狀態利用 START 訊號進入運行狀態。
-        2. 接著進入 `while` 迴圈持續監聽並提取 event_queue。
-        3. 若無外部事件，則每秒執行一次倒數計時 (`countdown`)。
-        4. 當倒數結束，自動送出 NEXT 事件給次級狀態機進行 "學習/休息" 的切換。
-        5. 當執行次數達到 `target_count` 時自動結束。
+        2. 計算首次學習/工作應結束的 target 觸發時間 (`trigger_time`)。
+        3. 之後依賴外部定期調用 `update`，當到達時間便自動送出 NEXT 事件進行切換。
+        4. 當執行次數達到 `target_count` 時自動結束回到 IDLE。
 
         Args:
             data (dict | None): 啟動時附帶的初始組態或更新資料。
@@ -140,44 +97,61 @@ class PomodoroTimer:
             None
         """
         # [修改 1]：只有在剛啟動 (IDLE) 時，才需要手動觸發進入 WORK 並初始化 session
-        if self.state == PomodoroState.IDLE:
+        if self.state != PomodoroState.WORK:
             # 手動觸發從 IDLE 轉換為 WORK 狀態
             self._transition(PomodoroSignal.START, data)
-            # 初始化並綁定次級狀態機，接手 WORK 狀態內的邏輯
-            self.session = _SessionStateMachine(context=self.context)
 
-        # 當主狀態機處於非 IDLE，且目標次數未滿時持續執行
-        while (
-            self.state != PomodoroState.IDLE
-            and self.context["current_count"] <= self.context["target_count"]
+    def update(
+        self,
+        signal: int | None = None,
+        data: dict | None = None,
+        msg: str | None = None,
+        timestamp: float | None = None,
+    ) -> None:
+        """推進主狀態機狀態的核心函式。
+
+        外部迴圈或計時器應定時呼叫此方法。
+        當傳入 `signal` 即視為外部即時事件進行強制轉換（如用戶按了暫停）。
+        若無 `signal`，則會透過傳入（或產生）的 `timestamp`，檢查是否抵達 `trigger_time`，
+        時間到了便發送 NEXT 推進下一個子狀態。
+
+        Args:
+            signal (int | None): 外部觸發的特別訊號 (例: 中斷 / 恢復)。
+            data (dict | None): 準備餵給轉換 action 的參數資料。
+            msg (str | None): 可選的使用者自定義訊息，用於紀錄軌跡。
+            timestamp (float | None): 當前的 Unix 時間戳。如果未提供，將自動採用系統當前時間。
+        """
+        # 如果外部調用沒傳時間戳,則自己獲得時間戳
+        timestamp = time.time() if timestamp is None else timestamp
+        if signal is not None:
+            # 如果外部傳遞了信號,代表是特殊情況,直接用外部信號進行轉換
+            if signal == PomodoroSignal.NEXT:
+                self.session._transition(PomodoroSignal.NEXT, data, timestamp=timestamp)
+                self.context["trigger_time"] = timestamp + self.context.get(
+                    "countdown", 0
+                )
+            else:
+                self._transition(signal, data, msg, timestamp)
+        elif (
+            timestamp >= self.context.get("trigger_time", 0)
+            and self.state == PomodoroState.WORK
         ):
-            # FUTURE: 似乎可以使用 asyncio.wait_for(..., timeout=1) 替代 get_nowait() 和 sleep(1)
-            # 的輪詢模式，能進一步避免可能的延遲並提升響應時間
-            try:
-                # 嘗試拿取佇列中的外部事件
-                signal, msg = self.event_queue.get_nowait()
-                # --- 有收到事件的處理邏輯 ---
-                # 將訊號導向狀態轉移函數
-                self._transition(signal, data, msg)
-            except _QueueEmptyError:
-                # 沒有收到事件，則被動進入 1 秒的等待，模擬倒計時流逝
-                # FUTURE: 改成取當前時間與結束時間的差值，系統時間偏移，
-                # 產生實際時間超過排程時間的問題
-                if self.state != PomodoroState.PAUSE:
-                    await asyncio.sleep(1)
-                    self.context["countdown"] -= 1
+            # 否則根據是否到達觸發時間進行轉換
+            # 告知次級狀態機進行 "學習 <-> 休息" 切換
+            self.session._transition(PomodoroSignal.NEXT, data, timestamp=timestamp)
+            # 更新下一階段的觸發時間
+            self.context["trigger_time"] = timestamp + self.context.get("countdown", 0)
 
-                # 如果計時器歸零
-                if self.context["countdown"] <= 0:
-                    # 告知次級狀態機進行 "學習 <-> 休息" 切換
-                    self.session.transition(PomodoroSignal.NEXT, data)
-
-                    # 判斷是否已經達成使用者設定的目標次數，若達成則傳送停止訊號中止循環
-                    if self.context["current_count"] > self.context["target_count"]:
-                        self._transition(PomodoroSignal.STOP)
+            # 判斷是否已經達成使用者設定的目標次數，若達成則傳送停止訊號中止循環
+            if self.context["current_count"] > self.context["target_count"]:
+                self._transition(PomodoroSignal.STOP)
 
     def _transition(
-        self, signal: int, data: dict | None = None, msg: str | None = None
+        self,
+        signal: int,
+        data: dict | None = None,
+        msg: str | None = None,
+        timestamp: float | None = None,
     ) -> None:
         """執行主狀態機的狀態轉換與歷史紀錄寫入。
 
@@ -203,14 +177,18 @@ class PomodoroTimer:
 
         try:
             old_state = self.state
-            action(data)  # 執行對應的鉤子函數 (例如 _on_start, _to_idle 等)
-            add_history(self.context, old_state, state, msg)  # 紀錄軌跡
+            action(
+                data=data, timestamp=timestamp
+            )  # 執行對應的鉤子函數 (例如 _on_start, _to_idle 等)
             self.state = state
+            add_history(self.context, old_state, self.state, msg, timestamp)  # 紀錄軌跡
         except Exception as e:
             # FUTURE: 改用 logging.error(e, exc_info=True) 處理異常日誌
             print(e)
 
-    def _on_start(self, data: dict | None = None) -> None:
+    def _on_start(
+        self, data: dict | None = None, timestamp: float | None = None
+    ) -> None:
         """內部呼叫用以處理 START 訊號時更新狀態。
 
         負責準備番茄鐘的運行環境，包括重置開始時間及設定初始的倒數時間。
@@ -221,20 +199,36 @@ class PomodoroTimer:
         Returns:
             None
         """
-        if self.context["history"]:
-            # TODO: 處理 "再啓動" (從暫停恢復) 的具體邏輯細節
+        # 兩種情況會進入此函數:
+        # 1. 當前狀態是 IDLE，表示用戶希望開始一個新的番茄鐘--此時應該進行數據初始化
+        # 2. 當前狀態是 PAUSE，表示用戶希望再啓動番茄鐘--此時應該進行數據復原
+
+        # timestamp = time.time() if timestamp is None else timestamp
+        if self.state == PomodoroState.PAUSE:
+            # 處理 "再啓動" 的具體邏輯細節
+            if self.context.get("trigger_time", None) is not None:
+                self.context["trigger_time"] = timestamp + self.context.get(
+                    "countdown", 0
+                )
             return
+        else:
+            # 設置上下文資料，若未提供則深拷貝 INIT_CONTEXT 並初始化
+            # if data is not None:
+            #     self.context = data
+            # else:
+            #     self.context = INIT_CONTEXT.copy()
+            # self.context["trigger_time"] = time.time() + self.context.get(
+            #     "countdown", 0
+            # )
+            self.context["start_time"] = timestamp
+            self.context["history"] = []
+            self.context["countdown"] = self.context["learning_t"] * 60
+            self.context["trigger_time"] = timestamp + self.context["countdown"]
+            self.context["current_count"] = 1
 
-        # 若有新資料則覆蓋更新當前上下文
-        if data is not None:
-            self.context.update(data)
-
-        # 設定番茄鐘開始的時間戳
-        self.context["start_time"] = time.time()
-        # 更新初始倒計時為設定的學習時間 (轉換為秒)
-        self.context["countdown"] = int(self.context["learning_t"] * 60)
-
-    def _to_pause(self, data: dict | None = None) -> None:
+    def _to_pause(
+        self, data: dict | None = None, timestamp: float | None = None
+    ) -> None:
         """內部呼叫用以處理 INTERRUPT (暫停) 訊號。
 
         Args:
@@ -245,9 +239,13 @@ class PomodoroTimer:
         """
         # FUTURE: 當前暫停部分無需特殊操作，因為 while 迴圈會在狀態變更為 PAUSE 時
         # 結束倒數，預留後續如儲存中斷時間的擴充點
-        pass
+        if self.context.get("trigger_time", None) is not None:
+            # timestamp = time.time() if timestamp is None else timestamp
+            self.context["countdown"] = max(0, self.context["trigger_time"] - timestamp)
 
-    def _to_idle(self, data: dict | None = None) -> None:
+    def _to_idle(
+        self, data: dict | None = None, timestamp: float | None = None
+    ) -> None:
         """內部呼叫處理 STOP (停止/返回待機) 訊號。
 
         負責重置內部的倒數計時以便下一次的啟動。
@@ -258,10 +256,10 @@ class PomodoroTimer:
         Returns:
             None
         """
-        self.context["countdown"] = int(self.context["learning_t"] * 60)
-        self.context["start_time"] = None
-        self.context["history"] = []
-        self.context["current_count"] = 1
+        # self.context["countdown"] = int(self.context["learning_t"] * 60)
+        # self.context["history"] = []
+        # self.context["current_count"] = 1
+        pass
 
     def now(self) -> dict:
         """回傳當前狀態的完整資訊。
@@ -271,12 +269,19 @@ class PomodoroTimer:
         Returns:
             dict: 包含當前所有上下文與字母表示的 state 狀態的字典。
         """
-        state_dict = self.context.copy()
+        # state_dict = copy.deepcopy(self.context)
+        state_dict = dict(self.context)
+        state_dict["history"] = list(self.context["history"])
+        if self.state == PomodoroState.WORK and "trigger_time" in state_dict:
+            # 防止出現負數
+            # remaining = int(state_dict["trigger_time"] - time.time())
+            # state_dict["countdown"] = max(0, remaining)
+            state_dict["countdown"] = max(0, state_dict["trigger_time"] - time.time())
         # 1. 取得主狀態 (例如: WORK, IDLE, PAUSE)
-        state_dict["state"] = PomodoroState.get_name(self.state)
-        # 2. 如果正在 WORK 狀態，且 session 已經建立，就把次級狀態也加進去
-        if self.state == PomodoroState.WORK and hasattr(self, "session"):
-            state_dict["sub_state"] = PomodoroState.get_name(self.session.state)
+        state_dict["state"] = self.state
+        # 2. 如果正在 WORK 狀態，就把次級狀態也加進去
+        if self.state == PomodoroState.WORK:
+            state_dict["sub_state"] = self.session.state
         else:
             # 如果不在 WORK (比如暫停或待機)，就沒有次級狀態
             state_dict["sub_state"] = None
@@ -321,31 +326,14 @@ class _SessionStateMachine:
             self.context = context
         else:
             self.context = INIT_CONTEXT.copy()
-            if self.context["start_time"] is None:
-                self.context["start_time"] = time.time()
-            if self.context["history"] is None:
-                self.context["history"] = []
+        self.context.setdefault("history", [])
 
-        # 同樣設立佇列接收事件 (提供更細緻控制的可能性)
-        self.event_queue = _Queue()
-
-    # TODO: 模板,待修改 (同主狀態機，為後續擴充預留的事件入口)
-    async def send_event(self, event_name: str, data: dict | None = None) -> None:
-        """供外部傳送事件至次級狀態機以觸發轉換的接口。
-
-        Args:
-            event_name (str): 觸發事件的名稱。
-            data (dict | None): 與事件關聯的字典資料。
-
-        Returns:
-            None
-        """
-        await self.event_queue.put({"name": event_name, "data": data})
-        # FUTURE: 可考慮替換為標準庫 logging 模組
-        print(f"[事件發送] 已將事件 '{event_name}' 送入狀態機")
-
-    def transition(
-        self, signal: int, data: dict | None = None, msg: str | None = None
+    def _transition(
+        self,
+        signal: int,
+        data: dict | None = None,
+        msg: str | None = None,
+        timestamp: float | None = None,
     ) -> str | None:
         """執行次級狀態機的狀態轉換邏輯。
 
@@ -366,12 +354,12 @@ class _SessionStateMachine:
         except KeyError:
             # FUTURE: 考慮列印詳細日誌並使用自定義例外類別，以便上層捕捉處理
             raise ValueError(f"[錯誤] 目前狀態 '{self.state}' 不支援訊號 '{signal}'")
-
+        # timestamp = time.time() if timestamp is None else timestamp
         try:
             old_state = self.state
             action(data)  # 觸發具體的倒數設定和計數累加
             self.state = state
-            add_history(self.context, old_state, self.state, msg)
+            add_history(self.context, old_state, self.state, msg, timestamp)
             return PomodoroState.get_name(self.state)
         except Exception as e:
             # FUTURE: 改用 logging.error(e, exc_info=True) 記錄異常
@@ -393,6 +381,7 @@ class _SessionStateMachine:
         self.context["current_count"] += 1
         # 重設倒計時秒數為學習時間
         self.context["countdown"] = self.context["learning_t"] * 60
+        self.context["rest_type"] = None  # 新增標記
 
     def _to_rest(self, data: dict | None) -> None:
         """從學習狀態轉換到休息狀態時的處理邏輯。
@@ -405,15 +394,22 @@ class _SessionStateMachine:
         Returns:
             None
         """
+        # FUTURE: 目前最後一輪還會進行休息,可考慮最後直接結束
         # 利用取餘數判斷是否已達長休息間隔條件
         if self.context["current_count"] % self.context["long_rest_interval"] == 0:
             self.context["countdown"] = self.context["long_rest_t"] * 60
+            self.context["rest_type"] = PomodoroState.LONG_REST  # 新增標記
         else:
             self.context["countdown"] = self.context["short_rest_t"] * 60
+            self.context["rest_type"] = PomodoroState.SHORT_REST  # 新增標記
 
 
 def add_history(
-    context: dict, from_state: int, to_state: int, msg: str | None = None
+    context: dict,
+    from_state: int,
+    to_state: int,
+    msg: str | None = None,
+    timestamp: float | None = None,
 ) -> None:
     """將目前的狀態轉換資訊增加至上下文歷史紀錄列表中。
 
@@ -428,9 +424,10 @@ def add_history(
     Returns:
         None
     """
+    timestamp = time.time() if timestamp is None else timestamp
     context["history"].append(
         {
-            "time": time.time(),
+            "time": timestamp,
             "change": (from_state, to_state),
             "msg": msg,
         }
