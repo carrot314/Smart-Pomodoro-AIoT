@@ -1,4 +1,14 @@
+from django.urls import include, path
+from rest_framework.routers import DefaultRouter
 
+from devices import views
 
 app_name = "devices"
-urlpatterns = []
+
+router = DefaultRouter()
+router.register(r"", views.DeviceListView, basename="device")
+
+urlpatterns = [
+    path("", include(router.urls)),
+    path("broadcast/", views.BroadcastControlView.as_view(), name="broadcast"),
+]
