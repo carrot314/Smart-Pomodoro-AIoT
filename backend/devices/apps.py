@@ -7,11 +7,25 @@ from django.conf import settings
 
 
 class DevicesConfig(AppConfig):
+    """邊緣設備應用程式設定。
+
+    負責配置 devices 這個應用程序的各種元資料，
+    以及在啟動時掛載設備需要的廣播服務。
+    """
     default_auto_field = 'django.db.models.BigAutoField'
-    name = 'devices'
+    name: str = 'devices'
     verbose_name = "邊緣設備"
 
-    def ready(self):
+    def ready(self) -> None:
+        """應用程式載入就緒時執行的處理常式
+
+        負責啟動與網頁並行的 IoT 廣播服務，
+        只有在使用開發伺服器或 Gunicorn 運行的時候才會啟動這個進程，
+        避免其他管理命令重複觸發廣播服務。
+
+        Returns:
+            None
+        """
         if 'runserver' not in sys.argv and 'gunicorn' not in sys.argv[0]:
             return
 

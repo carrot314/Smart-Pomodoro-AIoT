@@ -53,6 +53,7 @@ else:
 # 安裝在專案中的所有 Django 應用程式清單
 
 INSTALLED_APPS = [
+    "daphne",  # 必須放在第一個或在 core 之前
     # Django 內建應用程式
     "django.contrib.admin",  # 管理員後台
     "django.contrib.auth",  # 身份驗證框架
@@ -61,6 +62,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",  # 訊息框架
     "django.contrib.staticfiles",  # 靜態檔案管理
     # 第三方套件
+    "channels",  # Django Channels 支援
     "corsheaders",  # CORS 跨域請求處理
     "rest_framework",  # Django REST Framework (DRF) 核心
     "knox",  # Knox Token 驗證機制
@@ -106,8 +108,9 @@ TEMPLATES = [
     },
 ]
 
+ASGI_APPLICATION = "smart_pomodoro.asgi.application"
 # WSGI 應用程式進入點，供 WSGI 伺服器 (如 Gunicorn/uWSGI) 建立連線
-WSGI_APPLICATION = "smart_pomodoro.wsgi.application"
+# WSGI_APPLICATION = "smart_pomodoro.wsgi.application"
 
 
 # Database
