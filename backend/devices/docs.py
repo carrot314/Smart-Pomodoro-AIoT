@@ -89,7 +89,7 @@ class BroadcastSchema:
 
 #  裝置 CRUD 文件
 class DeviceSchema:
-    VIEW_OBJ = "裝置"
+    VIEW_OBJ = "設備"
 
     device_list_schema = extend_schema_view(
         list=extend_schema(
@@ -260,7 +260,7 @@ class WsSchema:
     )
 
     device_pairing_ws_schema = extend_schema(
-        tags=["WebSocket"],
+        tags=["設備配對"],
         summary="【WS】設備配對 - 監聽 UDP 廣播",
         description="""
 ## ⚠️ 此端點為 WebSocket，非 HTTP 請求

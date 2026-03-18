@@ -1,8 +1,8 @@
 # devices/views.py
 from __future__ import annotations
 
-import os
-import signal
+# devices/views.py 節錄
+import socket
 import subprocess
 import sys
 from typing import cast
@@ -24,67 +24,56 @@ from devices.serializers import DeviceRegisterSerializer, DeviceSerializer
 class BroadcastControlView(APIView):
     """用來手動控制 UDP 廣播的開關 API"""
 
-    # 利用 BASE_DIR 動態取得專案根目錄
+    # TODO: 廣播服務腳本路徑，將來需將此規範化為配置文件
     SCRIPT_PATH = settings.BASE_DIR / "devices/broadcaster.py"
-    PID_FILE = settings.BASE_DIR / "devices/broadcaster.pid"
+
+    # TODO: 接收 Django 指令的本機通訊埠，將來需將此規範化為配置文件
+    CONTROL_PORT = 50001
     permission_classes = [IsAuthenticated]
+
+    def _send_command(self, command: str, timeout: float = 0.5) -> str | None:
+        """發送 UDP 指令給背景服務並等待回應"""
+        sock: socket.socket | None = None  # 先初始化為 None
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.settimeout(timeout)
+            sock.sendto(command.encode('utf-8'), ('127.0.0.1', self.CONTROL_PORT))
+            
+            if command == "PING":
+                data, _ = sock.recvfrom(1024)
+                return data.decode('utf-8')
+            return "SENT"
+        except (TimeoutError, ConnectionRefusedError, OSError):
+            return None
+        finally:
+            if sock is not None:  # 確保 sock 有被綁定才關閉
+                sock.close()
 
     @BroadcastSchema.broadcast_get_schema
     def get(self, request: Request) -> Response:
-        """查詢廣播服務是否正在運行
-
-        檢查廣播背景腳本的 PID 檔案是否存在，
-        藉此判斷系統當前是否正處於允許配對的廣播狀態。
-
-        Args:
-            request (Request): Django REST Framework 的請求物件。
-
-        Returns:
-            Response: 包含布林狀態的 Response 物件。
-        """
-        is_running = os.path.exists(self.PID_FILE)
+        # 真實檢查：發送 PING，有收到 PONG 才是真的在跑
+        is_running = self._send_command("PING") == "PONG"
         return Response({"is_broadcasting": is_running})
 
     @BroadcastSchema.broadcast_post_schema
     def post(self, request: Request) -> Response:
-        """啟動或停止 UDP 廣播腳本
-
-        透過傳入的 action (`start` 或 `stop`) 去控制背景程序的運行狀態。
-
-        Args:
-            request (Request): Django REST Framework 的請求物件，包含 `action` 來控制啟動/停止。
-
-        Returns:
-            Response: 操作成功的訊息與狀態碼。
-        """
         data = cast(dict, request.data)
-        action: str | None = data.get("action")
+        action = data.get("action")
 
         if action == "start":
-            if os.path.exists(self.PID_FILE):
+            if self._send_command("PING") == "PONG":
                 return Response({"status": "廣播已經在執行中"}, status=400)
 
-            process = subprocess.Popen([sys.executable, str(self.SCRIPT_PATH)])
-
-            with open(self.PID_FILE, "w") as f:
-                f.write(str(process.pid))
-
-            return Response({"status": "廣播已啟動", "pid": process.pid})
+            # 啟動腳本 (腳本內的 bind() 會確保不會重複啟動)
+            subprocess.Popen([sys.executable, str(self.SCRIPT_PATH)])
+            return Response({"status": "廣播已啟動"})
 
         elif action == "stop":
-            if not os.path.exists(self.PID_FILE):
+            if self._send_command("PING") != "PONG":
                 return Response({"status": "廣播目前沒有在執行"}, status=400)
 
-            try:
-                with open(self.PID_FILE) as f:
-                    pid = int(f.read())
-                os.kill(pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
-            finally:
-                if os.path.exists(self.PID_FILE):
-                    os.remove(self.PID_FILE)
-
+            # 傳送優雅停止指令
+            self._send_command("STOP")
             return Response({"status": "廣播已停止"})
 
         return Response({"error": "無效的指令"}, status=400)

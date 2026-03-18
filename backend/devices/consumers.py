@@ -11,7 +11,10 @@ class DevicePairingConsumer(AsyncWebsocketConsumer):
     負責處理來自網頁端的 WebSocket 連線，並在背景啟動 UDP 監聽，
     以接收來自 ESP32 的廣播封包，然後將設備資訊轉發給網頁端。
     """
+
+    # TODO: 異步監聽配對設備的 UDP 通訊埠，將來需將此規範化為配置文件
     LISTEN_PORT: int = 50005
+
     BUFFER_SIZE: int = 1024
 
     async def connect(self) -> None:
