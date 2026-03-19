@@ -74,7 +74,7 @@ class DevicePairingConsumer(AsyncWebsocketConsumer):
                     payload = json.loads(message)
                     print(f"抓到設備！IP: {addr[0]}, 內容: {payload}")
                     payload["ip"] = addr[0]
-                    # 既然都在同一個類別裡，直接丟給前端網頁，不用透過什麼群組或郵局了！
+                    # 既然都在同一個類別裡，直接丟給前端網頁
                     await self.send(text_data=json.dumps(payload))
                     
                 except json.JSONDecodeError:
