@@ -56,7 +56,7 @@ class Device(models.Model):
         Returns:
             str: 裝置的 ID 字串
         """
-        return str(self.id)
+        return self.device_name
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """儲存裝置實例
