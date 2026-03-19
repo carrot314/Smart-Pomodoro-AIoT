@@ -8,7 +8,7 @@ from drf_spectacular.utils import (
 )
 from rest_framework import serializers, status
 
-from devices.serializers import DeviceSerializer
+from devices.serializers import DeviceRegisterSerializer, DeviceSerializer
 
 
 class BroadcastSchema:
@@ -89,7 +89,7 @@ class BroadcastSchema:
 
 #  裝置 CRUD 文件
 class DeviceSchema:
-    VIEW_OBJ = "裝置"
+    VIEW_OBJ = "設備"
 
     device_list_schema = extend_schema_view(
         list=extend_schema(
@@ -128,10 +128,10 @@ class DeviceSchema:
             tags=[VIEW_OBJ],
             summary=f"新增{VIEW_OBJ}",
             description="新增一個裝置，owner 會自動綁定為當前登入的使用者，key 由後端自動產生。",
-            request=DeviceSerializer,
+            request=DeviceRegisterSerializer,
             responses={
                 status.HTTP_201_CREATED: OpenApiResponse(
-                    response=DeviceSerializer,
+                    response=DeviceRegisterSerializer,
                     description="裝置建立成功",
                 ),
                 status.HTTP_400_BAD_REQUEST: OpenApiResponse(
@@ -148,12 +148,20 @@ class DeviceSchema:
             examples=[
                 OpenApiExample(
                     name="新增番茄鐘",
-                    value={"device_name": "我的番茄鐘", "device_type": "pomodoro"},
+                    value={
+                        "id": "<芯片id>",
+                        "device_name": "我的番茄鐘",
+                        "device_type": "pomodoro",
+                    },
                     request_only=True,
                 ),
                 OpenApiExample(
                     name="新增攝影機",
-                    value={"device_name": "客廳攝影機", "device_type": "camera"},
+                    value={
+                        "id": "<芯片id>",
+                        "device_name": "客廳攝影機",
+                        "device_type": "camera",
+                    },
                     request_only=True,
                 ),
             ],
@@ -217,3 +225,106 @@ class DeviceSchema:
             },
         ),
     )
+
+
+# ──────────────────────────────────────────────
+#  WebSocket 協議 文件
+# ──────────────────────────────────────────────
+
+class WsSchema:
+    """
+    WebSocket 協議的 Swagger 文件定義。
+
+    因為 OpenAPI 規範本身不支援 WebSocket 協議，這裡採用「Dummy GET 端點」的方式，
+    讓 Swagger UI 能在統一的 API 文件中展示 WebSocket 的連線資訊與資料結構。
+    """
+
+    # 伺服器 → 前端：設備被發現時推送的資料格式
+    _ws_push_serializer = inline_serializer(
+        name="設備配對推送訊息",
+        fields={
+            "ip": serializers.IPAddressField(
+                help_text="設備的區域網路 IP，由伺服器從 UDP 封包來源解析注入"
+            ),
+            "chip_id": serializers.CharField(
+                help_text="設備唯一識別碼（通常為 ESP32 的 MAC 或芯片 ID）"
+            ),
+            "device_type": serializers.CharField(
+                help_text='設備類型，如 "pomodoro"、"camera"、"other"'
+            ),
+            "device_name": serializers.CharField(
+                required=False,
+                help_text="設備自報名稱（選填）",
+            ),
+        },
+    )
+
+    device_pairing_ws_schema = extend_schema(
+        tags=["設備配對"],
+        summary="【WS】設備配對 - 監聽 UDP 廣播",
+        description="""
+## ⚠️ 此端點為 WebSocket，非 HTTP 請求
+
+> 連線網址：`ws://{{host}}/devices/ws/pairing/`
+
+---
+
+## 連線流程
+
+| 步驟 | 方向 | 說明 |
+|:---:|:---:|:---|
+| 1 | Client → Server | 建立 WebSocket 連線 |
+| 2 | Server | 自動開始監聽 UDP Port `50005` 等待設備廣播 |
+| 3 | Server → Client | 每當偵測到新設備，立即推送 **Text Frame (JSON)** |
+| 4 | Client → Server | 斷開連線後，Server 自動釋放 UDP Socket |
+
+---
+
+## 伺服器推送格式 (Server → Client)
+
+當區域網路內有設備（ESP32）透過 UDP 廣播發現自己時，
+伺服器會將封包內容加上 `ip` 欄位後，以 **JSON 字串**推送給前端。
+
+範例 payload：
+```json
+{
+  "ip": "192.168.1.105",
+  "chip_id": "abc123ef",
+  "device_type": "pomodoro",
+}
+```
+
+---
+
+## 注意事項
+- 同一時間只允許一個 WebSocket 連線監聽（唯一的 UDP Socket 綁定在 Port 50005）
+- 斷線後 UDP Socket 會自動釋放，無需手動清理
+        """,
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                response=_ws_push_serializer,
+                description="伺服器推送的設備發現訊息",
+                examples=[
+                    OpenApiExample(
+                        name="發現一個番茄鐘",
+                        value={
+                            "ip": "192.168.1.105",
+                            "chip_id": "abc123ef",
+                            "device_type": "pomodoro",
+                        },
+                        response_only=True,
+                    ),
+                    OpenApiExample(
+                        name="發現一個攝影機",
+                        value={
+                            "ip": "192.168.1.200",
+                            "chip_id": "deadbeef",
+                            "device_type": "camera",
+                        },
+                        response_only=True,
+                    ),
+                ],
+            ),
+        },
+    )
+

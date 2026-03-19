@@ -16,6 +16,9 @@ dependencies = [
     "django-filter",
     "Pillow",
     "django-cleanup>=9.0.0",
+    "channels>=4.3.2",
+    "daphne>=4.2.1",
+    "websockets>=16.0",
 ]
 
 [build-system]

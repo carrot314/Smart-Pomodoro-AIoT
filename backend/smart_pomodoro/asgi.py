@@ -1,19 +1,32 @@
 """
 ASGI config for smart_pomodoro project.
-
-It exposes the ASGI callable as a module-level variable named ``application``.
-
-For more information on this file, see
-https://docs.djangoproject.com/en/6.0/howto/deployment/asgi/
 """
-
 import os
 
-import django_stubs_ext
+import devices.routing
+from channels.auth import AuthMiddlewareStack
+from channels.routing import ProtocolTypeRouter, URLRouter
 from django.core.asgi import get_asgi_application
-
-django_stubs_ext.monkeypatch()
 
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "smart_pomodoro.settings")
 
-application = get_asgi_application()
+# 1. 必須先載入 Django 核心 (順序絕不能變)
+django_asgi_app = get_asgi_application()
+
+
+# import accounts.routing  <-- 如果未來有 accounts app 的 ws 路由
+
+application = ProtocolTypeRouter({
+    # 傳統的 HTTP 請求
+    "http": django_asgi_app,
+    
+    # WebSocket 請求
+    "websocket": AuthMiddlewareStack(
+        URLRouter(
+            # 🌟 完美解法：直接把所有 App 的路由列表「串接」起來！
+            # 這樣寫既符合模組化，型別檢查器 (Pyright) 也完全不會報錯
+            devices.routing.websocket_urlpatterns 
+            # + accounts.routing.websocket_urlpatterns  <-- 未來就這樣串接
+        )
+    ),
+})

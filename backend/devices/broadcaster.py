@@ -1,16 +1,22 @@
+# backend/devices/broadcaster.py
 import json
+import select
 import socket
+import sys
 import time
 
-# 設定廣播的目標 Port 和頻率
-BROADCAST_PORT = 50000
-BROADCAST_INTERVAL = 5  # 每 5 秒廣播一次
+# TODO: UDP 廣播通訊埠，將來需將此規範化為配置文件
+BROADCAST_PORT: int = 50000
 
-def get_local_ip():
-    """獲取樹莓派在區網中的 IP 地址"""
+# TODO: 接收 Django 指令的本機通訊埠，將來需將此規範化為配置文件
+CONTROL_PORT: int = 50001  # 【新增】專門用來接收 Django 指令的本機通訊埠
+
+# TODO: 廣播發送間隔（秒），將來需將此規範化為配置文件
+BROADCAST_INTERVAL: int = 5
+
+def get_local_ip() -> str:
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        # 連線到一個外部地址來獲取正確的區網 IP (不會真的送出封包)
         s.connect(('1.1.1.1', 1))
         ip = s.getsockname()[0]
     except Exception:
@@ -19,38 +25,56 @@ def get_local_ip():
         s.close()
     return ip
 
-def start_broadcasting():
-    # 建立 UDP Socket
-    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
-    
-    # 允許廣播模式
-    sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-    
-    # print("啟動 IoT 伺服器廣播服務...")
-    
+def start_broadcasting() -> None:
+    # 1. 建立控制用 Socket (兼作防重複啟動的 Singleton Lock)
+    control_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        # 綁定本機 Port。如果被佔用會拋出 OSError
+        control_sock.bind(('127.0.0.1', CONTROL_PORT))
+    except OSError:
+        # 代表已經有一個 broadcaster 正在運行，直接安全退出！
+        sys.exit(0)
+
+    # 2. 建立廣播用 Socket
+    broadcast_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    broadcast_sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+
+    last_broadcast_time = 0
+
     while True:
         try:
-            current_ip = get_local_ip()
+            current_time = time.time()
             
-            # 準備要廣播給邊緣設備的 JSON 資訊
-            message = {
-                "server_name": "RaspberryPi_IoT_Hub",
-                "ip": current_ip,
-            }
+            # 【定時廣播邏輯】
+            if current_time - last_broadcast_time >= BROADCAST_INTERVAL:
+                current_ip = get_local_ip()
+                message = {"server_name": "RaspberryPi_IoT_Hub", "ip": current_ip}
+                payload = json.dumps(message).encode('utf-8')
+                broadcast_sock.sendto(payload, ('<broadcast>', BROADCAST_PORT))
+                last_broadcast_time = current_time
+
+            # 【監聽指令邏輯】使用 select 檢查是否有 Django 送來的指令 (Timeout 設 1 秒避免卡死)
+            ready_to_read, _, _ = select.select([control_sock], [], [], 1.0)
             
-            # 將資料轉成 byte 並廣播到 255.255.255.255
-            payload = json.dumps(message).encode('utf-8')
-            sock.sendto(payload, ('<broadcast>', BROADCAST_PORT))
-            
-            # print(f"已廣播: {message}")
-            time.sleep(BROADCAST_INTERVAL)
-            
+            if ready_to_read:
+                data, addr = control_sock.recvfrom(1024)
+                command = data.decode('utf-8').strip()
+                
+                if command == "STOP":
+                    break  # 收到停止指令，打破迴圈，優雅下班
+                elif command == "PING":
+                    # 收到狀態查詢，回傳 PONG
+                    control_sock.sendto(b"PONG", addr)
+
         except KeyboardInterrupt:
-            # print("廣播服務停止。")
             break
         except Exception as e:
             print(f"廣播發生錯誤: {e}")
-            time.sleep(5) # 發生錯誤時暫停一下再重試
+            time.sleep(1)
+
+    # 關閉 Socket 釋放資源
+    control_sock.close()
+    broadcast_sock.close()
 
 if __name__ == '__main__':
     start_broadcasting()
