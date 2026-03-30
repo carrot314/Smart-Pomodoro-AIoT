@@ -1,0 +1,42 @@
+import time
+from acamera import Camera, GrabMode, PixelFormat, FrameSize
+
+
+cam = Camera(
+    pixel_format=PixelFormat.JPEG,
+    frame_size=FrameSize.VGA,
+    jpeg_quality=80,
+    fb_count=2,
+    grab_mode=GrabMode.WHEN_EMPTY
+) 
+
+cam.init()
+
+
+print("Warming up camera...")
+cam.capture()
+cam.capture()
+
+photo_count = 0
+
+print("Start interval capture (every 7s). Press Ctrl-C to stop.")
+
+try:
+    while True:
+        photo_count += 1
+        
+        img = cam.capture()
+        
+        filename = "test_" + str(photo_count) + ".jpg"
+        
+        with open(filename, "wb") as f:
+            f.write(img)
+            
+        print("Saved " + filename + " - Size: " + str(len(img)) + " bytes")
+        
+        time.sleep(7)
+
+except KeyboardInterrupt:
+    print("\nStopped by user.")
+except Exception as e:
+    print("\nError:", e)
