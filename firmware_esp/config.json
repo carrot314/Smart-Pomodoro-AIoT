@@ -1,0 +1,15 @@
+{
+    "wifi": {
+        "ssid": "Redmi",
+        "password": "lafeishitian"
+    },
+    "server": {
+        "url": "192.198.50.190",
+        "port": 8080,
+        "timeout": 5
+    },
+    "info": {
+        "type": "pomodoro",
+        "key": ""
+    }
+}
