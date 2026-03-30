@@ -1,0 +1,112 @@
+<mxfile host="65bd71144e">
+    <diagram name="第 1 页" id="wt3qnvrd0Fg--UR_5EnZ">
+        <mxGraphModel dx="787" dy="904" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-1" value="設備開機與初始化" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="455" y="40" width="150" height="40" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-2" value="讀取本地儲存區 Token 與 Server_IP" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="400" y="120" width="260" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-3" value="是否存在 Token?" style="rhombus;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="450" y="220" width="160" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-11" value="發送設備資訊廣播至 UDP 50005 端口&lt;br&gt;帶有 chip_id, device_type" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="180" y="360" width="260" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-12" value="啟動本地 TCP 伺服器並進入 LISTEN 狀態&#10;綁定約定之 listen_port" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="180" y="480" width="260" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-13" value="等待後端發起 TCP 連線&#10;並接收 Token" style="rhombus;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="210" y="600" width="200" height="140" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-14" value="將 Token 與 Server_IP 持久化寫入儲存區" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="180" y="800" width="260" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-4" value="是否存在 Server_IP?" style="rhombus;whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="660" y="350" width="160" height="100" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-5" value="使用 Server_IP 發起 TCP 連線請求" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="609" y="520" width="260" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-7" value="進入被動尋址模式&#10;監聽本地 UDP 50000 端口" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="919" y="520" width="240" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-8" value="等待接收後端廣播封包" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="929" y="640" width="220" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-9" value="解析封包獲取最新 Server_IP" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="909" y="740" width="260" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-10" value="更新並覆寫本地 Server_IP 變數" style="whiteSpace=wrap;html=1;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="909" y="840" width="260" height="80" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-6" value="正常工作模式 / 進行業務資料交換" style="rounded=1;whiteSpace=wrap;html=1;arcSize=50;strokeWidth=2;fillColor=light-dark(#eeeeee,#1f2020);strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" vertex="1">
+                    <mxGeometry x="410" y="960" width="240" height="60" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-15" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);entryX=0.5;entryY=0;entryDx=0;entryDy=0;" parent="1" source="ORkTbAFH73OejJLSYpGr-1" target="ORkTbAFH73OejJLSYpGr-2" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="500" y="110" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-16" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" source="ORkTbAFH73OejJLSYpGr-2" target="ORkTbAFH73OejJLSYpGr-3" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-17" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0.5;entryY=0;" parent="1" source="ORkTbAFH73OejJLSYpGr-3" target="ORkTbAFH73OejJLSYpGr-4" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-18" value="是" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="ORkTbAFH73OejJLSYpGr-4" target="ORkTbAFH73OejJLSYpGr-5" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-21" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0.5;entryY=0;" parent="1" source="ORkTbAFH73OejJLSYpGr-4" target="ORkTbAFH73OejJLSYpGr-7" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-20" value="連線&lt;div&gt;失敗&lt;/div&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=1;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="ORkTbAFH73OejJLSYpGr-5" target="ORkTbAFH73OejJLSYpGr-7" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-22" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" source="ORkTbAFH73OejJLSYpGr-7" target="ORkTbAFH73OejJLSYpGr-8" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-23" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" source="ORkTbAFH73OejJLSYpGr-8" target="ORkTbAFH73OejJLSYpGr-9" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-24" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" source="ORkTbAFH73OejJLSYpGr-9" target="ORkTbAFH73OejJLSYpGr-10" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-25" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=0;exitY=0.5;entryX=0.75;entryY=1;" parent="1" source="ORkTbAFH73OejJLSYpGr-10" target="ORkTbAFH73OejJLSYpGr-5" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-26" value="否" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=0;exitY=0.5;entryX=0.5;entryY=0;" parent="1" source="ORkTbAFH73OejJLSYpGr-3" target="ORkTbAFH73OejJLSYpGr-11" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-27" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" source="ORkTbAFH73OejJLSYpGr-11" target="ORkTbAFH73OejJLSYpGr-12" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-28" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);" parent="1" source="ORkTbAFH73OejJLSYpGr-12" target="ORkTbAFH73OejJLSYpGr-13" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-29" value="超時未收到&lt;div&gt;&lt;span style=&quot;background-color: light-dark(#ffffff, var(--ge-dark-color, #121212)); color: light-dark(rgb(51, 51, 51), rgb(204, 204, 204));&quot;&gt;連線&lt;/span&gt;&lt;/div&gt;" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=0;exitY=0.5;entryX=0;entryY=0.5;" parent="1" source="ORkTbAFH73OejJLSYpGr-13" target="ORkTbAFH73OejJLSYpGr-11" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="110" y="670"/>
+                            <mxPoint x="110" y="400"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-30" value="成功接收 Token 與 IP" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=0.5;exitY=1;entryX=0.5;entryY=0;" parent="1" source="ORkTbAFH73OejJLSYpGr-13" target="ORkTbAFH73OejJLSYpGr-14" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-19" value="連線成功" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=0.5;exitY=1;entryX=1;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="ORkTbAFH73OejJLSYpGr-5" target="ORkTbAFH73OejJLSYpGr-6" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <mxPoint x="689" y="990" as="targetPoint"/>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="ORkTbAFH73OejJLSYpGr-31" value="" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;strokeWidth=2;strokeColor=light-dark(#999999,#cccccc);fontColor=light-dark(#333333,#cccccc);exitX=0.5;exitY=1;entryX=0;entryY=0.5;entryDx=0;entryDy=0;" parent="1" source="ORkTbAFH73OejJLSYpGr-14" target="ORkTbAFH73OejJLSYpGr-6" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
+</mxfile>

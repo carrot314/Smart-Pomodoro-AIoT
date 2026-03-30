@@ -1,5 +1,5 @@
 個人資料/
-pyrightconfig.json
+# pyrightconfig.json
 docs/dev_logs/
 # Byte-compiled / optimized / DLL files
 __pycache__/
