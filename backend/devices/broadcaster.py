@@ -5,6 +5,8 @@ import socket
 import sys
 import time
 
+import psutil
+
 # TODO: UDP 廣播通訊埠，將來需將此規範化為配置文件
 BROADCAST_PORT: int = 50000
 
@@ -13,6 +15,25 @@ CONTROL_PORT: int = 50001  # 【新增】專門用來接收 Django 指令的本�
 
 # TODO: 廣播發送間隔（秒），將來需將此規範化為配置文件
 BROADCAST_INTERVAL: int = 5
+
+
+def get_broadcast_addresses():
+    """獲取所有作用中網卡的廣播地址"""
+    broadcast_addrs = set()
+    interfaces = psutil.net_if_addrs()
+
+    for interface_name, snics in interfaces.items():
+        # 排除 loopback (127.0.0.1)
+        if interface_name.startswith("lo"):
+            continue
+
+        for snic in snics:
+            # 只找 IPv4 的廣播地址
+            if snic.family == socket.AF_INET and snic.broadcast:
+                broadcast_addrs.add(snic.broadcast)
+
+    # 如果真的沒抓到，保底使用全域廣播
+    return list(broadcast_addrs) if broadcast_addrs else ["<broadcast>"]
 
 
 def get_local_ip() -> str:
@@ -49,15 +70,23 @@ def start_broadcasting() -> None:
         try:
             current_time = time.time()
 
-            # 【定時廣播邏輯】
             if current_time - last_broadcast_time >= BROADCAST_INTERVAL:
-                # current_ip = get_local_ip()
                 message = {
                     "server_name": "RaspberryPi_IoT_Hub",
-                    # "ip": current_ip
+                    # TODO: 端口從配置文件讀取
+                    "port": 8080,
                 }
                 payload = json.dumps(message).encode("utf-8")
-                broadcast_sock.sendto(payload, ("<broadcast>", BROADCAST_PORT))
+
+                # 【修改點】針對所有網段發送
+                target_addrs = get_broadcast_addresses()
+                for addr in target_addrs:
+                    try:
+                        broadcast_sock.sendto(payload, (addr, BROADCAST_PORT))
+                        # print(f"已向 {addr} 發送廣播") # 除錯用
+                    except Exception as e:
+                        print(f"向 {addr} 發送失敗: {e}")
+
                 last_broadcast_time = current_time
 
             # 【監聽指令邏輯】使用 select 檢查是否有 Django 送來的指令 (Timeout 設 1 秒避免卡死)

@@ -232,7 +232,8 @@ SPECTACULAR_SETTINGS = {
 if DEBUG:
     # 偵錯模式：允許攜帶憑證 (Credentials) 並允許來自本地端的所有請求
     CORS_ALLOW_CREDENTIALS = True
-    CORS_ALLOWED_ORIGIN_REGEXES = [r"^http://localhost:\d+$"]
+    CORS_ALLOW_ALL_ORIGINS = True
+    # CORS_ALLOWED_ORIGIN_REGEXES = [r"^http://localhost:\d+$"]
 else:
     # 正式環境：關閉允許所有來源，改由讀取環境變數配置白名單陣列
     CORS_ALLOW_ALL_ORIGINS = False

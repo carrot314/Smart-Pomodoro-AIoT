@@ -20,6 +20,7 @@ class Device(models.Model):
         key (str): 裝置認證用的 Token。
         is_active (bool): 裝置是否啟用。
     """
+
     # 定義選項類別 (建議使用 TextChoices，語意清晰且易於管理)
     class DeviceType(models.TextChoices):
         POMODORO = "pomodoro", "番茄鐘"
@@ -46,6 +47,9 @@ class Device(models.Model):
     is_active = models.BooleanField(default=True, help_text="是否啟用")
     is_online = models.BooleanField(default=False, help_text="是否在線")
     last_seen = models.DateTimeField(default=timezone.now, help_text="最後上線時間")
+    is_provisioned = models.BooleanField(
+        default=False, help_text="設備是否已成功領取Key"
+    )
 
     class Meta:
         verbose_name = "裝置"
