@@ -13,4 +13,9 @@ urlpatterns = [
     path("broadcast/", views.BroadcastControlView.as_view(), name="broadcast"),
     # 【純文件用】WS 協議說明端點，不會被真實呼叫
     path("ws/pairing/docs/", views.DevicePairingWsDoc.as_view(), name="ws-pairing-doc"),
+    path(
+        "ws/status/<str:device_id>/docs/",
+        views.DeviceStatusWsDoc.as_view(),
+        name="ws-status-doc",
+    ),
 ]

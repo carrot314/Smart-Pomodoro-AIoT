@@ -242,3 +242,9 @@ else:
 # Default primary key field type
 # 全域預設的自動主鍵 (Auto-increment Primary Key) 型態配置為 BigAutoField (64位元整數)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+CHANNEL_LAYERS = {
+    "default": {
+        "BACKEND": "channels.layers.InMemoryChannelLayer"
+    }
+}

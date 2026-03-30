@@ -102,9 +102,9 @@ class PomodoroSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "start_time",
-            "end_time",
+            # "end_time",
             # "history",
-            "is_completed",
+            # "is_completed",
         ]
 
     def update(self, instance: Pomodoro, validated_data: dict[str, Any]) -> Pomodoro:

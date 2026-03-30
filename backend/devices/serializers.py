@@ -9,17 +9,34 @@ from devices.models import Device
 class DeviceSerializer(serializers.ModelSerializer):
     class Meta:
         model = Device
-        fields = ["id", "device_name", "device_type", "owner", "is_active"]
+        fields = [
+            "id",
+            "device_name",
+            "device_type",
+            "owner",
+            "is_active",
+            "is_online",
+            "last_seen",
+        ]
         # 設定唯讀：前端 POST 時傳入這兩個欄位會被忽略，只在 GET 時顯示
-        read_only_fields = ["id", "owner"]
+        read_only_fields = ["id", "owner", "is_online", "last_seen"]
 
 
 class DeviceRegisterSerializer(serializers.ModelSerializer):
     class Meta:
         model = Device
-        fields = ["id", "device_name", "device_type", "owner", "key", "is_active"]
+        fields = [
+            "id",
+            "device_name",
+            "device_type",
+            "owner",
+            "key",
+            "is_active",
+            "is_online",
+            "last_seen",
+        ]
         # 設定唯讀：前端 POST 時傳入這兩個欄位會被忽略，只在 GET 時顯示
-        read_only_fields = ["owner", "key"]
+        read_only_fields = ["owner", "key", "is_online", "last_seen"]
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)

@@ -14,29 +14,33 @@ CONTROL_PORT: int = 50001  # 【新增】專門用來接收 Django 指令的本�
 # TODO: 廣播發送間隔（秒），將來需將此規範化為配置文件
 BROADCAST_INTERVAL: int = 5
 
+
 def get_local_ip() -> str:
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
-        s.connect(('1.1.1.1', 1))
+        s.connect(("1.1.1.1", 1))
         ip = s.getsockname()[0]
     except Exception:
-        ip = '127.0.0.1'
+        ip = "127.0.0.1"
     finally:
         s.close()
     return ip
+
 
 def start_broadcasting() -> None:
     # 1. 建立控制用 Socket (兼作防重複啟動的 Singleton Lock)
     control_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         # 綁定本機 Port。如果被佔用會拋出 OSError
-        control_sock.bind(('127.0.0.1', CONTROL_PORT))
+        control_sock.bind(("127.0.0.1", CONTROL_PORT))
     except OSError:
         # 代表已經有一個 broadcaster 正在運行，直接安全退出！
         sys.exit(0)
 
     # 2. 建立廣播用 Socket
-    broadcast_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    broadcast_sock = socket.socket(
+        socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP
+    )
     broadcast_sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 
     last_broadcast_time = 0
@@ -44,22 +48,25 @@ def start_broadcasting() -> None:
     while True:
         try:
             current_time = time.time()
-            
+
             # 【定時廣播邏輯】
             if current_time - last_broadcast_time >= BROADCAST_INTERVAL:
-                current_ip = get_local_ip()
-                message = {"server_name": "RaspberryPi_IoT_Hub", "ip": current_ip}
-                payload = json.dumps(message).encode('utf-8')
-                broadcast_sock.sendto(payload, ('<broadcast>', BROADCAST_PORT))
+                # current_ip = get_local_ip()
+                message = {
+                    "server_name": "RaspberryPi_IoT_Hub",
+                    # "ip": current_ip
+                }
+                payload = json.dumps(message).encode("utf-8")
+                broadcast_sock.sendto(payload, ("<broadcast>", BROADCAST_PORT))
                 last_broadcast_time = current_time
 
             # 【監聽指令邏輯】使用 select 檢查是否有 Django 送來的指令 (Timeout 設 1 秒避免卡死)
             ready_to_read, _, _ = select.select([control_sock], [], [], 1.0)
-            
+
             if ready_to_read:
                 data, addr = control_sock.recvfrom(1024)
-                command = data.decode('utf-8').strip()
-                
+                command = data.decode("utf-8").strip()
+
                 if command == "STOP":
                     break  # 收到停止指令，打破迴圈，優雅下班
                 elif command == "PING":
@@ -76,5 +83,6 @@ def start_broadcasting() -> None:
     control_sock.close()
     broadcast_sock.close()
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     start_broadcasting()

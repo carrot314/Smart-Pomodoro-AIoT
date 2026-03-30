@@ -4,6 +4,7 @@ from typing import Any
 
 from accounts.models import User
 from django.db import models
+from django.utils import timezone
 
 
 class Device(models.Model):
@@ -43,6 +44,8 @@ class Device(models.Model):
     # 認證用的 Token 直接存在這裡
     key = models.CharField(max_length=64, unique=True, db_index=True, editable=False)
     is_active = models.BooleanField(default=True, help_text="是否啟用")
+    is_online = models.BooleanField(default=False, help_text="是否在線")
+    last_seen = models.DateTimeField(default=timezone.now, help_text="最後上線時間")
 
     class Meta:
         verbose_name = "裝置"
