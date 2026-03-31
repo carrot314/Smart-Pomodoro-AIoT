@@ -1,3 +1,6 @@
+pip install mpremote
+mpremote
+
 import time
 import os  
 from acamera import Camera, GrabMode, PixelFormat, FrameSize
