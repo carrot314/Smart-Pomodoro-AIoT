@@ -48,10 +48,8 @@ except KeyboardInterrupt:
 except Exception as e:
     print("\nError:", e)
 
---
-ctl+c
-ctl+x 
-退出後
+拍攝到想要的數量後 ctl+c 退出
+ctl+x 退出repl
 cd C:\32cam
 mpremote cp -r :photos .
 下載完照片就會在資料夾了
