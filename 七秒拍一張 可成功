@@ -1,6 +1,14 @@
 import time
+import os  
 from acamera import Camera, GrabMode, PixelFormat, FrameSize
 
+
+folder_name = "photos"
+try:
+    os.mkdir(folder_name)
+    print("Created directory:", folder_name)
+except:
+    print("Directory already exists or error.")
 
 cam = Camera(
     pixel_format=PixelFormat.JPEG,
@@ -11,7 +19,6 @@ cam = Camera(
 ) 
 
 cam.init()
-
 
 print("Warming up camera...")
 cam.capture()
@@ -27,7 +34,7 @@ try:
         
         img = cam.capture()
         
-        filename = "test_" + str(photo_count) + ".jpg"
+        filename = folder_name + "/test_" + str(photo_count) + ".jpg"
         
         with open(filename, "wb") as f:
             f.write(img)
@@ -40,3 +47,11 @@ except KeyboardInterrupt:
     print("\nStopped by user.")
 except Exception as e:
     print("\nError:", e)
+
+--
+ctl+c
+ctl+x 
+退出後
+cd C:\32cam
+mpremote cp -r :photos .
+下載完照片就會在資料夾了
