@@ -131,6 +131,7 @@ class DeviceCheckKeyView(APIView):
     authentication_classes = []  # 關閉身分驗證
     permission_classes = []  # 關閉權限檢查
 
+    @DeviceSchema.device_check_key_schema
     def get(self, request: Request, device_id: str) -> Response:
         # chip_id = request.query_params.get("chip_id")
 

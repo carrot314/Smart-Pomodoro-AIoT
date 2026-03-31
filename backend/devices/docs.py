@@ -226,10 +226,75 @@ class DeviceSchema:
         ),
     )
 
+    device_check_key_schema = extend_schema(
+        tags=[VIEW_OBJ],
+        summary=f"查詢並領取{VIEW_OBJ}憑證 (Key)",
+        description=(
+            "給 ESP32 等設備輪詢領取 Key 的專用端點。\n\n"
+            "這是一個特殊端點，**不需要**登入認證，但是：\n"
+            "1. 僅允許憑 `device_id` 領取。\n"
+            "2. 設備在資料庫必須是被註冊的狀態（前端已新增該設備）。\n"
+            "3. 每台設備的 Key 只能成功被領取一次（閱後即焚標記），具有防護機制。"
+        ),
+        auth=[],  # 關閉 Swagger UI 上的 Auth 鎖頭
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                response=inline_serializer(
+                    name="領取成功或等待中",
+                    fields={
+                        "status": serializers.ChoiceField(choices=["success", "pending"]),
+                        "key": serializers.CharField(
+                            required=False, help_text="僅在 success 時回傳"
+                        ),
+                    },
+                ),
+                description="狀態回傳（pending/success）",
+                examples=[
+                    OpenApiExample(
+                        name="等待審核 (pending)",
+                        value={"status": "pending"},
+                        response_only=True,
+                    ),
+                    OpenApiExample(
+                        name="領取成功 (success)",
+                        value={"status": "success", "key": "e3b0c44298fc1c14..."},
+                        response_only=True,
+                    ),
+                ],
+            ),
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=dict,
+                description="缺少必要參數",
+                examples=[
+                    OpenApiExample(
+                        name="缺少 ID",
+                        value={"error": "缺少 chip_id 參數"},
+                    )
+                ],
+            ),
+            status.HTTP_403_FORBIDDEN: OpenApiResponse(
+                response=dict,
+                description="Key 已被領取過，拒絕再次提供",
+                examples=[
+                    OpenApiExample(
+                        name="已被領取過",
+                        value={
+                            "status": "already_provisioned",
+                            "error": (
+                                "此設備的 Key 已被領取。若需重新配對，請在後台刪除設備後重試。"
+                            ),
+                        },
+                    )
+                ],
+            ),
+        },
+    )
+
 
 # ──────────────────────────────────────────────
 #  WebSocket 協議 文件
 # ──────────────────────────────────────────────
+
 
 class WsSchema:
     """
@@ -334,8 +399,7 @@ class WsSchema:
         fields={
             "type": serializers.CharField(
                 help_text=(
-                    '訊息類型，例如 "pong", "pomodoro_started_ack", '
-                    '"pomodoro_updated_ack", "error"'
+                    '訊息類型，例如 "pong", "pomodoro_started_ack", "pomodoro_updated_ack", "error"'
                 )
             ),
             "status": serializers.CharField(required=False),
@@ -419,4 +483,3 @@ class WsSchema:
             ),
         },
     )
-
