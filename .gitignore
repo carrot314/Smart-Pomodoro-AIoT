@@ -5,7 +5,7 @@ docs/dev_logs/
 __pycache__/
 *.py[codz]
 *$py.class
-
+backend/media/temp/
 # C extensions
 *.so
 
