@@ -4,7 +4,7 @@
         "password": "lafeishitian"
     },
     "server": {
-        "url": "192.198.50.190",
+        "url": "pi5-for-carrot",
         "port": 8080,
         "timeout": 5
     },

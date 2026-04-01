@@ -18,7 +18,7 @@ class WLANManager:
             with open(self.config_path) as f:
                 return ujson.load(f)
         except Exception as e:
-            print(f"無法讀取設定檔: {e}")
+            print(f"config.json not found: {e}")
             return None
 
     def connect(self):
@@ -32,7 +32,7 @@ class WLANManager:
         time.sleep(0.5)  # 給硬體 0.5 秒的時間釋放資源
 
         # if not self.wlan.isconnected():
-        print(f"正在連線至 {ssid}:{pw}...")
+        print(f"Connecting to {ssid}:{pw}...")
         self.wlan.connect(ssid, pw)
 
         # 等待連線，最多等 10 秒
@@ -43,10 +43,10 @@ class WLANManager:
             print(".", end="")
 
         if self.wlan.isconnected():
-            print(f"\n連線成功! IP位址: {self.wlan.ifconfig()[0]}")
+            print(f"\nConnected! IP address: {self.wlan.ifconfig()[0]}")
             return True
         else:
-            print("\n連線失敗")
+            print("\nConnection failed")
             return False
 
     def test_server(self, endpoint=""):
@@ -66,7 +66,7 @@ class WLANManager:
         full_url = f"http://{clean_ip}:{port}/{endpoint}"
         
         try:
-            print(f"正在測試伺服器: {full_url}")
+            print(f"Testing server: {full_url}")
             response = urequests.get(full_url, timeout=timeout)
             status = response.status_code
             response.close() # 務必關閉連線釋放記憶體
@@ -75,13 +75,13 @@ class WLANManager:
             # Django 在沒有設定根目錄 '/' 的路由時，預設會回傳 404 Not Found。
             # 但只要伺服器有「回傳狀態碼」(不管是 200 還是 404)，就代表 Socket 有通、伺服器活著。
             if status == 200 or status == 404:
-                print(f"伺服器在線 (HTTP {status})")
+                print(f"Server is online (HTTP {status})")
                 return True
             else:
-                print(f"伺服器回傳異常狀態碼: {status}")
+                print(f"Server returned abnormal status code: {status}")
                 
         except Exception as e:
-            print(f"伺服器連線異常 (可能未啟動或防火牆阻擋): {e}")
+            print(f"Server connection abnormal (possibly not started or firewall blocking): {e}")
         
         return False
 
@@ -99,12 +99,12 @@ class WLANManager:
         try:
             sock.bind(("", port))
             sock.settimeout(timeout)
-            print(f"正在監聽伺服器廣播 (Port {port})...")
+            print(f"Listening for server broadcast (Port {port})...")
             
             # 接收封包
             data, addr = sock.recvfrom(1024)
             server_ip = addr[0]
-            print(f"收到廣播！來源 IP: {server_ip}")
+            print(f"Received broadcast! Source IP: {server_ip}")
             
             # 解析廣播 JSON 內容
             try:
@@ -112,7 +112,7 @@ class WLANManager:
                 # 如果廣播裡有 port 就抓取，沒有的話預設為 8000
                 server_port = payload.get("port", 8000) 
             except Exception as e:
-                print(f"廣播內容解析失敗 (非 JSON 格式): {e}")
+                print(f"Broadcast content parsing failed (not JSON format): {e}")
                 # 解析失敗的話，維持使用設定檔裡原有的 port
                 server_port = self.config["server"].get("port", 8000)
 
@@ -121,7 +121,7 @@ class WLANManager:
             return True  # 成功抓到並處理完畢
 
         except Exception as e:
-            print(f"接收廣播超時或失敗: {e}")
+            print(f"Failed to receive broadcast (timeout or error): {e}")
             return False
         finally:
             sock.close()
@@ -141,8 +141,8 @@ class WLANManager:
             try:
                 with open(self.config_path, "w") as f:
                     ujson.dump(self.config, f)
-                print(f"設定檔已更新 -> IP: {new_ip}, Port: {new_port}")
+                print(f"Configuration updated -> IP: {new_ip}, Port: {new_port}")
             except Exception as e:
-                print(f"寫入設定檔失敗: {e}")
+                print(f"Failed to write configuration file: {e}")
         else:
-            print("伺服器 IP 與 Port 無變動，無需更新設定檔。")
+            print("Server IP and Port have not changed, no need to update configuration file.")
