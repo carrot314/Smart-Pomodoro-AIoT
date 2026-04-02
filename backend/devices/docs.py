@@ -226,10 +226,75 @@ class DeviceSchema:
         ),
     )
 
+    device_check_key_schema = extend_schema(
+        tags=[VIEW_OBJ],
+        summary=f"查詢並領取{VIEW_OBJ}憑證 (Key)",
+        description=(
+            "給 ESP32 等設備輪詢領取 Key 的專用端點。\n\n"
+            "這是一個特殊端點，**不需要**登入認證，但是：\n"
+            "1. 僅允許憑 `device_id` 領取。\n"
+            "2. 設備在資料庫必須是被註冊的狀態（前端已新增該設備）。\n"
+            "3. 每台設備的 Key 只能成功被領取一次（閱後即焚標記），具有防護機制。"
+        ),
+        auth=[],  # 關閉 Swagger UI 上的 Auth 鎖頭
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                response=inline_serializer(
+                    name="領取成功或等待中",
+                    fields={
+                        "status": serializers.ChoiceField(choices=["success", "pending"]),
+                        "key": serializers.CharField(
+                            required=False, help_text="僅在 success 時回傳"
+                        ),
+                    },
+                ),
+                description="狀態回傳（pending/success）",
+                examples=[
+                    OpenApiExample(
+                        name="等待審核 (pending)",
+                        value={"status": "pending"},
+                        response_only=True,
+                    ),
+                    OpenApiExample(
+                        name="領取成功 (success)",
+                        value={"status": "success", "key": "e3b0c44298fc1c14..."},
+                        response_only=True,
+                    ),
+                ],
+            ),
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=dict,
+                description="缺少必要參數",
+                examples=[
+                    OpenApiExample(
+                        name="缺少 ID",
+                        value={"error": "缺少 chip_id 參數"},
+                    )
+                ],
+            ),
+            status.HTTP_403_FORBIDDEN: OpenApiResponse(
+                response=dict,
+                description="Key 已被領取過，拒絕再次提供",
+                examples=[
+                    OpenApiExample(
+                        name="已被領取過",
+                        value={
+                            "status": "already_provisioned",
+                            "error": (
+                                "此設備的 Key 已被領取。若需重新配對，請在後台刪除設備後重試。"
+                            ),
+                        },
+                    )
+                ],
+            ),
+        },
+    )
+
 
 # ──────────────────────────────────────────────
 #  WebSocket 協議 文件
 # ──────────────────────────────────────────────
+
 
 class WsSchema:
     """
@@ -328,3 +393,93 @@ class WsSchema:
         },
     )
 
+    # 伺服器 → 前端/設備：狀態同步與操作回應
+    _ws_status_message_serializer = inline_serializer(
+        name="設備狀態與操作訊息",
+        fields={
+            "type": serializers.CharField(
+                help_text=(
+                    '訊息類型，例如 "pong", "pomodoro_started_ack", "pomodoro_updated_ack", "error"'
+                )
+            ),
+            "status": serializers.CharField(required=False),
+            "datetime": serializers.ListField(
+                child=serializers.IntegerField(),
+                required=False,
+                help_text="時間同步陣列 [year, month, day, weekday, hour, minute, second, 0]",
+            ),
+            "pomodoro_id": serializers.IntegerField(required=False),
+            "message": serializers.CharField(required=False),
+            "errors": serializers.DictField(required=False),
+        },
+    )
+
+    device_status_ws_schema = extend_schema(
+        tags=["設備狀態與同步"],
+        summary="【WS】設備狀態與控制 - 持久連線",
+        description="""
+## ⚠️ 此端點為 WebSocket，非 HTTP 請求
+
+> 連線網址：`ws://{{host}}/devices/ws/status/<device_id>/`
+
+---
+
+## 建立連線特性
+- 連線時 Server 會驗證 `device_id` 是否存在，若不存在會自動關閉連線。
+- 連線成功後，Server 自動更新設備為 `is_online=True` 並記錄 `last_seen`。
+- 連線成功的第一時間，Server 會主動下發時間同步訊息 (不帶 type)。
+
+```json
+{
+  "status": "alive",
+  "datetime": [2026, 3, 23, 1, 16, 20, 30, 0]
+}
+```
+
+---
+
+## 訊息通訊格式 (Client <-> Server)
+
+### 1. 心跳機制 (Ping / Pong)
+設備定時發送 Ping 維持連線並同步時間：
+- **Client 發送**: `{"type": "ping"}`
+- **Server 回應**: `{"type": "pong", "status": "alive", "datetime": [...]}`
+
+### 2. 番茄鐘開始 (pomodoro_started)
+設備開始番茄鐘計時時發送資料：
+- **Client 發送**: 
+```json
+{
+  "type": "pomodoro_started",
+  "data": {
+    "start_time": "2026-03-23T16:00:00+08:00",
+    "summary": "專注任務"
+  }
+}
+```
+- **Server 成功回應**: `{"type": "pomodoro_started_ack", "pomodoro_id": 123}`
+- **Server 失敗回應**: `{"type": "error", "message": "番茄鐘建立失敗", "errors": {...}}`
+
+### 3. 番茄鐘狀態更新 (pomodoro_updated)
+設備在切換狀態 (如進入休息) 時同步：
+- **Client 發送**:
+```json
+{
+  "type": "pomodoro_updated",
+  "pomodoro_id": 123,
+  "data": {
+    "history": [{"time": 1710000000, "change": [0, 1], "msg": "Start"}],
+    "is_completed": false
+  }
+}
+```
+- **Server 成功回應**: `{"type": "pomodoro_updated_ack", "status": "success"}`
+- **Server 失敗回應**: `{"type": "error", "message": "缺少 pomodoro_id"}` 或其他錯誤訊息
+        """,
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                response=_ws_status_message_serializer,
+                description="伺服器回應或推送的訊息結構",
+            ),
+        },
+    )

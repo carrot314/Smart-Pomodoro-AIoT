@@ -1,11 +1,11 @@
 個人資料/
-pyrightconfig.json
+# pyrightconfig.json
 docs/dev_logs/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
 *$py.class
-
+backend/media/temp/
 # C extensions
 *.so
 

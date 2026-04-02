@@ -1,0 +1,21 @@
+{
+    "include": [
+        "*"
+    ],
+    "exclude": [
+        "**/node_modules",
+        "**/__pycache__",
+        "**/migrations",
+        ".venv"
+    ],
+    "venvPath": ".",
+    "venv": ".venv",
+    "typeCheckingMode": "standard",
+    "reportMissingTypeStubs": false,
+    "reportAttributeAccessIssue": "warning",
+    "pythonVersion": "3.12",
+    "extraPaths": [
+        "./libs/pomodoro/src",
+        "./libs/vision_utils/src"
+    ],
+}

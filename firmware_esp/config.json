@@ -1,0 +1,15 @@
+{
+    "wifi": {
+        "ssid": "Redmi",
+        "password": "lafeishitian"
+    },
+    "server": {
+        "url": "pi5-for-carrot",
+        "port": 8080,
+        "timeout": 5
+    },
+    "info": {
+        "type": "pomodoro",
+        "key": ""
+    }
+}

@@ -37,11 +37,11 @@ class BroadcastControlView(APIView):
         try:
             sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
             sock.settimeout(timeout)
-            sock.sendto(command.encode('utf-8'), ('127.0.0.1', self.CONTROL_PORT))
-            
+            sock.sendto(command.encode("utf-8"), ("127.0.0.1", self.CONTROL_PORT))
+
             if command == "PING":
                 data, _ = sock.recvfrom(1024)
-                return data.decode('utf-8')
+                return data.decode("utf-8")
             return "SENT"
         except (TimeoutError, ConnectionRefusedError, OSError):
             return None
@@ -122,6 +122,46 @@ class DeviceListView(viewsets.ModelViewSet):
         return Device.objects.filter(owner=self.request.user)
 
 
+class DeviceCheckKeyView(APIView):
+    """
+    給 ESP32 輪詢領取 Key 的專用端點。
+    不需登入認證，但限制每台設備只能成功領取一次 Key。
+    """
+
+    authentication_classes = []  # 關閉身分驗證
+    permission_classes = []  # 關閉權限檢查
+
+    @DeviceSchema.device_check_key_schema
+    def get(self, request: Request, device_id: str) -> Response:
+        # chip_id = request.query_params.get("chip_id")
+
+        if not device_id:
+            return Response({"error": "缺少 chip_id 參數"}, status=400)
+
+        # 嘗試在資料庫尋找這台設備 (前提是前端已經呼叫 POST /devices/ 完成註冊了)
+        device = Device.objects.filter(id=device_id).first()
+
+        if not device:
+            # 前端尚未審核建檔，請 ESP32 繼續等
+            return Response({"status": "pending"}, status=200)
+
+        if device.is_provisioned:
+            # 已經被領走過了，拒絕再次提供 Key (防禦盲猜攻擊)
+            return Response(
+                {
+                    "status": "already_provisioned",
+                    "error": "此設備的 Key 已被領取。若需重新配對，請在後台刪除設備後重試。",
+                },
+                status=403,
+            )
+
+        # 首次領取成功：回傳 Key 並立即將狀態標記為已領取 (閱後即焚)
+        device.is_provisioned = True
+        device.save(update_fields=["is_provisioned"])  # 只更新這個欄位提升效能
+
+        return Response({"status": "success", "key": device.key}, status=200)
+
+
 class DevicePairingWsDoc(APIView):
     """
     【純文件用】設備配對 WebSocket 協議說明。
@@ -138,6 +178,30 @@ class DevicePairingWsDoc(APIView):
 
         Args:
             request (Request): Django REST Framework 的請求物件。
+
+        Returns:
+            Response: 空的 Response 物件。
+        """
+        return Response()
+
+
+class DeviceStatusWsDoc(APIView):
+    """
+    【純文件用】設備狀態 WebSocket 協議說明。
+
+    此 View 不會處理任何真實請求，僅用於在 Swagger UI 中展示
+    `ws://` 端點的連線說明與資料結構。
+    """
+
+    @WsSchema.device_status_ws_schema
+    def get(self, request: Request, device_id: str) -> Response:  # pragma: no cover
+        """產生 Swagger API 文件
+
+        這個端點永遠不會被實際請求，僅作為 drf-spectacular 在產生文檔時讀取結構使用。
+
+        Args:
+            request (Request): Django REST Framework 的請求物件。
+            device_id (str): 設備 ID (URL 路徑參數)。
 
         Returns:
             Response: 空的 Response 物件。
