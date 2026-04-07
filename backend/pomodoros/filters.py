@@ -16,12 +16,8 @@ class TagFilter(django_filters.FilterSet):
 class PomodoroFilter(django_filters.FilterSet):
     """番茄鐘紀錄過濾器"""
 
-    start_time_after = django_filters.DateFilter(
-        field_name="start_time", lookup_expr="date__gte"
-    )
-    start_time_before = django_filters.DateFilter(
-        field_name="start_time", lookup_expr="date__lte"
-    )
+    start_time_after = django_filters.DateFilter(field_name="start_time", lookup_expr="date__gte")
+    start_time_before = django_filters.DateFilter(field_name="start_time", lookup_expr="date__lte")
     user = django_filters.CharFilter(field_name="user_id")
     device = django_filters.CharFilter(field_name="device_id")
     tags = django_filters.ModelMultipleChoiceFilter(

@@ -4,15 +4,18 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('accounts', '0001_initial'),
+        ("accounts", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='user',
-            name='username',
-            field=models.CharField(help_text='使用者顯示名稱，支援多語言文字（中文、英文等），長度 150 字以內', max_length=150, unique=True),
+            model_name="user",
+            name="username",
+            field=models.CharField(
+                help_text="使用者顯示名稱，支援多語言文字（中文、英文等），長度 150 字以內",
+                max_length=150,
+                unique=True,
+            ),
         ),
     ]

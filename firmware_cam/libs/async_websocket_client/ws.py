@@ -13,7 +13,7 @@ OP_TEXT = const(0x1)
 OP_BYTES = const(0x2)
 OP_CLOSE = const(0x8)
 OP_PING = const(0x9)
-OP_PONG = const(0xa)
+OP_PONG = const(0xA)
 
 # Close codes
 CLOSE_OK = const(1000)
@@ -26,8 +26,9 @@ CLOSE_TOO_BIG = const(1009)
 CLOSE_MISSING_EXTN = const(1010)
 CLOSE_BAD_CONDITION = const(1011)
 
-URL_RE = re.compile(r'(wss|ws)://([A-Za-z0-9-\.]+)(?:\:([0-9]+))?(/.+)?')
-URI = namedtuple('URI', ('protocol', 'hostname', 'port', 'path'))
+URL_RE = re.compile(r"(wss|ws)://([A-Za-z0-9-\.]+)(?:\:([0-9]+))?(/.+)?")
+URI = namedtuple("URI", ("protocol", "hostname", "port", "path"))
+
 
 class AsyncWebsocketClient:
     def __init__(self, ms_delay_for_read: int = 5):
@@ -56,13 +57,18 @@ class AsyncWebsocketClient:
         """Parse ws or wss:// URLs"""
         match = URL_RE.match(uri)
         if match:
-            protocol, host, port, path = match.group(1), match.group(2), match.group(3), match.group(4)
+            protocol, host, port, path = (
+                match.group(1),
+                match.group(2),
+                match.group(3),
+                match.group(4),
+            )
 
-            if protocol not in ['ws', 'wss']:
-                raise ValueError(f'Scheme {protocol} is invalid')
+            if protocol not in ["ws", "wss"]:
+                raise ValueError(f"Scheme {protocol} is invalid")
 
             if port is None:
-                port = (80, 443)[protocol == 'wss']
+                port = (80, 443)[protocol == "wss"]
 
             return URI(protocol, host, int(port), path)
 
@@ -76,80 +82,88 @@ class AsyncWebsocketClient:
 
     async def a_read(self, size: int | None = None):
         if size == 0:
-            return b''
+            return b""
         chunks = []
 
         while True:
-            b = self.sock.read(size) # type: ignore
-            await a.sleep_ms(self.delay_read) # type: ignore
+            b = self.sock.read(size)  # type: ignore
+            await a.sleep_ms(self.delay_read)  # type: ignore
 
             # Continue reading if the socket returns None
-            if b is None: continue
+            if b is None:
+                continue
 
             # In some cases, the socket will return an empty bytes
             # after PING or PONG frames, we need to ignore them.
-            if len(b) == 0: break
+            if len(b) == 0:
+                break
 
             chunks.append(b)
-            size -= len(b) # type: ignore
+            size -= len(b)  # type: ignore
 
             # After reading the first chunk, we can break if size is None or 0
-            if size is None or size == 0: break
+            if size is None or size == 0:
+                break
 
         # Join all the chunks and return them
-        return b''.join(chunks)
+        return b"".join(chunks)
 
-    async def handshake(self, uri, headers=[], keyfile=None, certfile=None, cafile=None, cert_reqs=0):
+    async def handshake(
+        self, uri, headers=[], keyfile=None, certfile=None, cafile=None, cert_reqs=0
+    ):
         if self.sock:
             await self.close()
 
         self.sock = socket.socket()
         self.uri = self.urlparse(uri)
-        ai = socket.getaddrinfo(self.uri.hostname, self.uri.port) # type: ignore
+        ai = socket.getaddrinfo(self.uri.hostname, self.uri.port)  # type: ignore
         addr = ai[0][4]
 
         self.sock.connect(addr)
         self.sock.setblocking(False)
 
-        if self.uri.protocol == 'wss': # type: ignore
+        if self.uri.protocol == "wss":  # type: ignore
             cadata = None
             if cafile is not None:
-                with open(cafile, 'rb') as f:
+                with open(cafile, "rb") as f:
                     cadata = f.read()
             self.sock = ssl.wrap_socket(
-                self.sock, server_side=False,
-                key=keyfile, cert=certfile, # type: ignore
-                cert_reqs=cert_reqs, # 0 - NONE, 1 - OPTIONAL, 2 - REQUIED
-                cadata=cadata, # type: ignore
-                server_hostname=self.uri.hostname # type: ignore
+                self.sock,
+                server_side=False,
+                key=keyfile,
+                cert=certfile,  # type: ignore
+                cert_reqs=cert_reqs,  # 0 - NONE, 1 - OPTIONAL, 2 - REQUIED
+                cadata=cadata,  # type: ignore
+                server_hostname=self.uri.hostname,  # type: ignore
             )
 
         def send_header(header, *args):
-            self.sock.write(header % args + '\r\n') # type: ignore
+            self.sock.write(header % args + "\r\n")  # type: ignore
 
         # Sec-WebSocket-Key is 16 bytes of random base64 encoded
-        key = b.b2a_base64(bytes(r.getrandbits(8)
-                                        for _ in range(16)))[:-1]
+        key = b.b2a_base64(bytes(r.getrandbits(8) for _ in range(16)))[:-1]
 
-        send_header(b'GET %s HTTP/1.1', self.uri.path or '/') # type: ignore
-        send_header(b'Host: %s:%s', self.uri.hostname, self.uri.port) # type: ignore
-        send_header(b'Connection: Upgrade')
-        send_header(b'Upgrade: websocket')
-        send_header(b'Sec-WebSocket-Key: %s', key)
-        send_header(b'Sec-WebSocket-Version: 13')
-        send_header(b'Origin: http://{hostname}:{port}'.format( # type: ignore
-            hostname=self.uri.hostname, # type: ignore
-            port=self.uri.port) # type: ignore
+        send_header(b"GET %s HTTP/1.1", self.uri.path or "/")  # type: ignore
+        send_header(b"Host: %s:%s", self.uri.hostname, self.uri.port)  # type: ignore
+        send_header(b"Connection: Upgrade")
+        send_header(b"Upgrade: websocket")
+        send_header(b"Sec-WebSocket-Key: %s", key)
+        send_header(b"Sec-WebSocket-Version: 13")
+        send_header(
+            b"Origin: http://{hostname}:{port}".format(  # type: ignore
+                hostname=self.uri.hostname,  # type: ignore
+                port=self.uri.port,
+            )  # type: ignore
         )
 
         for key, value in headers:
-            send_header(b'%s: %s', key, value)
+            send_header(b"%s: %s", key, value)
 
-        send_header(b'')
+        send_header(b"")
 
         line = await self.a_readline()
         header = (line)[:-2]
-        if not header.startswith(b'HTTP/1.1 101 '):
+        if not header.startswith(b"HTTP/1.1 101 "):
             raise Exception(header)
 
         # We don't (currently) need these headers
@@ -162,20 +176,20 @@ class AsyncWebsocketClient:
 
     async def read_frame(self, max_size=None):
         # Frame header
-        byte1, byte2 = struct.unpack('!BB', await self.a_read(2))
+        byte1, byte2 = struct.unpack("!BB", await self.a_read(2))
 
         # Byte 1: FIN(1) _(1) _(1) _(1) OPCODE(4)
         fin = bool(byte1 & 0x80)
-        opcode = byte1 & 0x0f
+        opcode = byte1 & 0x0F
 
         # Byte 2: MASK(1) LENGTH(7)
         mask = bool(byte2 & (1 << 7))
-        length = byte2 & 0x7f
+        length = byte2 & 0x7F
 
         if length == 126:  # Magic number, length header is 2 bytes
-            length, = struct.unpack('!H', await self.a_read(2))
+            (length,) = struct.unpack("!H", await self.a_read(2))
         elif length == 127:  # Magic number, length header is 8 bytes
-            length, = struct.unpack('!Q', await self.a_read(8))
+            (length,) = struct.unpack("!Q", await self.a_read(8))
 
         if mask:  # Mask is 4 bytes
             mask_bits = await self.a_read(4)
@@ -189,12 +203,11 @@ class AsyncWebsocketClient:
             return True, OP_CLOSE, None
 
         if mask:
-            data = bytes(b ^ mask_bits[i % 4]
-                         for i, b in enumerate(data))
+            data = bytes(b ^ mask_bits[i % 4] for i, b in enumerate(data))
 
         return fin, opcode, data
 
-    def write_frame(self, opcode, data=b''):
+    def write_frame(self, opcode, data=b""):
         fin = True
         mask = True  # messages sent by client are masked
 
@@ -210,24 +223,23 @@ class AsyncWebsocketClient:
 
         if length < 126:  # 126 is magic value to use 2-byte length header
             byte2 |= length
-            self.sock.write(struct.pack('!BB', byte1, byte2))
+            self.sock.write(struct.pack("!BB", byte1, byte2))
 
         elif length < (1 << 16):  # Length fits in 2-bytes
             byte2 |= 126  # Magic code
-            self.sock.write(struct.pack('!BBH', byte1, byte2, length))
+            self.sock.write(struct.pack("!BBH", byte1, byte2, length))
 
         elif length < (1 << 64):
             byte2 |= 127  # Magic code
-            self.sock.write(struct.pack('!BBQ', byte1, byte2, length))
+            self.sock.write(struct.pack("!BBQ", byte1, byte2, length))
 
         else:
             raise ValueError()
 
         if mask:  # Mask is 4 bytes
-            mask_bits = struct.pack('!I', r.getrandbits(32))
+            mask_bits = struct.pack("!I", r.getrandbits(32))
             self.sock.write(mask_bits)
-            data = bytes(b ^ mask_bits[i % 4]
-                         for i, b in enumerate(data))
+            data = bytes(b ^ mask_bits[i % 4] for i, b in enumerate(data))
 
         # 改成這樣：檢查實際寫入的量，沒寫完的繼續寫
         written = 0
@@ -235,14 +247,14 @@ class AsyncWebsocketClient:
             n = self.sock.write(data[written:])
             if n is not None and n > 0:
                 written += n
-                
+
     async def recv(self):
         while await self.open():
             try:
                 fin, opcode, data = await self.read_frame()
             # except (ValueError, EOFError) as ex:
             except Exception as ex:
-                print('Exception in recv while reading frame:', ex)
+                print("Exception in recv while reading frame:", ex)
                 await self.open(False)
                 return
 
@@ -250,7 +262,7 @@ class AsyncWebsocketClient:
                 raise NotImplementedError()
 
             if opcode == OP_TEXT:
-                return data.decode('utf-8')
+                return data.decode("utf-8")
             elif opcode == OP_BYTES:
                 return data
             elif opcode == OP_CLOSE:
@@ -267,7 +279,7 @@ class AsyncWebsocketClient:
                     # And then continue to wait for a data frame
                     continue
                 except Exception as ex:
-                    print('Error sending pong frame:', ex)
+                    print("Error sending pong frame:", ex)
                     # If sending the pong frame fails, close the connection
                     await self.open(False)
                     return
@@ -282,7 +294,7 @@ class AsyncWebsocketClient:
             return
         if isinstance(buf, str):
             opcode = OP_TEXT
-            buf = buf.encode('utf-8')
+            buf = buf.encode("utf-8")
         elif isinstance(buf, bytes):
             opcode = OP_BYTES
         else:

@@ -16,8 +16,6 @@ class _Mock:
 
 # 一次定義所有常用的型別，不用每次都分開寫
 # 如果以後缺什麼，直接加在這個等號後面就好
-List = Dict = Set = Tuple = Optional = Union = Any = Iterable = Sequence = Callable = (
-    _Mock()
-)
+List = Dict = Set = Tuple = Optional = Union = Any = Iterable = Sequence = Callable = _Mock()
 # 針對 TYPE_CHECKING 的特殊處理
 TYPE_CHECKING = False

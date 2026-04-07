@@ -35,8 +35,8 @@ class PomodoroView(viewsets.ModelViewSet):
             type[PomodoroCreateSerializer | PomodoroSerializer]: 要使用的序列化器類別。
         """
         serializer_action_map = {
-            'create': PomodoroCreateSerializer,
-            'list': PomodoroListSerializer,
+            "create": PomodoroCreateSerializer,
+            "list": PomodoroListSerializer,
         }
 
         # 根據目前的 action 取得對應的類別，若找不到則回傳預設的 self.serializer_class
@@ -52,6 +52,7 @@ class PomodoroView(viewsets.ModelViewSet):
             None
         """
         serializer.save(user=self.request.user)
+
 
 @TagSchema.tag_viewset_schema
 class TagView(viewsets.ModelViewSet):

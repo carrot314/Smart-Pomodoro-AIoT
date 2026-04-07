@@ -7,60 +7,71 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('devices', '0004_alter_device_id'),
-        ('pomodoros', '0001_initial'),
+        ("devices", "0004_alter_device_id"),
+        ("pomodoros", "0001_initial"),
         migrations.swappable_dependency(settings.AUTH_USER_MODEL),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='pomodoro',
-            options={'verbose_name': '番茄鐘', 'verbose_name_plural': '番茄鐘'},
+            name="pomodoro",
+            options={"verbose_name": "番茄鐘", "verbose_name_plural": "番茄鐘"},
         ),
         migrations.AlterModelOptions(
-            name='tag',
-            options={'verbose_name': '標籤', 'verbose_name_plural': '標籤'},
+            name="tag",
+            options={"verbose_name": "標籤", "verbose_name_plural": "標籤"},
         ),
         migrations.AlterField(
-            model_name='pomodoro',
-            name='device',
-            field=models.ForeignKey(blank=True, help_text='裝置', null=True, on_delete=django.db.models.deletion.CASCADE, related_name='pomodoros', to='devices.device'),
+            model_name="pomodoro",
+            name="device",
+            field=models.ForeignKey(
+                blank=True,
+                help_text="裝置",
+                null=True,
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="pomodoros",
+                to="devices.device",
+            ),
         ),
         migrations.AlterField(
-            model_name='pomodoro',
-            name='end_time',
-            field=models.DateTimeField(blank=True, help_text='結束時間', null=True),
+            model_name="pomodoro",
+            name="end_time",
+            field=models.DateTimeField(blank=True, help_text="結束時間", null=True),
         ),
         migrations.AlterField(
-            model_name='pomodoro',
-            name='history',
-            field=models.JSONField(default=list, help_text='歷史紀錄'),
+            model_name="pomodoro",
+            name="history",
+            field=models.JSONField(default=list, help_text="歷史紀錄"),
         ),
         migrations.AlterField(
-            model_name='pomodoro',
-            name='is_completed',
-            field=models.BooleanField(default=False, help_text='是否完成'),
+            model_name="pomodoro",
+            name="is_completed",
+            field=models.BooleanField(default=False, help_text="是否完成"),
         ),
         migrations.AlterField(
-            model_name='pomodoro',
-            name='start_time',
-            field=models.DateTimeField(default=django.utils.timezone.now, help_text='開始時間'),
+            model_name="pomodoro",
+            name="start_time",
+            field=models.DateTimeField(default=django.utils.timezone.now, help_text="開始時間"),
         ),
         migrations.AlterField(
-            model_name='pomodoro',
-            name='summary',
-            field=models.TextField(blank=True, help_text='摘要'),
+            model_name="pomodoro",
+            name="summary",
+            field=models.TextField(blank=True, help_text="摘要"),
         ),
         migrations.AlterField(
-            model_name='pomodoro',
-            name='tags',
-            field=models.ManyToManyField(blank=True, help_text='標籤', to='pomodoros.tag'),
+            model_name="pomodoro",
+            name="tags",
+            field=models.ManyToManyField(blank=True, help_text="標籤", to="pomodoros.tag"),
         ),
         migrations.AlterField(
-            model_name='pomodoro',
-            name='user',
-            field=models.ForeignKey(help_text='使用者', on_delete=django.db.models.deletion.CASCADE, related_name='pomodoros', to=settings.AUTH_USER_MODEL),
+            model_name="pomodoro",
+            name="user",
+            field=models.ForeignKey(
+                help_text="使用者",
+                on_delete=django.db.models.deletion.CASCADE,
+                related_name="pomodoros",
+                to=settings.AUTH_USER_MODEL,
+            ),
         ),
     ]

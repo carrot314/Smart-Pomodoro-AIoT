@@ -8,6 +8,7 @@ class TagAdmin(admin.ModelAdmin):
     list_display = ("id", "name")
     search_fields = ("name",)
 
+
 @admin.register(Pomodoro)
 class PomodoroAdmin(admin.ModelAdmin):
     list_display = (

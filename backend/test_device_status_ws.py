@@ -86,9 +86,7 @@ async def test_status():
         await communicator.send_json_to(start_data)
         response = await communicator.receive_json_from()
         print("📩 收到 started 回應:", response)
-        assert (
-            response.get("type") == "pomodoro_started_ack"
-        ), "啟動失敗，回傳類型不是 ack"
+        assert response.get("type") == "pomodoro_started_ack", "啟動失敗，回傳類型不是 ack"
         pomodoro_id = response.get("pomodoro_id")
         assert pomodoro_id is not None, "未回傳 pomodoro_id"
         print(f"✅ 成功建立番茄鐘紀錄，資料庫取得 ID: {pomodoro_id}")
@@ -109,9 +107,7 @@ async def test_status():
         await communicator.send_json_to(update_data)
         response = await communicator.receive_json_from()
         print("📩 收到 updated 回應:", response)
-        assert (
-            response.get("type") == "pomodoro_updated_ack"
-        ), "更新失敗，回傳類型不是 ack"
+        assert response.get("type") == "pomodoro_updated_ack", "更新失敗，回傳類型不是 ack"
         assert response.get("status") == "success", "更新狀態不為 success"
         print("✅ 更新功能正常！")
 

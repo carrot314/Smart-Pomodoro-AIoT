@@ -5,15 +5,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('devices', '0005_device_is_online_device_last_seen'),
+        ("devices", "0005_device_is_online_device_last_seen"),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name='device',
-            name='last_seen',
-            field=models.DateTimeField(default=django.utils.timezone.now, help_text='最後上線時間'),
+            model_name="device",
+            name="last_seen",
+            field=models.DateTimeField(default=django.utils.timezone.now, help_text="最後上線時間"),
         ),
     ]

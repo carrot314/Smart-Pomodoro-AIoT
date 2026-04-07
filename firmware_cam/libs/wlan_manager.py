@@ -58,19 +58,19 @@ class WLANManager:
         ip = self.config["server"].get("url", "")
         port = self.config["server"].get("port", 8000)
         timeout = self.config["server"].get("timeout", 5)
-        
+
         # 濾掉可能手動輸入的 http://，確保組合時格式正確
         clean_ip = ip.replace("http://", "").replace("https://", "").strip("/")
-        
+
         # 組合包含通訊埠的完整網址 (例如 http://192.168.1.100:8000/)
         full_url = f"http://{clean_ip}:{port}/{endpoint}"
-        
+
         try:
             print(f"正在測試伺服器: {full_url}")
             response = urequests.get(full_url, timeout=timeout)
             status = response.status_code
-            response.close() # 務必關閉連線釋放記憶體
-            
+            response.close()  # 務必關閉連線釋放記憶體
+
             # 【重要細節】
             # Django 在沒有設定根目錄 '/' 的路由時，預設會回傳 404 Not Found。
             # 但只要伺服器有「回傳狀態碼」(不管是 200 還是 404)，就代表 Socket 有通、伺服器活著。
@@ -79,10 +79,10 @@ class WLANManager:
                 return True
             else:
                 print(f"伺服器回傳異常狀態碼: {status}")
-                
+
         except Exception as e:
             print(f"伺服器連線異常 (可能未啟動或防火牆阻擋): {e}")
-        
+
         return False
 
     # ==========================================
@@ -100,17 +100,17 @@ class WLANManager:
             sock.bind(("", port))
             sock.settimeout(timeout)
             print(f"正在監聽伺服器廣播 (Port {port})...")
-            
+
             # 接收封包
             data, addr = sock.recvfrom(1024)
             server_ip = addr[0]
             print(f"收到廣播！來源 IP: {server_ip}")
-            
+
             # 解析廣播 JSON 內容
             try:
                 payload = ujson.loads(data.decode("utf-8"))
                 # 如果廣播裡有 port 就抓取，沒有的話預設為 8000
-                server_port = payload.get("port", 8000) 
+                server_port = payload.get("port", 8000)
             except Exception as e:
                 print(f"廣播內容解析失敗 (非 JSON 格式): {e}")
                 # 解析失敗的話，維持使用設定檔裡原有的 port

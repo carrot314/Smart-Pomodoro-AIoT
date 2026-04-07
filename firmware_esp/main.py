@@ -104,7 +104,6 @@ def main():
     while True:
         # 完美沿用你的 test_server()，什麼參數都不用加！
         if net.test_server():
-
             key = net.config["info"].get("key", "")
 
             if key != "":

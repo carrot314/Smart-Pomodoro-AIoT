@@ -148,14 +148,14 @@ class PomodoroSchema:
                                 "time": 1710892800.0,
                                 "change": [0, 1],
                                 "msg": "Start working",
-                                "note": "Focus mode"
+                                "note": "Focus mode",
                             },
                             {
                                 "time": 1710894300.0,
                                 "change": [1, 2],
                                 "msg": "Finish working",
-                                "note": "Well done"
-                            }
+                                "note": "Well done",
+                            },
                         ],
                         "tags": ["django", "python", "IOT"],
                         "summary": "開發番茄鐘後端功能",
@@ -276,9 +276,7 @@ class PomodoroWsSchema:
     _ws_start_request = inline_serializer(
         name="番茄鐘啟動請求",
         fields={
-            "action": serializers.CharField(
-                help_text='固定為 "start"'
-            ),
+            "action": serializers.CharField(help_text='固定為 "start"'),
             "context": inline_serializer(
                 name="番茄鐘設定",
                 fields={
@@ -370,8 +368,7 @@ class PomodoroWsSchema:
             "history": serializers.ListField(
                 child=serializers.DictField(),
                 help_text=(
-                    "狀態變化歷程列表，每個項目包含 "
-                    "time (Unix timestamp), change [from, to], msg"
+                    "狀態變化歷程列表，每個項目包含 time (Unix timestamp), change [from, to], msg"
                 ),
             ),
         },
@@ -706,4 +703,3 @@ IDLE ──(start)──→ WORK/LEARNING
             ),
         },
     )
-

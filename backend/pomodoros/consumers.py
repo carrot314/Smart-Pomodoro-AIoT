@@ -98,9 +98,7 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         elif action in _ACTION_SIGNAL_MAP:
             await self._handle_signal(action, content)
         else:
-            await self.send_json(
-                {"type": "error", "message": f"未知的操作: {action}"}
-            )
+            await self.send_json({"type": "error", "message": f"未知的操作: {action}"})
 
     # ── 內部處理方法 ──────────────────────────────────────────────
 
@@ -144,12 +142,14 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         await self._create_pomodoro_record()
 
         # 回傳確認訊息與初始狀態
-        await self.send_json({
-            "type": "started",
-            "message": "番茄鐘已啟動",
-            "pomodoro_id": self._pomodoro_id,
-            "status": _serialize_timer_state(self.timer),
-        })
+        await self.send_json(
+            {
+                "type": "started",
+                "message": "番茄鐘已啟動",
+                "pomodoro_id": self._pomodoro_id,
+                "status": _serialize_timer_state(self.timer),
+            }
+        )
 
         # 啟動背景更新迴圈
         self._update_task = asyncio.create_task(self._update_loop())
@@ -163,9 +163,7 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
             content (dict[str, Any]): 原始訊息內容。
         """
         if self.timer is None or self.timer.state == PomodoroState.IDLE:
-            await self.send_json(
-                {"type": "error", "message": "番茄鐘尚未啟動"}
-            )
+            await self.send_json({"type": "error", "message": "番茄鐘尚未啟動"})
             return
 
         signal = _ACTION_SIGNAL_MAP[action]
@@ -174,28 +172,30 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         try:
             self.timer.update(signal=signal, msg=msg)
         except ValueError as e:
-            await self.send_json(
-                {"type": "error", "message": str(e)}
-            )
+            await self.send_json({"type": "error", "message": str(e)})
             return
 
         # 處理停止信號的後續邏輯
         if action == "stop":
             await self._stop_update_loop()
             await self._save_pomodoro_record(is_completed=False)
-            await self.send_json({
-                "type": "stopped",
-                "message": "番茄鐘已手動停止",
-                "status": _serialize_timer_state(self.timer),
-            })
+            await self.send_json(
+                {
+                    "type": "stopped",
+                    "message": "番茄鐘已手動停止",
+                    "status": _serialize_timer_state(self.timer),
+                }
+            )
             logger.info("番茄鐘已手動停止")
         else:
             # 暫停或恢復：立即推送一次最新狀態並保存紀錄
             await self._save_pomodoro_record(is_completed=False)
-            await self.send_json({
-                "type": "status",
-                "status": _serialize_timer_state(self.timer),
-            })
+            await self.send_json(
+                {
+                    "type": "status",
+                    "status": _serialize_timer_state(self.timer),
+                }
+            )
             logger.info("番茄鐘收到 %s 訊號", action)
 
     # ── 背景更新迴圈 ─────────────────────────────────────────────
@@ -210,40 +210,38 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         """
         try:
             # 記錄上一次的 history 長度，用於偵測狀態切換
-            prev_history_len = len(
-                self.timer.context.get("history", [])
-            ) if self.timer else 0
+            prev_history_len = len(self.timer.context.get("history", [])) if self.timer else 0
 
             while self.timer is not None and self.timer.state != PomodoroState.IDLE:
                 # 推進時間（僅在非暫停狀態下才有實際效果）
                 self.timer.update()
 
                 # 偵測狀態切換：history 長度增加代表有新的狀態轉換
-                curr_history_len = len(
-                    self.timer.context.get("history", [])
-                )
+                curr_history_len = len(self.timer.context.get("history", []))
                 if curr_history_len > prev_history_len:
                     prev_history_len = curr_history_len
                     # 狀態切換時保存紀錄至資料庫
                     is_completed = self.timer.state == PomodoroState.IDLE
-                    await self._save_pomodoro_record(
-                        is_completed=is_completed
-                    )
+                    await self._save_pomodoro_record(is_completed=is_completed)
 
                 # 推送最新狀態給前端
-                await self.send_json({
-                    "type": "status",
-                    "status": _serialize_timer_state(self.timer),
-                })
+                await self.send_json(
+                    {
+                        "type": "status",
+                        "status": _serialize_timer_state(self.timer),
+                    }
+                )
 
                 # 檢查是否自然結束（目標次數達成）
                 if self.timer.state == PomodoroState.IDLE:
                     await self._save_pomodoro_record(is_completed=True)
-                    await self.send_json({
-                        "type": "completed",
-                        "message": "番茄鐘已完成所有輪次！",
-                        "status": _serialize_timer_state(self.timer),
-                    })
+                    await self.send_json(
+                        {
+                            "type": "completed",
+                            "message": "番茄鐘已完成所有輪次！",
+                            "status": _serialize_timer_state(self.timer),
+                        }
+                    )
                     logger.info("番茄鐘已正常完成")
                     break
 
@@ -253,10 +251,12 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
             logger.debug("背景更新迴圈已被取消")
         except Exception:
             logger.exception("背景更新迴圈發生未預期錯誤")
-            await self.send_json({
-                "type": "error",
-                "message": "番茄鐘內部錯誤，已停止運行",
-            })
+            await self.send_json(
+                {
+                    "type": "error",
+                    "message": "番茄鐘內部錯誤，已停止運行",
+                }
+            )
 
     async def _stop_update_loop(self) -> None:
         """安全地停止背景更新任務"""

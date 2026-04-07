@@ -25,6 +25,11 @@
    - 端點：`/devices/check_key/<device_id>/`。
    - 使用者在前端將此新增進帳戶後，設備輪詢即會收到專屬 `key`，而且此 Key 只能**領取一次（閱後即焚標記）**，保障資訊安全並防禦盲猜攻擊。
 
+5. **邊緣 AI 視訊分析整合 (Vision Worker)**
+   - **動態進程管理**: 透過 `python manage.py run_vision_manager` 指令啟動。它會動態監控 Redis 中的 `active_cams` 雜湊表，根據設備連線狀態動態分配或回收多進程 OpenCV 解析資源。
+   - **參數化配置**: 所有偵測與超時參數可統一由 `vision_config.yaml` 自訂。
+   - **串流解析與 Channels 推播**: ESP32 設備透過 WS 發送 `{"type": "stream_info", "ip": ..., "path": ...}` 後，Manager 將其解析為影像串流位址並啟動 MediaPipe 模型。辨識結果會以非同步的方式，透過 Django Channels 的原生 `group_send` 廣播至專屬 `cam_result_<user_id>` 頻道，並由 `cam_result` 方法負責最終傳遞回硬體，取代了以往手動建立 Task 輪詢 Redis 的複雜邏輯。
+
 ## 📂 目錄結構
 
 - `models.py`: 核心資料表 (`Device`)，存放裝置名稱、類型、憑證 (Key) 與在線記錄。
@@ -34,6 +39,8 @@
 - `routing.py`: WebSocket 路由配置清單。
 - `docs.py`: `drf-spectacular` 的 Swagger UI 相關註解配置中心。因為 OpenAPI 原生不支援 WS，這裡使用了虛擬的 GET Endpoint 配合 Mock 產生 WebSocket 的通訊協定文件。
 - `broadcaster.py`: 獨立的子程序腳本，負責 UDP 發送廣播封包等環境配置。
+- `management/commands/run_vision_manager.py`: 動態管理視訊子進程運作的 Django 指令。
+- `vision_config.yaml`: (位於 `backend/` 下) 疲勞偵測靈敏度與超時設定檔。
 
 ## 🛠️ 開發與撰寫規範
 

@@ -285,9 +285,7 @@ class PomodoroUpdateTest(_AuthenticatedTestBase):
             url,
             {
                 "summary": "更新後的摘要",
-                "history": [
-                    {"time": 1.0, "change": [0, 1], "msg": None, "note": None}
-                ],
+                "history": [{"time": 1.0, "change": [0, 1], "msg": None, "note": None}],
             },
             format="json",
         )
@@ -302,9 +300,7 @@ class PomodoroUpdateTest(_AuthenticatedTestBase):
             url,
             {
                 "tags": ["new_tag_a", "new_tag_b"],
-                "history": [
-                    {"time": 1.0, "change": [0, 1], "msg": None, "note": None}
-                ],
+                "history": [{"time": 1.0, "change": [0, 1], "msg": None, "note": None}],
             },
             format="json",
         )

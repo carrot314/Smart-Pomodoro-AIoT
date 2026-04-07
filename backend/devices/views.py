@@ -210,6 +210,7 @@ class DeviceStatusWsDoc(APIView):
         """
         return Response()
 
+
 # 請將這些 import 放在檔案最上方，或與原本的 import 整併
 from pathlib import Path
 
@@ -219,12 +220,14 @@ from rest_framework.views import APIView
 
 # --- 新增在 views.py 的最下方 ---
 
+
 class RawJPEGParser(BaseParser):
     """
     自定義解析器：告訴 DRF 不要去解析 JSON，
     直接把 image/jpeg 的二進制資料原封不動交給我們。
     """
-    media_type = 'image/jpeg'
+
+    media_type = "image/jpeg"
 
     def parse(self, stream, media_type=None, parser_context=None):
         return stream.read()
@@ -234,18 +237,18 @@ class UploadFrameView(APIView):
     """
     接收 ESP32 透過 HTTP POST 傳來的視訊流單張影格
     """
-    
+
     # 🔥 核心關鍵 1：徹底關閉 DRF 的身分驗證與權限檢查 (解決 401 錯誤)
-    authentication_classes = [] 
+    authentication_classes = []
     permission_classes = []
-    
+
     # 🔥 核心關鍵 2：使用自定義的二進制解析器 (解決潛在的 415 錯誤)
     parser_classes = [RawJPEGParser]
 
     def post(self, request: Request) -> Response:
         # 從 Header 提取設備 ID
         device_id = request.headers.get("X-Device-ID")
-        
+
         if not device_id:
             return Response({"error": "缺少 X-Device-ID 標頭"}, status=400)
 

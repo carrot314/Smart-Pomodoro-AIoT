@@ -59,9 +59,7 @@ def start_broadcasting() -> None:
         sys.exit(0)
 
     # 2. 建立廣播用 Socket
-    broadcast_sock = socket.socket(
-        socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP
-    )
+    broadcast_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
     broadcast_sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 
     last_broadcast_time = 0
