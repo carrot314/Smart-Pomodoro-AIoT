@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>🍅 番茄鐘 WebSocket 測試</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #0f0f1a;
+      --bg-secondary: #1a1a2e;
+      --bg-card: rgba(30, 30, 55, 0.7);
+      --border: rgba(255, 255, 255, 0.08);
+      --text-primary: #e8e8f0;
+      --text-secondary: #8888aa;
+      --text-muted: #555570;
+      --accent: #ff6b6b;
+      --accent-glow: rgba(255, 107, 107, 0.3);
+      --green: #51cf66;
+      --green-glow: rgba(81, 207, 102, 0.3);
+      --blue: #339af0;
+      --blue-glow: rgba(51, 154, 240, 0.3);
+      --yellow: #fcc419;
+      --yellow-glow: rgba(252, 196, 25, 0.3);
+      --purple: #b197fc;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font-sans: 'Inter', -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* 背景動畫 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%; left: -50%;
+      width: 200%; height: 200%;
+      background: radial-gradient(ellipse at 30% 20%, rgba(255, 107, 107, 0.06) 0%, transparent 50%),
+                  radial-gradient(ellipse at 70% 80%, rgba(51, 154, 240, 0.06) 0%, transparent 50%);
+      animation: bgFloat 20s ease-in-out infinite alternate;
+      z-index: -1;
+    }
+    @keyframes bgFloat {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      100% { transform: translate(-3%, 3%) rotate(3deg); }
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    .header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--purple) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+    .header p {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    /* Connection status bar */
+    .connection-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.6rem 1.2rem;
+      border-radius: 50px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      width: fit-content;
+      margin: 0 auto 2rem;
+      font-size: 0.85rem;
+      transition: all 0.3s ease;
+    }
+    .status-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      background: var(--text-muted);
+      transition: all 0.3s ease;
+    }
+    .connection-bar.connected .status-dot {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green-glow);
+      animation: pulse 2s infinite;
+    }
+    .connection-bar.disconnected .status-dot {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent-glow);
+    }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+
+    /* Grid layout */
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    .grid .full-width { grid-column: 1 / -1; }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      backdrop-filter: blur(12px);
+      transition: border-color 0.3s ease;
+    }
+    .card:hover { border-color: rgba(255, 255, 255, 0.12); }
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      margin-bottom: 1.2rem;
+    }
+
+    /* Timer display */
+    .timer-display {
+      text-align: center;
+      padding: 2rem 0;
+    }
+    .timer-countdown {
+      font-family: var(--font-mono);
+      font-size: 4.5rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: var(--text-primary);
+      text-shadow: 0 0 40px rgba(255, 107, 107, 0.15);
+      transition: color 0.5s ease;
+      line-height: 1;
+      margin-bottom: 0.8rem;
+    }
+    .timer-countdown.rest { color: var(--green); text-shadow: 0 0 40px var(--green-glow); }
+    .timer-countdown.paused { color: var(--yellow); text-shadow: 0 0 40px var(--yellow-glow); }
+    .timer-countdown.idle { color: var(--text-muted); text-shadow: none; }
+
+    .timer-state {
+      font-size: 1rem;
+      font-weight: 500;
+      color: var(--text-secondary);
+      margin-bottom: 0.3rem;
+    }
+    .timer-round {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* Progress ring */
+    .progress-wrapper {
+      position: relative;
+      display: inline-block;
+      margin-bottom: 1.2rem;
+    }
+
+    /* Form inputs */
+    .form-group {
+      margin-bottom: 1rem;
+    }
+    .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.35rem;
+      font-weight: 500;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 0.55rem 0.8rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      transition: all 0.2s ease;
+      outline: none;
+    }
+    .form-group input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.8rem;
+    }
+
+    /* Buttons */
+    .btn-group {
+      display: flex;
+      gap: 0.6rem;
+      flex-wrap: wrap;
+    }
+    .btn {
+      flex: 1;
+      min-width: 80px;
+      padding: 0.65rem 1rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.4rem;
+    }
+    .btn:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+      transform: none !important;
+    }
+    .btn:not(:disabled):hover { transform: translateY(-1px); }
+    .btn:not(:disabled):active { transform: translateY(0); }
+
+    .btn-start {
+      background: linear-gradient(135deg, var(--accent), #e85d5d);
+      color: #fff;
+      box-shadow: 0 4px 15px var(--accent-glow);
+    }
+    .btn-pause {
+      background: linear-gradient(135deg, var(--yellow), #e8b40e);
+      color: #1a1a2e;
+      box-shadow: 0 4px 15px var(--yellow-glow);
+    }
+    .btn-resume {
+      background: linear-gradient(135deg, var(--green), #40c057);
+      color: #1a1a2e;
+      box-shadow: 0 4px 15px var(--green-glow);
+    }
+    .btn-stop {
+      background: rgba(255, 255, 255, 0.06);
+      color: var(--text-primary);
+      border: 1px solid var(--border);
+    }
+    .btn-stop:not(:disabled):hover {
+      background: rgba(255, 107, 107, 0.15);
+      border-color: var(--accent);
+    }
+
+    /* Status info grid */
+    .info-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.8rem;
+    }
+    .info-item {
+      background: rgba(255,255,255,0.03);
+      border-radius: var(--radius-sm);
+      padding: 0.7rem 0.9rem;
+    }
+    .info-label {
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.2rem;
+    }
+    .info-value {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--text-primary);
+    }
+
+    /* Log area */
+    .log-area {
+      max-height: 260px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      line-height: 1.7;
+      scrollbar-width: thin;
+      scrollbar-color: rgba(255,255,255,0.1) transparent;
+    }
+    .log-area::-webkit-scrollbar { width: 4px; }
+    .log-area::-webkit-scrollbar-thumb {
+      background: rgba(255,255,255,0.1);
+      border-radius: 2px;
+    }
+    .log-entry {
+      padding: 0.2rem 0;
+      border-bottom: 1px solid rgba(255,255,255,0.03);
+      word-break: break-all;
+    }
+    .log-entry .time { color: var(--text-muted); }
+    .log-entry.send { color: var(--blue); }
+    .log-entry.recv { color: var(--green); }
+    .log-entry.error { color: var(--accent); }
+    .log-entry.sys { color: var(--purple); }
+
+    .log-toolbar {
+      display: flex;
+      justify-content: flex-end;
+      margin-bottom: 0.5rem;
+    }
+    .log-toolbar button {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: var(--font-sans);
+    }
+    .log-toolbar button:hover { color: var(--text-primary); border-color: rgba(255,255,255,0.15); }
+
+    /* Responsive */
+    @media (max-width: 680px) {
+      .grid { grid-template-columns: 1fr; }
+      .timer-countdown { font-size: 3.5rem; }
+      .container { padding: 1.5rem 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <h1>🍅 番茄鐘 WebSocket 測試台</h1>
+    <p>連線至 <code style="color:var(--purple);font-family:var(--font-mono);font-size:0.85rem;">ws://{{ request.get_host }}/pomodoros/ws/timer/</code></p>
+  </div>
+
+  <!-- Connection bar -->
+  <div class="connection-bar" id="connectionBar">
+    <span class="status-dot"></span>
+    <span id="connectionText">未連線</span>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid">
+
+    <!-- Timer display -->
+    <div class="card full-width">
+      <div class="timer-display">
+        <div class="timer-countdown idle" id="timerCountdown">00:00</div>
+        <div class="timer-state" id="timerState">⏹ 待機</div>
+        <div class="timer-round" id="timerRound">—</div>
+      </div>
+      <div class="btn-group" style="max-width: 400px; margin: 0 auto;">
+        <button class="btn btn-start" id="btnStart" disabled>▶ 啟動</button>
+        <button class="btn btn-pause" id="btnPause" disabled>⏸ 暫停</button>
+        <button class="btn btn-resume" id="btnResume" disabled>▶ 恢復</button>
+        <button class="btn btn-stop" id="btnStop" disabled>⏹ 停止</button>
+      </div>
+    </div>
+
+    <!-- Settings -->
+    <div class="card">
+      <div class="card-title">⚙️ 番茄鐘設定</div>
+      <div class="form-group">
+        <label>目標輪數</label>
+        <input type="number" id="targetCount" value="4" min="1" max="20">
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>學習 (分鐘)</label>
+          <input type="number" id="learningT" value="25" min="0.05" step="0.05">
+        </div>
+        <div class="form-group">
+          <label>短休息 (分鐘)</label>
+          <input type="number" id="shortRestT" value="5" min="0.05" step="0.05">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label>長休息 (分鐘)</label>
+          <input type="number" id="longRestT" value="15" min="0.05" step="0.05">
+        </div>
+        <div class="form-group">
+          <label>長休息間隔 (輪)</label>
+          <input type="number" id="longRestInterval" value="4" min="1" max="10">
+        </div>
+      </div>
+    </div>
+
+    <!-- Status monitor -->
+    <div class="card">
+      <div class="card-title">📊 即時狀態</div>
+      <div class="info-grid">
+        <div class="info-item">
+          <div class="info-label">主狀態</div>
+          <div class="info-value" id="infoState">—</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">次級狀態</div>
+          <div class="info-value" id="infoSubState">—</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">休息類型</div>
+          <div class="info-value" id="infoRestType">—</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">當前輪次</div>
+          <div class="info-value" id="infoRound">—</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">倒計時 (秒)</div>
+          <div class="info-value" id="infoCountdown">—</div>
+        </div>
+        <div class="info-item">
+          <div class="info-label">Pomodoro ID</div>
+          <div class="info-value" id="infoPomodoroId">—</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Log -->
+    <div class="card full-width">
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:0.8rem;">
+        <div class="card-title" style="margin-bottom:0;">📡 通訊日誌</div>
+        <div class="log-toolbar" style="margin-bottom:0;">
+          <button onclick="clearLog()">清除</button>
+        </div>
+      </div>
+      <div class="log-area" id="logArea"></div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+  // ── WebSocket 連線管理 ──────────────────────────
+  let ws = null;
+  let currentState = 'IDLE';
+
+  const WS_URL = `ws://${location.host}/pomodoros/ws/timer/`;
+
+  function connectWS() {
+    ws = new WebSocket(WS_URL);
+
+    ws.onopen = () => {
+      setConnectionStatus(true);
+      addLog('sys', '✅ WebSocket 連線已建立');
+      updateButtons();
+    };
+
+    ws.onmessage = (event) => {
+      const data = JSON.parse(event.data);
+      addLog('recv', JSON.stringify(data));
+      handleMessage(data);
+    };
+
+    ws.onclose = (event) => {
+      setConnectionStatus(false);
+      addLog('sys', `❌ 連線已關閉 (code: ${event.code})`);
+      currentState = 'IDLE';
+      updateButtons();
+      // 3 秒後自動重新連線
+      setTimeout(connectWS, 3000);
+    };
+
+    ws.onerror = () => {
+      addLog('error', '⚠️ WebSocket 發生錯誤');
+    };
+  }
+
+  // ── 訊息處理 ──────────────────────────────────
+  function handleMessage(data) {
+    const type = data.type;
+
+    if (type === 'status' || type === 'started' || type === 'completed' || type === 'stopped') {
+      const s = data.status;
+      if (s) {
+        currentState = s.state || 'IDLE';
+        updateTimerDisplay(s);
+        updateStatusPanel(s);
+      }
+      if (data.pomodoro_id) {
+        document.getElementById('infoPomodoroId').textContent = data.pomodoro_id;
+      }
+    }
+
+    if (type === 'completed') {
+      addLog('sys', '🎉 ' + (data.message || '番茄鐘完成！'));
+      currentState = 'IDLE';
+    }
+    if (type === 'stopped') {
+      addLog('sys', '⏹ ' + (data.message || '已停止'));
+      currentState = 'IDLE';
+    }
+    if (type === 'error') {
+      addLog('error', '⚠️ ' + (data.message || '錯誤'));
+    }
+
+    updateButtons();
+  }
+
+  // ── UI 更新 ────────────────────────────────────
+  function updateTimerDisplay(s) {
+    const countdownEl = document.getElementById('timerCountdown');
+    const stateEl = document.getElementById('timerState');
+    const roundEl = document.getElementById('timerRound');
+
+    // 倒計時
+    const cd = Math.max(0, Math.ceil(s.countdown || 0));
+    const mins = Math.floor(cd / 60);
+    const secs = cd % 60;
+    countdownEl.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+
+    // 樣式
+    countdownEl.className = 'timer-countdown';
+    if (s.state === 'PAUSE') {
+      countdownEl.classList.add('paused');
+    } else if (s.sub_state === 'REST' || s.sub_state === 'LONG_REST' || s.sub_state === 'SHORT_REST') {
+      countdownEl.classList.add('rest');
+    } else if (s.state === 'IDLE') {
+      countdownEl.classList.add('idle');
+    }
+
+    // 狀態文字
+    const stateMap = {
+      'IDLE':     '⏹ 待機',
+      'WORK':     '📖 作業中',
+      'PAUSE':    '⏸ 暫停',
+    };
+    const subStateMap = {
+      'LEARNING':   '📖 學習中',
+      'REST':       '☕ 休息中',
+      'LONG_REST':  '🛏 長休息',
+      'SHORT_REST': '☕ 短休息',
+    };
+    let label = stateMap[s.state] || s.state;
+    if (s.state === 'WORK' && s.sub_state) {
+      label = subStateMap[s.sub_state] || s.sub_state;
+      if (s.sub_state === 'REST' && s.rest_type) {
+        label = subStateMap[s.rest_type] || label;
+      }
+    }
+    stateEl.textContent = label;
+
+    // 輪次
+    roundEl.textContent = `第 ${s.current_count || '-'} / ${s.target_count || '-'} 輪`;
+  }
+
+  function updateStatusPanel(s) {
+    document.getElementById('infoState').textContent = s.state || '—';
+    document.getElementById('infoSubState').textContent = s.sub_state || '—';
+    document.getElementById('infoRestType').textContent = s.rest_type || '—';
+    document.getElementById('infoRound').textContent = `${s.current_count || '-'} / ${s.target_count || '-'}`;
+    const cd = s.countdown != null ? s.countdown.toFixed(1) : '—';
+    document.getElementById('infoCountdown').textContent = cd;
+  }
+
+  function updateButtons() {
+    const connected = ws && ws.readyState === WebSocket.OPEN;
+    const btnStart = document.getElementById('btnStart');
+    const btnPause = document.getElementById('btnPause');
+    const btnResume = document.getElementById('btnResume');
+    const btnStop = document.getElementById('btnStop');
+
+    btnStart.disabled = !connected || (currentState !== 'IDLE');
+    btnPause.disabled = !connected || (currentState !== 'WORK');
+    btnResume.disabled = !connected || (currentState !== 'PAUSE');
+    btnStop.disabled  = !connected || (currentState === 'IDLE');
+  }
+
+  function setConnectionStatus(connected) {
+    const bar = document.getElementById('connectionBar');
+    const text = document.getElementById('connectionText');
+    if (connected) {
+      bar.className = 'connection-bar connected';
+      text.textContent = '已連線';
+    } else {
+      bar.className = 'connection-bar disconnected';
+      text.textContent = '未連線 (自動重試中…)';
+    }
+  }
+
+  // ── 操作 ──────────────────────────────────────
+  function sendAction(action, extra = {}) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) return;
+    const msg = { action, ...extra };
+    ws.send(JSON.stringify(msg));
+    addLog('send', JSON.stringify(msg));
+  }
+
+  document.getElementById('btnStart').addEventListener('click', () => {
+    const context = {
+      target_count:       parseInt(document.getElementById('targetCount').value) || 4,
+      learning_t:         parseFloat(document.getElementById('learningT').value) || 25,
+      short_rest_t:       parseFloat(document.getElementById('shortRestT').value) || 5,
+      long_rest_t:        parseFloat(document.getElementById('longRestT').value) || 15,
+      long_rest_interval: parseInt(document.getElementById('longRestInterval').value) || 4,
+    };
+    sendAction('start', { context });
+  });
+
+  document.getElementById('btnPause').addEventListener('click', () => sendAction('pause'));
+  document.getElementById('btnResume').addEventListener('click', () => sendAction('resume'));
+  document.getElementById('btnStop').addEventListener('click', () => sendAction('stop'));
+
+  // ── 日誌 ──────────────────────────────────────
+  function addLog(type, message) {
+    const area = document.getElementById('logArea');
+    const now = new Date().toLocaleTimeString('zh-TW', { hour12: false });
+    const prefixMap = { send: '▲ SEND', recv: '▼ RECV', error: '✖ ERR ', sys: '● SYS ' };
+    const entry = document.createElement('div');
+    entry.className = `log-entry ${type}`;
+    entry.innerHTML = `<span class="time">${now}</span> ${prefixMap[type] || '  '} ${escapeHtml(message)}`;
+    area.appendChild(entry);
+    area.scrollTop = area.scrollHeight;
+  }
+
+  function clearLog() {
+    document.getElementById('logArea').innerHTML = '';
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // ── 啟動 ──────────────────────────────────────
+  connectWS();
+</script>
+
+</body>
+</html>

@@ -1,14 +1,402 @@
+"""番茄鐘 WebSocket 消費者模組
+
+提供前端透過 WebSocket 即時操控番茄鐘的功能，
+包含啟動、暫停、恢復、停止等操作，並定期回傳最新狀態。
+"""
+
+import asyncio
+import logging
+from typing import Any
+
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+
+from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
+
+from .services import acreate_pomodoro_from_device, aupdate_pomodoro_from_device
+
+logger = logging.getLogger(__name__)
+
+# 前端→後端的動作類型與對應的 PomodoroSignal 映射
+_ACTION_SIGNAL_MAP: dict[str, int] = {
+    "pause": PomodoroSignal.INTERRUPT,
+    "resume": PomodoroSignal.START,
+    "stop": PomodoroSignal.STOP,
+}
+
+# 狀態更新推送間隔 (秒)
+UPDATE_INTERVAL: float = 1.0
 
 
 class PomodoroConsumer(AsyncJsonWebsocketConsumer):
+    """番茄鐘 WebSocket 消費者
+
+    處理前端發起的 WebSocket 連線，支援以下操作：
+
+    **前端 → 後端 (receive_json):**
+    - ``start``: 啟動番茄鐘，附帶 context 設定 (target_count, learning_t 等)
+    - ``pause``: 暫停當前番茄鐘
+    - ``resume``: 從暫停恢復
+    - ``stop``: 強制停止番茄鐘
+
+    **後端 → 前端 (send_json):**
+    - ``status``: 定期推送番茄鐘最新狀態快照
+    - ``started``: 確認番茄鐘已啟動
+    - ``completed``: 番茄鐘正常完成
+    - ``stopped``: 番茄鐘被手動停止
+    - ``error``: 錯誤訊息
+    """
+
+    timer: PomodoroTimer | None
+    _update_task: asyncio.Task[None] | None
+    _pomodoro_id: int | None
 
     async def connect(self) -> None:
         """處理 WebSocket 連線建立
+
+        接受連線但不立即啟動番茄鐘，等待前端發送 start 指令。
         """
-        # self.timer = PomodoroTimer()
-        pass
+        # NOTE: 目前不做使用者驗證，未來可透過 self.scope["user"] 取得登入用戶
+        self.timer = None
+        self._update_task = None
+        self._pomodoro_id = None
+
+        await self.accept()
+        logger.info("番茄鐘 WebSocket 連線已建立")
+
     async def disconnect(self, code: int) -> None:
         """處理 WebSocket 連線關閉
+
+        安全地停止背景更新任務並清理資源。
+        若番茄鐘仍在運行中，將其停止並儲存紀錄。
+
+        Args:
+            code (int): WebSocket 關閉代碼。
         """
-        pass
+        await self._stop_update_loop()
+
+        # 若斷線時番茄鐘仍在運行，嘗試保存最終狀態
+        if self.timer is not None and self.timer.state != PomodoroState.IDLE:
+            self.timer.update(signal=PomodoroSignal.STOP, msg="WebSocket 連線斷開")
+            await self._save_pomodoro_record(is_completed=False)
+
+        logger.info("番茄鐘 WebSocket 連線已關閉 (code=%s)", code)
+
+    async def receive_json(self, content: dict[str, Any], **kwargs: Any) -> None:  # type: ignore[override]
+        """接收並處理來自前端的 JSON 訊息
+
+        根據 ``action`` 欄位分派至對應的處理邏輯。
+
+        Args:
+            content (dict[str, Any]): 解碼後的 JSON 訊息，
+                必須包含 ``action`` 欄位。
+            **kwargs (Any): 額外關鍵字參數。
+        """
+        action = content.get("action")
+
+        if action == "start":
+            await self._handle_start(content)
+        elif action in _ACTION_SIGNAL_MAP:
+            await self._handle_signal(action, content)
+        else:
+            await self.send_json(
+                {"type": "error", "message": f"未知的操作: {action}"}
+            )
+
+    # ── 內部處理方法 ──────────────────────────────────────────────
+
+    async def _handle_start(self, content: dict[str, Any]) -> None:
+        """處理啟動番茄鐘的請求
+
+        從前端接收的 context 中提取番茄鐘設定並建立 PomodoroTimer 實例。
+
+        預期前端傳入格式::
+
+            {
+                "action": "start",
+                "context": {
+                    "target_count": 4,
+                    "learning_t": 25,
+                    "short_rest_t": 5,
+                    "long_rest_t": 15,
+                    "long_rest_interval": 4
+                }
+            }
+
+        Args:
+            content (dict[str, Any]): 含有 context 設定的訊息。
+        """
+        # 防止重複啟動
+        if self.timer is not None and self.timer.state != PomodoroState.IDLE:
+            await self.send_json(
+                {"type": "error", "message": "番茄鐘已在運行中，請先停止再重新啟動"}
+            )
+            return
+
+        # 從前端取得設定，若未提供則使用預設值
+        user_context = content.get("context", {})
+        context = _build_timer_context(user_context)
+
+        # 建立並啟動番茄鐘
+        self.timer = PomodoroTimer(context=context)
+        self.timer.start()
+
+        # 建立資料庫紀錄
+        await self._create_pomodoro_record()
+
+        # 回傳確認訊息與初始狀態
+        await self.send_json({
+            "type": "started",
+            "message": "番茄鐘已啟動",
+            "pomodoro_id": self._pomodoro_id,
+            "status": _serialize_timer_state(self.timer),
+        })
+
+        # 啟動背景更新迴圈
+        self._update_task = asyncio.create_task(self._update_loop())
+        logger.info("番茄鐘已啟動，設定: %s", context)
+
+    async def _handle_signal(self, action: str, content: dict[str, Any]) -> None:
+        """處理暫停、恢復、停止等訊號
+
+        Args:
+            action (str): 前端傳來的動作名稱 (pause/resume/stop)。
+            content (dict[str, Any]): 原始訊息內容。
+        """
+        if self.timer is None or self.timer.state == PomodoroState.IDLE:
+            await self.send_json(
+                {"type": "error", "message": "番茄鐘尚未啟動"}
+            )
+            return
+
+        signal = _ACTION_SIGNAL_MAP[action]
+        msg = content.get("msg")
+
+        try:
+            self.timer.update(signal=signal, msg=msg)
+        except ValueError as e:
+            await self.send_json(
+                {"type": "error", "message": str(e)}
+            )
+            return
+
+        # 處理停止信號的後續邏輯
+        if action == "stop":
+            await self._stop_update_loop()
+            await self._save_pomodoro_record(is_completed=False)
+            await self.send_json({
+                "type": "stopped",
+                "message": "番茄鐘已手動停止",
+                "status": _serialize_timer_state(self.timer),
+            })
+            logger.info("番茄鐘已手動停止")
+        else:
+            # 暫停或恢復：立即推送一次最新狀態並保存紀錄
+            await self._save_pomodoro_record(is_completed=False)
+            await self.send_json({
+                "type": "status",
+                "status": _serialize_timer_state(self.timer),
+            })
+            logger.info("番茄鐘收到 %s 訊號", action)
+
+    # ── 背景更新迴圈 ─────────────────────────────────────────────
+
+    async def _update_loop(self) -> None:
+        """背景定期推送狀態更新的異步迴圈
+
+        每隔 UPDATE_INTERVAL 秒呼叫 timer.update() 推進狀態，
+        並將最新快照透過 WebSocket 發送給前端。
+        當狀態切換時（history 長度增加），自動將最新紀錄保存至資料庫。
+        當番茄鐘進入 IDLE 狀態（表示正常完成）時自動結束迴圈。
+        """
+        try:
+            # 記錄上一次的 history 長度，用於偵測狀態切換
+            prev_history_len = len(
+                self.timer.context.get("history", [])
+            ) if self.timer else 0
+
+            while self.timer is not None and self.timer.state != PomodoroState.IDLE:
+                # 推進時間（僅在非暫停狀態下才有實際效果）
+                self.timer.update()
+
+                # 偵測狀態切換：history 長度增加代表有新的狀態轉換
+                curr_history_len = len(
+                    self.timer.context.get("history", [])
+                )
+                if curr_history_len > prev_history_len:
+                    prev_history_len = curr_history_len
+                    # 狀態切換時保存紀錄至資料庫
+                    is_completed = self.timer.state == PomodoroState.IDLE
+                    await self._save_pomodoro_record(
+                        is_completed=is_completed
+                    )
+
+                # 推送最新狀態給前端
+                await self.send_json({
+                    "type": "status",
+                    "status": _serialize_timer_state(self.timer),
+                })
+
+                # 檢查是否自然結束（目標次數達成）
+                if self.timer.state == PomodoroState.IDLE:
+                    await self._save_pomodoro_record(is_completed=True)
+                    await self.send_json({
+                        "type": "completed",
+                        "message": "番茄鐘已完成所有輪次！",
+                        "status": _serialize_timer_state(self.timer),
+                    })
+                    logger.info("番茄鐘已正常完成")
+                    break
+
+                await asyncio.sleep(UPDATE_INTERVAL)
+
+        except asyncio.CancelledError:
+            logger.debug("背景更新迴圈已被取消")
+        except Exception:
+            logger.exception("背景更新迴圈發生未預期錯誤")
+            await self.send_json({
+                "type": "error",
+                "message": "番茄鐘內部錯誤，已停止運行",
+            })
+
+    async def _stop_update_loop(self) -> None:
+        """安全地停止背景更新任務"""
+        if self._update_task is not None and not self._update_task.done():
+            self._update_task.cancel()
+            try:
+                await self._update_task
+            except asyncio.CancelledError:
+                pass
+            self._update_task = None
+
+    # ── 資料庫操作 ────────────────────────────────────────────────
+
+    async def _create_pomodoro_record(self) -> None:
+        """建立番茄鐘資料庫紀錄
+
+        從當前使用者與 timer 上下文建立一筆新的 Pomodoro 紀錄。
+        """
+        if self.timer is None:
+            return
+
+        user = self.scope.get("user")
+        if user is None or not hasattr(user, "pk") or user.pk is None:
+            logger.warning("無法建立番茄鐘紀錄：使用者未登入")
+            return
+
+        data: dict[str, Any] = {
+            "history": [],
+            "is_completed": False,
+        }
+
+        is_success, result = await acreate_pomodoro_from_device(
+            data=data,
+            user_instance=user,
+            device_instance=None,
+        )
+
+        if is_success:
+            self._pomodoro_id = result.get("id")
+            logger.info("番茄鐘紀錄已建立，ID: %s", self._pomodoro_id)
+        else:
+            logger.error("番茄鐘紀錄建立失敗: %s", result)
+
+    async def _save_pomodoro_record(self, *, is_completed: bool) -> None:
+        """儲存番茄鐘最終狀態至資料庫
+
+        Args:
+            is_completed (bool): 番茄鐘是否完成全部目標次數。
+        """
+        if self._pomodoro_id is None or self.timer is None:
+            return
+
+        user = self.scope.get("user")
+        if user is None or not hasattr(user, "pk") or user.pk is None:
+            return
+
+        snapshot = self.timer.now()
+        update_data: dict[str, Any] = {
+            "history": snapshot.get("history", []),
+            "is_completed": is_completed,
+        }
+
+        is_success, result = await aupdate_pomodoro_from_device(
+            pomodoro_id=self._pomodoro_id,
+            data=update_data,
+            user_instance=user,
+        )
+
+        if is_success:
+            logger.info(
+                "番茄鐘紀錄已更新，ID: %s, 完成: %s",
+                self._pomodoro_id,
+                is_completed,
+            )
+        else:
+            logger.error("番茄鐘紀錄更新失敗: %s", result)
+
+
+# ── 輔助函數 ──────────────────────────────────────────────────────
+
+
+def _build_timer_context(user_context: dict[str, Any]) -> dict[str, Any]:
+    """將前端傳入的設定合併為 PomodoroTimer 所需的 context
+
+    僅接受允許的欄位，防止前端覆蓋內部管理欄位。
+
+    Args:
+        user_context (dict[str, Any]): 前端傳入的設定。
+
+    Returns:
+        dict[str, Any]: 合併後的 context 字典。
+    """
+    allowed_keys = {
+        "target_count",
+        "learning_t",
+        "short_rest_t",
+        "long_rest_t",
+        "long_rest_interval",
+    }
+
+    context: dict[str, Any] = {}
+    for key in allowed_keys:
+        if key in user_context:
+            context[key] = user_context[key]
+
+    return context
+
+
+def _serialize_timer_state(timer: PomodoroTimer) -> dict[str, Any]:
+    """將 PomodoroTimer 的狀態快照序列化為可 JSON 傳輸的格式
+
+    主要處理：
+    1. 將整數型的 state / sub_state / rest_type 轉為可讀的字串名稱
+    2. 將 history 中的 change tuple 保持為 list 格式
+
+    Args:
+        timer (PomodoroTimer): 番茄鐘 Timer 實例。
+
+    Returns:
+        dict[str, Any]: 可直接 JSON 序列化的狀態字典。
+    """
+    snapshot = timer.now()
+
+    # 將狀態 ID 轉換為名稱字串
+    state_id = snapshot.get("state")
+    if isinstance(state_id, int):
+        snapshot["state"] = PomodoroState.get_name(state_id)
+
+    sub_state_id = snapshot.get("sub_state")
+    if isinstance(sub_state_id, int):
+        snapshot["sub_state"] = PomodoroState.get_name(sub_state_id)
+
+    rest_type_id = snapshot.get("rest_type")
+    if isinstance(rest_type_id, int):
+        snapshot["rest_type"] = PomodoroState.get_name(rest_type_id)
+
+    # 確保 history 中的 change 是 list（tuple 無法 JSON 序列化）
+    history = snapshot.get("history", [])
+    for entry in history:
+        if isinstance(entry.get("change"), tuple):
+            entry["change"] = list(entry["change"])
+
+    return snapshot

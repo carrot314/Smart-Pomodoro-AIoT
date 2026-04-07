@@ -13,8 +13,8 @@ from libs.async_websocket_client import AsyncWebsocketClient
 from libs.wlan_manager import WLANManager
 
 # 設備專屬身份驗證
-DEVICE_ID = "a0b7652c9738"
-DEVICE_KEY = "3899ee92cb285147bbe116ce15adcb9e6814aeb89659c785561eb51b3142f862"
+DEVICE_ID = "d4e9f4a09f1c"
+DEVICE_KEY = "cb456d0b82ea94ef9e7a15a84b1e81847c12fccf46a8eaf2c14189c4e9567e94"
 
 ws_client = AsyncWebsocketClient(ms_delay_for_read=50)
 current_pomodoro_id = None

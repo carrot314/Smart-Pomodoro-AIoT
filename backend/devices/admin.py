@@ -7,4 +7,4 @@ from devices.models import Device
 
 @admin.register(Device)
 class DeviceAdmin(admin.ModelAdmin):
-    list_display = ("device_name", "owner", "device_type", "is_active")
+    list_display = ("device_name", "owner", "device_type", "is_active", "is_online")
