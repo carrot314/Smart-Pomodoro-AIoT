@@ -160,9 +160,9 @@ class FatigueDetector:
                 #     face_found = bool(
                 #         self.detection_result and self.detection_result.face_blendshapes
                 #     )
-                    # logger.debug(
-                    #     f"[{self.cam_id}] Processed {frame_count} frames. Face found: {face_found}"
-                    # )
+                # logger.debug(
+                #     f"[{self.cam_id}] Processed {frame_count} frames. Face found: {face_found}"
+                # )
 
                 # 4. 前處理並分析封包
                 # OpenCV 預設為 BGR，MediaPipe 需要 RGB。並建立時間戳 (timestamp_ms) 讓模型做為時間序參考。

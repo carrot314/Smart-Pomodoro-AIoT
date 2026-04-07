@@ -30,7 +30,15 @@ class Pomodoro(models.Model):
         null=True,
         blank=True,
         related_name="pomodoros",
-        help_text="裝置",
+        help_text="執行番茄鐘的裝置",
+    )
+    camera = models.ForeignKey(
+        Device,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="camera",
+        help_text="攝影裝置",
     )
     start_time = models.DateTimeField(default=timezone.now, help_text="開始時間")
     end_time = models.DateTimeField(null=True, blank=True, help_text="結束時間")

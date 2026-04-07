@@ -16,9 +16,7 @@ from vision_utils.fatigue_detector import run_worker_process
 BASE_DIR = Path(__file__).resolve().parent.parent.parent.parent.parent
 
 
-logging.basicConfig(
-    level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s"
-)
+logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s")
 logger = logging.getLogger(__name__)
 
 
@@ -60,9 +58,7 @@ class Command(BaseCommand):
         """
         channel_layer = get_channel_layer()
         if channel_layer is None:
-            self.stdout.write(
-                self.style.ERROR("Django Channels Layer is not configured properly.")
-            )
+            self.stdout.write(self.style.ERROR("Django Channels Layer is not configured properly."))
             return
 
         # 在 asyncio event loop 中掛載 SIGTERM handler
@@ -72,9 +68,7 @@ class Command(BaseCommand):
         current_task = asyncio.current_task()
 
         def _handle_sigterm() -> None:
-            logger.info(
-                "Vision Manager: received SIGTERM, initiating graceful shutdown..."
-            )
+            logger.info("Vision Manager: received SIGTERM, initiating graceful shutdown...")
             if current_task and not current_task.done():
                 current_task.cancel()
 
@@ -86,9 +80,7 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS("Listening to vision_manager_events..."))
 
         # Broadcast to all connected devices to resend their stream info if valid
-        await channel_layer.group_send(
-            "device_status_clients", {"type": "vision_manager_started"}
-        )
+        await channel_layer.group_send("device_status_clients", {"type": "vision_manager_started"})
 
         active_workers: dict[str, dict[str, Any]] = {}
 
@@ -109,9 +101,7 @@ class Command(BaseCommand):
                     if action == "register" and cam_id:
                         task_data = message.get("data", {})
                         if stream_url := task_data.get("stream_url"):
-                            self._process_register(
-                                active_workers, cam_id, stream_url, task_data
-                            )
+                            self._process_register(active_workers, cam_id, stream_url, task_data)
 
                     elif action == "unregister" and cam_id:
                         self.stdout.write(
@@ -171,9 +161,7 @@ class Command(BaseCommand):
                 with open(config_path, encoding="utf-8") as f:
                     config = yaml.safe_load(f)
         except Exception as e:
-            self.stdout.write(
-                self.style.ERROR(f"Failed to load vision_config.yaml: {e}")
-            )
+            self.stdout.write(self.style.ERROR(f"Failed to load vision_config.yaml: {e}"))
 
         m_path = config.get("model_asset_path", "models/face_landmarker.task")
 
@@ -199,9 +187,7 @@ class Command(BaseCommand):
             "task_data": task_data,
         }
 
-    def _stop_worker(
-        self, active_workers: dict[str, dict[str, Any]], cam_id: str
-    ) -> None:
+    def _stop_worker(self, active_workers: dict[str, dict[str, Any]], cam_id: str) -> None:
         """安全終止子程序。"""
         worker_info = active_workers.get(cam_id)
         if worker_info:
