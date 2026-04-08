@@ -30,16 +30,25 @@ def acreate_pomodoro(data: dict, user_instance) -> tuple[bool, Any]:
 
 
 @sync_to_async
-def aupdate_pomodoro(instance: Pomodoro, data: dict) -> tuple[bool, Any]:
+def aupdate_pomodoro(pomodoro_id: int, data: dict) -> tuple[bool, Any]:
     """更新番茄鐘紀錄的異步函式。
 
+    【優化】：為了避免將 Django Model Instance 跨執行緒丟給背景的 Thread Pool
+    導致 Lazy Loading 拋出 SynchronousOnlyOperation 錯誤，
+    這裡改為接收 pomodoro_id，在同一個 Sync Thread 中完成查詢與更新。
+
     Args:
-        instance (Pomodoro): 先前已經存在/讀取出來的番茄鐘模型實例。
+        pomodoro_id (int): 要更新的番茄鐘紀錄 ID。
         data (dict): 要更新的資料內容。
 
     Returns:
         tuple[bool, Any]: (是否成功, 若成功則為更新後的番茄鐘實例，否則為錯誤訊息字典)。
     """
+    try:
+        instance = Pomodoro.objects.get(id=pomodoro_id)
+    except Pomodoro.DoesNotExist:
+        return False, {"error": "找不到指定的番茄鐘紀錄"}
+
     serializer = PomodoroSerializer(instance, data=data, partial=True)
     if serializer.is_valid():
         updated_instance = serializer.save()
@@ -96,9 +105,8 @@ async def aprocess_camera_event(device_instance, event_data: dict[str, Any]) -> 
     """
     event_code = event_data.get("event_type")
 
-    # 二次邏輯實作區塊 (例如：寫入資料庫、扣減點數、中斷狀態)
+    # 二次邏輯實作區塊 (例如：寫入資料庫全域統計、扣減點數等)
     if event_code == 21:  # Sleeping
-        # TODO: 新增一筆睡覺紀錄至番茄鐘的 interruption 中
         pass
     elif event_code == 22:  # Yawning
         pass

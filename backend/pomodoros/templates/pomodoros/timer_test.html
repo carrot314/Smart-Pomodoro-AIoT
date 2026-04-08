@@ -194,7 +194,7 @@
       margin-bottom: 0.35rem;
       font-weight: 500;
     }
-    .form-group input {
+    .form-group input, .form-group select {
       width: 100%;
       padding: 0.55rem 0.8rem;
       background: rgba(255, 255, 255, 0.04);
@@ -205,8 +205,19 @@
       font-size: 0.9rem;
       transition: all 0.2s ease;
       outline: none;
+      appearance: none; /* 移除原生樣式 */
     }
-    .form-group input:focus {
+    .form-group select {
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%238888aa' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.8rem center;
+      padding-right: 2.5rem;
+    }
+    .form-group select option {
+      background: var(--bg-secondary);
+      color: var(--text-primary);
+    }
+    .form-group input:focus, .form-group select:focus {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-glow);
     }
@@ -380,9 +391,30 @@
       </div>
     </div>
 
-    <!-- Settings -->
     <div class="card">
-      <div class="card-title">⚙️ 番茄鐘設定</div>
+      <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:1.2rem;">
+        <div class="card-title" style="margin-bottom:0;">⚙️ 番茄鐘設定</div>
+        <button onclick="location.reload()" style="background:none; border:none; color:var(--blue); font-size:0.75rem; cursor:pointer; display:flex; align-items:center; gap:4px;">
+          <span>🔄 刷新頁面 (同步設備)</span>
+        </button>
+      </div>
+
+      <!-- 設備選擇 -->
+      <div class="form-row">
+        <div class="form-group">
+          <label>主控設備 (番茄鐘)</label>
+          <select id="deviceSelector">
+            <option value="">-- 未選擇 (僅網頁) --</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>攝影機設備</label>
+          <select id="cameraSelector">
+            <option value="">-- 未選擇 (無分析) --</option>
+          </select>
+        </div>
+      </div>
+
       <div class="form-group">
         <label>目標輪數</label>
         <input type="number" id="targetCount" value="4" min="1" max="20">
@@ -602,6 +634,49 @@
     }
   }
 
+  // ── 設備列表 (由 Django 模板注入) ──────────────────
+  // 由於 REST API 僅支援 Token 認證，此處使用模板直接注入以繞過 401 錯誤
+  const INJECTED_DEVICES = [
+    {% for dev in request.user.device_set.all %}
+    {
+      id: "{{ dev.id|escapejs }}",
+      device_name: "{{ dev.device_name|escapejs }}",
+      device_type: "{{ dev.device_type|escapejs }}",
+      is_online: {% if dev.is_online %}true{% else %}false{% endif %}
+    }{% if not forloop.last %},{% endif %}
+    {% endfor %}
+  ];
+
+  function fetchDevices() {
+    const deviceSelector = document.getElementById('deviceSelector');
+    const cameraSelector = document.getElementById('cameraSelector');
+    
+    // 清空
+    deviceSelector.innerHTML = '<option value="">-- 未選擇 (僅網頁) --</option>';
+    cameraSelector.innerHTML = '<option value="">-- 未選擇 (無分析) --</option>';
+    
+    let pCount = 0, cCount = 0;
+    
+    INJECTED_DEVICES.forEach(dev => {
+      // 僅顯示在線設備
+      if (!dev.is_online) return;
+      
+      const opt = document.createElement('option');
+      opt.value = dev.id;
+      opt.textContent = `${dev.device_name} (${dev.id})`;
+      
+      if (dev.device_type === 'pomodoro') {
+        deviceSelector.appendChild(opt);
+        pCount++;
+      } else if (dev.device_type === 'camera') {
+        cameraSelector.appendChild(opt);
+        cCount++;
+      }
+    });
+    
+    addLog('sys', `🔍 已從緩存加載設備 (在線: ${pCount} 番茄鐘, ${cCount} 攝影機)`);
+  }
+
   // ── 操作 ──────────────────────────────────────
   function sendAction(action, extra = {}) {
     if (!ws || ws.readyState !== WebSocket.OPEN) return;
@@ -611,6 +686,9 @@
   }
 
   document.getElementById('btnStart').addEventListener('click', () => {
+    const device = document.getElementById('deviceSelector').value;
+    const camera = document.getElementById('cameraSelector').value;
+
     const context = {
       target_count:       parseInt(document.getElementById('targetCount').value) || 4,
       learning_t:         parseFloat(document.getElementById('learningT').value) || 25,
@@ -618,7 +696,12 @@
       long_rest_t:        parseFloat(document.getElementById('longRestT').value) || 15,
       long_rest_interval: parseInt(document.getElementById('longRestInterval').value) || 4,
     };
-    sendAction('start', { context });
+    
+    const extra = { context };
+    if (device) extra.device = device;
+    if (camera) extra.camera = camera;
+    
+    sendAction('start', extra);
   });
 
   document.getElementById('btnPause').addEventListener('click', () => sendAction('pause'));
@@ -649,6 +732,7 @@
 
   // ── 啟動 ──────────────────────────────────────
   connectWS();
+  fetchDevices();
 </script>
 
 </body>
