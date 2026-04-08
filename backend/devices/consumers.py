@@ -11,10 +11,7 @@ from channels.generic.websocket import (
 )
 from django.conf import settings
 from django.utils import timezone
-from pomodoros.services import (
-    acreate_pomodoro_from_device,
-    aupdate_pomodoro_from_device,
-)
+from pomodoros.services import acreate_pomodoro, aupdate_pomodoro
 
 from .models import Device
 
@@ -189,12 +186,9 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
 
         # 9. 加入專屬的分析結果推播群組
         # 將此 WebSocket 連線加入裝置所屬使用者的群組 (cam_result_<user_id>)，
-        # 以便接收來自背景 Worker 發布的 cam_result 事件。
-        self.cam_group_name = f"cam_result_{self.device.owner.pk}"
+        # 以便接收來自背景 Worker 發布的 result 事件。
+        self.cam_group_name = f"result_{self.device.id}"
         await self.channel_layer.group_add(self.cam_group_name, self.channel_name)
-
-        # 加入全局設備狀態廣播群組 (供 Manager 重啟時發送 request)
-        await self.channel_layer.group_add("device_status_clients", self.channel_name)
 
         print(f"DEBUG: 設備狀態監聽已連線，設備 ID: {self.device_id}")
 
@@ -221,11 +215,21 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
         if hasattr(self, "cam_group_name"):
             await self.channel_layer.group_discard(self.cam_group_name, self.channel_name)
 
-        # 若是攝像頭設備，通知 Vision Manager 回收資源
+        # 若是攝像頭設備，從 Cache 清除狀態並直接向 Channel Layer 發送斷線訊號
         if getattr(self, "is_cam", False):
-            from pomodoros.services import aunregister_camera_stream
+            from django.core.cache import cache
 
-            await aunregister_camera_stream(getattr(self, "cam_id", self.device_id))
+            cam_id = getattr(self, "cam_id", self.device_id)
+            await cache.adelete(f"cam_stream_{cam_id}")
+
+            await self.channel_layer.group_send(
+                "vision_manager_events",
+                {
+                    "type": "vision_manager_event",
+                    "action": "unregister",
+                    "cam_id": cam_id,
+                },
+            )
 
         # 2. 斷線時離開群組
         if hasattr(self, "room_group_name"):
@@ -310,10 +314,15 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
         target_esp32_id = data.get("target_device")
         print(f"DEBUG: [{data.get('timestamp')}]人物狀態: {data.get('event_name')}")
         if target_esp32_id == self.device_id or not target_esp32_id:
-            # 交由 pomodoros 分析是否要觸發二次邏輯處理
-            from pomodoros.services import aprocess_camera_event
-
-            await aprocess_camera_event(self.device, data)
+            # 廣播分析結果給同名 User 底下有訂閱的業務邏輯處理者 (例如 pomodoros 模組)
+            await self.channel_layer.group_send(
+                f"user_events_{self.device.owner_id}",  # type: ignore[attr-defined]
+                {
+                    "type": "camera_event",
+                    "device_id": self.device_id,
+                    "data": data,
+                }
+            )
 
             # 2. 將分析成果推送到前端實體硬體上 (以觸發蜂鳴器或中斷動作)
             await self.send_json({"type": "cam_result", "data": data})
@@ -419,14 +428,14 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
         elif message_type == "pomodoro_started":
             pomodoro_data = content.get("data", {})
 
-            is_success, result = await acreate_pomodoro_from_device(
+            is_success, result = await acreate_pomodoro(
                 data=pomodoro_data,
                 user_instance=self.device.owner,
                 device_instance=self.device,
             )
 
             if is_success:
-                await self.send_json({"type": "pomodoro_started_ack", "pomodoro_id": result["id"]})
+                await self.send_json({"type": "pomodoro_started_ack", "pomodoro_id": result.id})
             else:
                 await self.send_json(
                     {
@@ -446,10 +455,20 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
                 await self.send_json({"type": "error", "message": "缺少 pomodoro_id"})
                 return
 
-            is_success, result = await aupdate_pomodoro_from_device(
-                pomodoro_id=pomodoro_id,
+            from pomodoros.models import Pomodoro
+
+            try:
+                # 在此處尋找實例
+                instance = await Pomodoro.objects.select_related("user").aget(
+                    id=pomodoro_id, user=self.device.owner
+                )
+            except Pomodoro.DoesNotExist:
+                await self.send_json({"type": "error", "message": "找不到該番茄鐘紀錄或無權限修改"})
+                return
+
+            is_success, result = await aupdate_pomodoro(
+                instance=instance,
                 data=update_data,
-                user_instance=self.device.owner,
             )
 
             if is_success:
@@ -465,30 +484,33 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
 
         # 情境 C：ESP32-CAM 註冊視訊串流位址供後端 AI Worker 抓取解析
         # 設備開機連線後，透過 WS 發送本身的 IP 與攝影機 Port。
-        # 我們將其存入 Redis 的 active_cams 表中，讓 Manager 得知有新相機上線並分配 Worker 子程序。
+        # 我們將其透過 Django Channels 通知 Manager 有新相機上線並分配 Worker 子程序。
         elif message_type == "stream_info":
             print(f"DEBUG: 收到設備 {self.device_id} 的視訊串流資訊: {json.dumps(content)}")
-            from pomodoros.services import aregister_camera_stream
+            from django.core.cache import cache
 
-            # 將串流位址等實際組合封裝邏輯委外給 pomodoros
-            self._cam_task_data = await aregister_camera_stream(self.device, content)
+            # 解析並組合串流位址
+            ip = content.get("ip")
+            port = content.get("port", 80)
+            path = str(content.get("path", "")).lstrip("/")
+            stream_url = f"http://{ip}:{port}/{path}"
+
+            self.cam_id = self.device_id
+
+            # 封裝備用的相機狀態位址與屬性
+            self._cam_task_data = {
+                "user_id": str(self.device.owner_id),  # type: ignore[attr-defined]
+                "cam_id": self.cam_id,
+                "target_esp32_id": self.cam_id,
+                "stream_url": stream_url,
+                "task_id": f"task_{self.cam_id}",
+            }
+
+            # 將串流字典存入 Django Cache 中，不直接啟動解析
+            await cache.aset(f"cam_stream_{self.cam_id}", self._cam_task_data, timeout=86400)
 
             self.is_cam = True
-            self.cam_id = self.device_id
 
             await self.send_json({"type": "register_cam_ack", "status": "success"})
         else:
             print(f"DEBUG: 收到未知的類型 {message_type}: {json.dumps(content)}")
-
-    async def vision_manager_started(self, event: dict[str, Any]) -> None:
-        """事件處理：當背景 Manager 重啟時，通知現有攝影機連線重發註冊資訊。"""
-        if getattr(self, "is_cam", False) and hasattr(self, "_cam_task_data"):
-            await self.channel_layer.group_send(
-                "vision_manager_events",
-                {
-                    "type": "vision_manager_event",
-                    "action": "register",
-                    "cam_id": getattr(self, "cam_id", self.device_id),
-                    "data": self._cam_task_data,
-                },
-            )

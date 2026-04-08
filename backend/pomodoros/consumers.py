@@ -12,7 +12,8 @@ from channels.generic.websocket import AsyncJsonWebsocketConsumer
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
 
-from .services import acreate_pomodoro_from_device, aupdate_pomodoro_from_device
+from .models import Pomodoro
+from .services import acreate_pomodoro, aupdate_pomodoro
 
 logger = logging.getLogger(__name__)
 
@@ -48,7 +49,7 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
 
     timer: PomodoroTimer | None
     _update_task: asyncio.Task[None] | None
-    _pomodoro_id: int | None
+    pomodoro: Pomodoro | None
 
     async def connect(self) -> None:
         """處理 WebSocket 連線建立
@@ -58,9 +59,15 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         # NOTE: 目前不做使用者驗證，未來可透過 self.scope["user"] 取得登入用戶
         self.timer = None
         self._update_task = None
-        self._pomodoro_id = None
+        self.pomodoro = None
 
         await self.accept()
+
+        user = self.scope.get("user")
+        if user and hasattr(user, "pk") and user.pk:
+            self.user_group_name = f"user_events_{user.pk}"
+            await self.channel_layer.group_add(self.user_group_name, self.channel_name)
+
         logger.info("番茄鐘 WebSocket 連線已建立")
 
     async def disconnect(self, code: int) -> None:
@@ -78,6 +85,9 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         if self.timer is not None and self.timer.state != PomodoroState.IDLE:
             self.timer.update(signal=PomodoroSignal.STOP, msg="WebSocket 連線斷開")
             await self._save_pomodoro_record(is_completed=False)
+
+        if hasattr(self, "user_group_name"):
+            await self.channel_layer.group_discard(self.user_group_name, self.channel_name)
 
         logger.info("番茄鐘 WebSocket 連線已關閉 (code=%s)", code)
 
@@ -111,6 +121,8 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
 
             {
                 "action": "start",
+                "device": "device_id" | None,
+                "camera": "camera_id" | None,
                 "context": {
                     "target_count": 4,
                     "learning_t": 25,
@@ -139,14 +151,30 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         self.timer.start()
 
         # 建立資料庫紀錄
-        await self._create_pomodoro_record()
+        await self._create_pomodoro_record(content)
+
+        # 如果有傳入攝影機設備，嘗試通知 Manager 啟動串流解析
+        camera_id = content.get("camera")
+        if camera_id:
+            from devices.models import Device
+
+            from .services import astart_vision_processing
+            try:
+                camera_device = await Device.objects.aget(id=camera_id)
+                task_data = await astart_vision_processing(camera_device)
+                if task_data:
+                    logger.info("已發送相機解析註冊請求給 Vision Manager")
+                else:
+                    logger.warning("攝影機未送出串流資訊或未連線")
+            except Device.DoesNotExist:
+                logger.warning(f"找不到指定的攝影機 {camera_id}")
 
         # 回傳確認訊息與初始狀態
         await self.send_json(
             {
                 "type": "started",
                 "message": "番茄鐘已啟動",
-                "pomodoro_id": self._pomodoro_id,
+                "pomodoro_id": self.pomodoro.id if self.pomodoro else None,
                 "status": _serialize_timer_state(self.timer),
             }
         )
@@ -197,6 +225,31 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
                 }
             )
             logger.info("番茄鐘收到 %s 訊號", action)
+
+    async def camera_event(self, event: dict[str, Any]) -> None:
+        """事件處理：接收從 devices 群發過來的相機分析結果與事件。
+
+        若接收到疲勞事件且番茄鐘運行中，則觸發中斷。
+        """
+        data = event.get("data", {})
+        event_code = data.get("event_type")
+
+        # 21 = 睡覺, 22 = 打哈欠
+        if event_code == 21 and self.timer and self.timer.state != PomodoroState.IDLE:
+            logger.info("AI 偵測到使用者睡覺，自動觸發番茄鐘暫停 (中斷)！")
+            try:
+                # 這裡調用原有的暫停邏輯
+                self.timer.update(signal=PomodoroSignal.INTERRUPT, msg="偵測到疲勞/睡覺，AI 自動暫停")
+                # 保存並推波變更
+                await self._save_pomodoro_record(is_completed=False)
+                await self.send_json(
+                    {
+                        "type": "status",
+                        "status": _serialize_timer_state(self.timer),
+                    }
+                )
+            except ValueError as e:
+                logger.warning("嘗試由 AI 觸發番茄鐘中斷失敗: %s", e)
 
     # ── 背景更新迴圈 ─────────────────────────────────────────────
 
@@ -270,10 +323,11 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
 
     # ── 資料庫操作 ────────────────────────────────────────────────
 
-    async def _create_pomodoro_record(self) -> None:
+    async def _create_pomodoro_record(self, content: dict[str, Any] | None = None) -> None:
         """建立番茄鐘資料庫紀錄
 
-        從當前使用者與 timer 上下文建立一筆新的 Pomodoro 紀錄。
+        從當前使用者、前端所指定的設備與 timer 上下文建立一筆新的 Pomodoro 紀錄。
+        依賴 DRF Serializer 在背景處理所有關聯。
         """
         if self.timer is None:
             return
@@ -288,15 +342,21 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
             "is_completed": False,
         }
 
-        is_success, result = await acreate_pomodoro_from_device(
+        if content:
+            if content.get("device"):
+                data["device"] = content["device"]
+            if content.get("camera"):
+                data["camera"] = content["camera"]
+
+        is_success, result = await acreate_pomodoro(
             data=data,
             user_instance=user,
-            device_instance=None,
         )
 
         if is_success:
-            self._pomodoro_id = result.get("id")
-            logger.info("番茄鐘紀錄已建立，ID: %s", self._pomodoro_id)
+            self.pomodoro = result
+            if self.pomodoro is not None:
+                logger.info("番茄鐘紀錄已建立，ID: %s", self.pomodoro.id)
         else:
             logger.error("番茄鐘紀錄建立失敗: %s", result)
 
@@ -306,7 +366,7 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         Args:
             is_completed (bool): 番茄鐘是否完成全部目標次數。
         """
-        if self._pomodoro_id is None or self.timer is None:
+        if self.pomodoro is None or self.timer is None:
             return
 
         user = self.scope.get("user")
@@ -319,18 +379,19 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
             "is_completed": is_completed,
         }
 
-        is_success, result = await aupdate_pomodoro_from_device(
-            pomodoro_id=self._pomodoro_id,
+        is_success, result = await aupdate_pomodoro(
+            instance=self.pomodoro,
             data=update_data,
-            user_instance=user,
         )
 
         if is_success:
-            logger.info(
-                "番茄鐘紀錄已更新，ID: %s, 完成: %s",
-                self._pomodoro_id,
-                is_completed,
-            )
+            self.pomodoro = result
+            if self.pomodoro is not None:
+                logger.info(
+                    "番茄鐘紀錄已更新，ID: %s, 完成: %s",
+                    self.pomodoro.id,
+                    is_completed,
+                )
         else:
             logger.error("番茄鐘紀錄更新失敗: %s", result)
 

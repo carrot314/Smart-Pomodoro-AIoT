@@ -12,9 +12,8 @@ from camera import Camera, FrameSize, PixelFormat
 from libs.async_websocket_client import AsyncWebsocketClient
 from libs.wlan_manager import WLANManager
 
-# 設備專屬身份驗證
-DEVICE_ID = "d4e9f4a09f1c"
-DEVICE_KEY = "cb456d0b82ea94ef9e7a15a84b1e81847c12fccf46a8eaf2c14189c4e9567e94"
+# 設備專屬身份驗證 (使用硬體 ID 轉十六進制)
+DEVICE_ID = ubinascii.hexlify(machine.unique_id()).decode()
 
 ws_client = AsyncWebsocketClient(ms_delay_for_read=50)
 current_pomodoro_id = None
@@ -132,11 +131,12 @@ async def connection_manager(net):
 
             ip = net.config["server"].get("url", "")
             port = net.config["server"].get("port", 8000)
+            device_key = net.config.get("info", {}).get("key", "")
 
             if ip:
                 clean_ip = ip.replace("http://", "").replace("https://", "").strip("/")
-                url = f"ws://{clean_ip}:{port}/devices/ws/status/{DEVICE_ID}/?key={DEVICE_KEY}"
-                custom_headers = [(b"Authorization", f"Bearer {DEVICE_KEY}".encode())]
+                url = f"ws://{clean_ip}:{port}/devices/ws/status/{DEVICE_ID}/?key={device_key}"
+                custom_headers = [(b"Authorization", f"Bearer {device_key}".encode())]
 
                 try:
                     success = await ws_client.handshake(url, headers=custom_headers)

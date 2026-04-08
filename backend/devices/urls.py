@@ -24,7 +24,7 @@ if settings.DEBUG:
 urlpatterns += [
     path("check_key/<str:device_id>/", views.DeviceCheckKeyView.as_view(), name="check_key"),
     path("broadcast/", views.BroadcastControlView.as_view(), name="broadcast"),
-    path("upload_frame/", views.UploadFrameView.as_view(), name="upload_frame"),
+    # path("upload_frame/", views.UploadFrameView.as_view(), name="upload_frame"),
     # 【純文件用】WS 協議說明端點，不會被真實呼叫
     path("ws/pairing/docs/", views.DevicePairingWsDoc.as_view(), name="ws-pairing-doc"),
     path(

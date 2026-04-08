@@ -52,6 +52,13 @@ class PomodoroSchema:
                     required=False,
                 ),
                 OpenApiParameter(
+                    name="camera",
+                    type=str,
+                    location=OpenApiParameter.QUERY,
+                    description="依攝影機 ID 過濾",
+                    required=False,
+                ),
+                OpenApiParameter(
                     name="is_completed",
                     type=bool,
                     location=OpenApiParameter.QUERY,
@@ -141,6 +148,7 @@ class PomodoroSchema:
                     name="新增完成的番茄鐘並自動建立標籤",
                     value={
                         "device": "esp32-001",
+                        "camera": "cam-001",
                         "start_time": "2026-03-19T08:00:00+08:00",
                         "end_time": "2026-03-19T08:25:00+08:00",
                         "history": [

@@ -8,6 +8,7 @@
 from typing import Any
 
 from accounts.models import User
+from devices.models import Device
 from django.urls import reverse
 from knox.models import AuthToken
 from rest_framework import status
@@ -132,6 +133,8 @@ class TagPermissionTest(APITestCase):
 
 # 建立番茄鐘用的測試資料
 POMODORO_PAYLOAD: dict[str, Any] = {
+    "camera": "d4e9f4a09f1c",
+    "device": "a0b7652c9738",
     "start_time": "2026-03-19T08:00:00+08:00",
     "end_time": "2026-03-19T08:25:00+08:00",
     "history": [
@@ -344,8 +347,15 @@ class PomodoroFilterTest(_AuthenticatedTestBase):
             password="pass123",
             email="other@example.com",
         )
+        self.cam_device = Device.objects.create(
+            id="cam-001",
+            device_name="Test Camera",
+            device_type="camera",
+            owner=self.user,
+        )
         self.p1 = Pomodoro.objects.create(
             user=self.user,
+            camera=self.cam_device,
             start_time="2026-03-10T08:00:00+08:00",
             history=[],
             is_completed=True,
@@ -394,6 +404,13 @@ class PomodoroFilterTest(_AuthenticatedTestBase):
         self.p2.tags.add(tag_b)
         url = reverse("pomodoros:pomodoro-list")
         response = self.client.get(url, {"tags": "focus"})
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        self.assertEqual(len(response.data["results"]), 1)
+
+    def test_filter_by_camera(self) -> None:
+        """依攝影機過濾。"""
+        url = reverse("pomodoros:pomodoro-list")
+        response = self.client.get(url, {"camera": str(self.cam_device.id)})
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(len(response.data["results"]), 1)
 

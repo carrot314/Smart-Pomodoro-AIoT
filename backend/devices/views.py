@@ -218,8 +218,6 @@ from django.conf import settings
 from rest_framework.parsers import BaseParser
 from rest_framework.views import APIView
 
-# --- 新增在 views.py 的最下方 ---
-
 
 class RawJPEGParser(BaseParser):
     """
