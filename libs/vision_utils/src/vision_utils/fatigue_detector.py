@@ -60,7 +60,7 @@ class FatigueDetector:
             raise RuntimeError("Django Channel Layer is not configured properly.")
         self.channel_layer: BaseChannelLayer = channel_layer
         self.async_to_sync = async_to_sync
-        self.pub_channel = f"cam_result_{user_id}"
+        self.pub_channel = f"pomodoro_{user_id}"
 
         # MediaPipe options
         self.model_asset_path = model_asset_path
@@ -73,6 +73,7 @@ class FatigueDetector:
         self.no_face_timeout = timeouts.get("no_face", 3.0)
         self.sleep_timeout = timeouts.get("sleeping", 2.0)
         self.yawn_timeout = timeouts.get("yawning", 1.5)
+        self.normal_timeout = timeouts.get("normal", 2.0)
 
         thresholds = self.config.get("thresholds", {})
         self.BLINK_THRESHOLD = thresholds.get("blink", 0.4)
@@ -80,6 +81,11 @@ class FatigueDetector:
         self.WINK_THRESHOLD = thresholds.get("wink", 0.2)
 
         self.state_timers = {"no_face": 0.0, "sleeping": 0.0, "yawning": 0.0, "normal": 0.0}
+
+        # NOTE: 連續偵測不到人臉的幀數緩衝，用於過濾 MediaPipe 在靜止場景下的追蹤失敗誤判。
+        # 必須達到此幀數才開始啟動 no_face 計時，任一幀偵測到人臉即立刻歸零。
+        self._no_face_frame_buffer: int = self.config.get("no_face_frame_buffer", 10)
+        self._no_face_streak: int = 0
 
         self.status_mapping = {10: "Normal", 20: "No_Face", 21: "Sleeping", 22: "Yawning"}
         self.current_published_code = None
@@ -205,7 +211,7 @@ class FatigueDetector:
 
         elapsed = now - self.state_timers[active_state]
 
-        target_code = 10  # Normal
+        target_code = 10  # 預設 Normal，但需達緩衝秒數才發布
         if active_state == "no_face" and elapsed >= self.no_face_timeout:
             target_code = 20
         elif active_state == "sleeping" and elapsed >= self.sleep_timeout:
@@ -214,7 +220,9 @@ class FatigueDetector:
             target_code = 22
 
         if active_state == "normal":
-            target_code = 10
+            # Normal 也需持續達到 normal_timeout 秒才正式發布，避免瞬間觸發恢復
+            if elapsed < self.normal_timeout:
+                return
 
         if (
             target_code != self.current_published_code
@@ -254,13 +262,32 @@ class FatigueDetector:
 
         將 face_blendshapes 轉換為兩眼閉合及嘴部的開合分數，
         完成計算後即時驅動 _update_state 來紀錄時間閥值。
+
+        NOTE: 在靜止場景下，MediaPipe LIVE_STREAM 的追蹤可能短暫失敗並回傳空結果，
+        因此設有 `_no_face_frame_buffer` 連續幀緩衝，避免立即進入 no_face 計時。
         """
         now = time.time()
 
-        # 1. 找不到人臉或無法解析特徵，提報代碼 20 (No Face)
+        # 1. 找不到人臉或無法解析特徵
         if not self.detection_result or not self.detection_result.face_blendshapes:
+            self._no_face_streak += 1
+
+            # HACK: MediaPipe 在靜止場景下可能短暫失去追蹤，需連續達到緩衝幀數才視為真正「無人臉」
+            if self._no_face_streak < self._no_face_frame_buffer:
+                logger.debug(
+                    "[%s] 連續第 %d 幀未偵測到人臉 (緩衝中 %d/%d)",
+                    self.cam_id,
+                    self._no_face_streak,
+                    self._no_face_streak,
+                    self._no_face_frame_buffer,
+                )
+                return
+
             self._update_state("no_face", now, confidence=0.0)
             return
+
+        # 偵測到人臉，立即重置連續計數器
+        self._no_face_streak = 0
 
         # 2. 轉換 MediaPipe 陣列為易於讀取的字典格式
         blendshapes = self.detection_result.face_blendshapes[0]

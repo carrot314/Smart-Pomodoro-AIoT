@@ -2,16 +2,13 @@
 import asyncio
 import json
 import socket
-from pathlib import Path
 from typing import Any
 
 from channels.generic.websocket import (
     AsyncJsonWebsocketConsumer,
     AsyncWebsocketConsumer,
 )
-from django.conf import settings
 from django.utils import timezone
-from pomodoros.services import acreate_pomodoro, aupdate_pomodoro
 
 from .models import Device
 
@@ -103,8 +100,8 @@ class DevicePairingConsumer(AsyncWebsocketConsumer):
 class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
     """設備狀態 WebSocket 消費者
 
-    負責處理來自 ESP32 裝置的 WebSocket 連線，
-    支援心跳、番茄鐘建立與更新等訊息類型。
+    負責處理來自 ESP32 裝置的 WebSocket 連線，僅維護心跳機制。
+    番茄鐘管理與 AI 分析結果的業務邏輯已移交至 pomodoros 模組處理。
 
     內建心跳看門狗 (Heartbeat Watchdog) 機制：
     背景任務定期檢查設備的 last_seen 時間，若超過 HEARTBEAT_TIMEOUT_SECONDS
@@ -184,11 +181,11 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
         # 背景任務會定期檢查 last_seen，若設備不正常斷電沒有發送 Ping，此任務將主動關閉連線。
         self._watchdog_task = asyncio.create_task(self._heartbeat_watchdog())
 
-        # 9. 加入專屬的分析結果推播群組
-        # 將此 WebSocket 連線加入裝置所屬使用者的群組 (cam_result_<user_id>)，
-        # 以便接收來自背景 Worker 發布的 result 事件。
-        self.cam_group_name = f"result_{self.device.id}"
-        await self.channel_layer.group_add(self.cam_group_name, self.channel_name)
+        # NOTE: 預留 AI 分析結果推播頻道（供未來 Device 端硬體反饋功能使用）。
+        # 若需接收 AI 結果並直接推播至 ESP32（如蜂鳴器），可在此加入對應的群組，
+        # 並實作對應的事件 handler 方法。
+        # self.cam_group_name = f"pomodoro_{self.device.owner.user_id}"
+        # await self.channel_layer.group_add(self.cam_group_name, self.channel_name)
 
         print(f"DEBUG: 設備狀態監聽已連線，設備 ID: {self.device_id}")
 
@@ -203,7 +200,7 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
         Args:
             code (int): 關閉代碼。
         """
-        # 取消心跳看門狗背景任務
+        # 1. 取消心跳看門狗背景任務
         if hasattr(self, "_watchdog_task"):
             self._watchdog_task.cancel()
             try:
@@ -211,17 +208,12 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
             except asyncio.CancelledError:
                 pass
 
-        # 退出 AI 分析結果群組 (Channels Layer 資源釋放)
-        if hasattr(self, "cam_group_name"):
-            await self.channel_layer.group_discard(self.cam_group_name, self.channel_name)
-
-        # 若是攝像頭設備，從 Cache 清除狀態並直接向 Channel Layer 發送斷線訊號
+        # 2. 若是攝影機設備斷線，清除 Cache 並通知 Vision Manager 停止解析
         if getattr(self, "is_cam", False):
             from django.core.cache import cache
 
             cam_id = getattr(self, "cam_id", self.device_id)
             await cache.adelete(f"cam_stream_{cam_id}")
-
             await self.channel_layer.group_send(
                 "vision_manager_events",
                 {
@@ -231,11 +223,11 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
                 },
             )
 
-        # 2. 斷線時離開群組
+        # 3. 斷線時離開群組
         if hasattr(self, "room_group_name"):
             await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
 
-        # 3. 安全更新資料庫狀態（含 Race Condition 防護）
+        # 4. 安全更新資料庫狀態（含 Race Condition 防護）
         # 只有當資料庫中的 last_seen <= 本連線建立時間 (或最後心跳時間) 時，
         # 才判定沒有新連線存在，安全地將設備設為離線。
         if hasattr(self, "device") and hasattr(self, "_connected_at"):
@@ -286,122 +278,11 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
             # 正常取消（連線關閉時觸發），靜默退出
             raise
 
-    async def cam_result(self, event: dict[str, Any]) -> None:
-        """事件處理：接收從 Django Channels Layer 廣播過來的攝影機分析結果。
-
-        由背景 AI 進程 (FatigueDetector) 呼叫 group_send 觸發，
-        將結果數據直接送往相符的 WebSocket 客戶端。
-
-        Args:
-            event (dict[str, Any]): Channel Layer 傳送過來的事件封包。
-        """
-        # data 字典內涵蓋了由 AI 以 JSON 序列化傳送過來的疲勞特徵，格式範例如下：
-        # {
-        #     "task_id": "task_a0b7652c9738",       # 進行中的任務 ID
-        #     "cam_id": "a0b7652c9738",             # 影像來源設備 ID
-        #     "user_id": "1",                       # 裝置擁有者 DB ID
-        #     "target_device": "a0b7652c9738",      # 預計推播對象 ESP32 ID
-        #     "event_type": 21,
-        # 狀態代碼 (10: 正常, 20: 無人臉, 21: 睡覺, 22: 打哈欠)
-        #     "event_name": "Sleeping",             # 該代碼對應的可讀名稱
-        #     "confidence": 0.85,                   # 此分析狀態的信心度/特徵指數
-        #     "timestamp": 123456789.0              # 成果產出的時間戳
-        # }
-        data = event.get("data", {})
-
-        # 1. 確認該推播是針對這台設備的
-        # 因為同一個 user 可能擁有多個 ESP32 設備，所以需要核對 target_device。
-        target_esp32_id = data.get("target_device")
-        print(f"DEBUG: [{data.get('timestamp')}]人物狀態: {data.get('event_name')}")
-        if target_esp32_id == self.device_id or not target_esp32_id:
-            # 廣播分析結果給同名 User 底下有訂閱的業務邏輯處理者 (例如 pomodoros 模組)
-            await self.channel_layer.group_send(
-                f"user_events_{self.device.owner_id}",  # type: ignore[attr-defined]
-                {
-                    "type": "camera_event",
-                    "device_id": self.device_id,
-                    "data": data,
-                }
-            )
-
-            # 2. 將分析成果推送到前端實體硬體上 (以觸發蜂鳴器或中斷動作)
-            await self.send_json({"type": "cam_result", "data": data})
-
-    async def receive(
-        self,
-        text_data: str | None = None,
-        bytes_data: bytes | None = None,
-        **kwargs: Any,
-    ) -> None:
-        """接收並覆寫底層的方法來進行流量分流。
-
-        將一般純文字 JSON 處理路由到 receive_json，
-        若判定為二進制資料，則轉交給 _save_jpeg_frame 處理做為影像儲存用途。
-
-        Args:
-            text_data (str | None, optional): 接收到的文字封包。預設為 None。
-            bytes_data (bytes | None, optional): 接收到的二進制資料封包。預設為 None。
-            **kwargs (Any): 其他可能由底層傳遞過來的關鍵字參數。
-        """
-        if bytes_data:
-            # 收到二進制流，代表是 ESP32 傳來的 JPEG 影像
-            await self._save_jpeg_frame(bytes_data)
-        elif text_data:
-            # 收到文字，呼叫父類別方法，讓它自動轉成 dict 並觸發 self.receive_json
-            await super().receive(text_data=text_data, **kwargs)
-
-    async def _save_jpeg_frame(self, bytes_data: bytes) -> None:
-        """將接收到的 JPEG 二進制資料非同步存入 MEDIA_ROOT/temp 中。
-
-        檔案名稱以時間戳與 device_id 命名，例如: media/temp/143522123_a0b7652c9738.jpg。
-        透過 asyncio.to_thread 避免檔案系統 I/O 阻塞 Channel 事件迴圈。
-
-        Args:
-            bytes_data (bytes): 二進制 JPEG 影像資料。
-        """
-        # 1. 取得目錄路徑 (確保 temp 資料夾存在)
-        temp_dir = Path(settings.MEDIA_ROOT) / "temp"
-
-        # 2. 設定目標檔案路徑
-        file_path = (
-            # temp_dir / f"{timezone.now().strftime('%H%M%S%f')}_{self.device_id}.jpg"
-            temp_dir / f"{self.device_id}.jpg"
-        )
-
-        # 3. 使用 asyncio.to_thread 避免檔案 I/O 阻塞 Django Channels 的異步事件迴圈
-        await asyncio.to_thread(self._write_file_sync, temp_dir, file_path, bytes_data)
-
-        # (選用) 可以在這裡透過 group_send 廣播給前端網頁，通知他們圖片已更新
-        # await self.channel_layer.group_send(
-        #     self.room_group_name,
-        #     {
-        #         "type": "stream_frame_updated",
-        #         "url": f"{settings.MEDIA_URL}temp/{self.device_id}.jpg"
-        #     }
-        # )
-
-    def _write_file_sync(self, temp_dir: Path, file_path: Path, bytes_data: bytes) -> None:
-        """實際執行硬碟寫入的同步函數。
-
-        為求效能與安全性而獨立出來供 asyncio.to_thread 調用。
-
-        Args:
-            temp_dir (Path): 存放暫存檔資料夾的絕對路徑。
-            file_path (Path): 目標要寫入檔案的絕對路徑。
-            bytes_data (bytes): 二進制 JPEG 影像資料內容。
-        """
-        # 確保資料夾存在 (exist_ok=True 避免重複建立報錯)
-        temp_dir.mkdir(parents=True, exist_ok=True)
-
-        # 覆寫模式 (wb) 儲存最新的一張畫面
-        with open(file_path, "wb") as f:
-            f.write(bytes_data)
-
     async def receive_json(self, content: dict[str, Any], **kwargs: Any) -> None:  # type: ignore[override]
         """接收並處理來自 ESP32 的 JSON 訊息。
 
-        核心分流負責心跳檢測 ('ping')、番茄鐘操作 ('pomodoro_started', 'pomodoro_updated')，
-        及 ESP32-CAM 特有的影像串流註冊訊號 ('stream_info')。
+        負責心跳檢測 (ping/pong) 與攝影機串流位址自我註冊 (stream_info)。
+        番茄鐘管理與 AI 分析結果的業務邏輯已移至 pomodoros 模組。
 
         Args:
             content (dict[str, Any]): 解碼後的 JSON 訊息內容。
@@ -423,94 +304,29 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
             )
             print(f"DEBUG: 收到設備 {self.device_id} 的心跳包")
 
-        # 情境 A：ESP32 按下硬體上的開始鍵
-        # 當從實體按鈕啟動番茄鐘時，需建立資料庫新紀錄，並取得回傳的唯一 pomodoro_id 供後續更新使用
-        elif message_type == "pomodoro_started":
-            pomodoro_data = content.get("data", {})
-
-            is_success, result = await acreate_pomodoro(
-                data=pomodoro_data,
-                user_instance=self.device.owner,
-                device_instance=self.device,
-            )
-
-            if is_success:
-                await self.send_json({"type": "pomodoro_started_ack", "pomodoro_id": result.id})
-            else:
-                await self.send_json(
-                    {
-                        "type": "error",
-                        "message": "番茄鐘建立失敗",
-                        "errors": result,
-                    }
-                )
-
-        # 情境 B：ESP32 進行番茄鐘的狀態切換
-        # 例如倒數 25 分鐘結束自動進入 5 分鐘休息狀態時，將目前的成果與狀態推播並更新至後端資料庫
-        elif message_type == "pomodoro_updated":
-            pomodoro_id = content.get("pomodoro_id")
-            update_data = content.get("data", {})
-
-            if not pomodoro_id:
-                await self.send_json({"type": "error", "message": "缺少 pomodoro_id"})
-                return
-
-            from pomodoros.models import Pomodoro
-
-            try:
-                # 在此處尋找實例
-                instance = await Pomodoro.objects.select_related("user").aget(
-                    id=pomodoro_id, user=self.device.owner
-                )
-            except Pomodoro.DoesNotExist:
-                await self.send_json({"type": "error", "message": "找不到該番茄鐘紀錄或無權限修改"})
-                return
-
-            is_success, result = await aupdate_pomodoro(
-                instance=instance,
-                data=update_data,
-            )
-
-            if is_success:
-                await self.send_json({"type": "pomodoro_updated_ack", "status": "success"})
-            else:
-                await self.send_json(
-                    {
-                        "type": "error",
-                        "message": "番茄鐘更新失敗",
-                        "errors": result,
-                    }
-                )
-
-        # 情境 C：ESP32-CAM 註冊視訊串流位址供後端 AI Worker 抓取解析
-        # 設備開機連線後，透過 WS 發送本身的 IP 與攝影機 Port。
-        # 我們將其透過 Django Channels 通知 Manager 有新相機上線並分配 Worker 子程序。
         elif message_type == "stream_info":
+            # ESP32-CAM 上報本身的串流位址，將其寫入 Cache 供 pomodoros 模組啟動 Vision Worker 使用
+            # 此處為純設備層級的自我註冊，不涉及任何業務邏輯
             print(f"DEBUG: 收到設備 {self.device_id} 的視訊串流資訊: {json.dumps(content)}")
             from django.core.cache import cache
 
-            # 解析並組合串流位址
             ip = content.get("ip")
             port = content.get("port", 80)
             path = str(content.get("path", "")).lstrip("/")
             stream_url = f"http://{ip}:{port}/{path}"
 
             self.cam_id = self.device_id
+            self.is_cam = True
 
-            # 封裝備用的相機狀態位址與屬性
-            self._cam_task_data = {
-                "user_id": str(self.device.owner_id),  # type: ignore[attr-defined]
+            cam_task_data = {
+                "user_id": str(self.device.owner.user_id),
                 "cam_id": self.cam_id,
                 "target_esp32_id": self.cam_id,
                 "stream_url": stream_url,
                 "task_id": f"task_{self.cam_id}",
             }
-
-            # 將串流字典存入 Django Cache 中，不直接啟動解析
-            await cache.aset(f"cam_stream_{self.cam_id}", self._cam_task_data, timeout=86400)
-
-            self.is_cam = True
-
+            await cache.aset(f"cam_stream_{self.cam_id}", cam_task_data, timeout=86400)
             await self.send_json({"type": "register_cam_ack", "status": "success"})
+
         else:
             print(f"DEBUG: 收到未知的類型 {message_type}: {json.dumps(content)}")

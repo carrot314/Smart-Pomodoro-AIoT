@@ -160,8 +160,10 @@ class Command(BaseCommand):
             if config_path.exists():
                 with open(config_path, encoding="utf-8") as f:
                     config = yaml.safe_load(f)
+                    print(config)
         except Exception as e:
             self.stdout.write(self.style.ERROR(f"Failed to load vision_config.yaml: {e}"))
+            print(f"Failed to load vision_config.yaml: {e}")
 
         m_path = config.get("model_asset_path", "models/face_landmarker.task")
 

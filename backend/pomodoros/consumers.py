@@ -66,7 +66,7 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         user = self.scope.get("user")
         # 改用更 Django-native 的寫法檢查登入狀態
         if user and user.is_authenticated:
-            self.user_group_name = f"user_events_{user.pk}"
+            self.user_group_name = f"pomodoro_{user.user_id}"
             await self.channel_layer.group_add(self.user_group_name, self.channel_name)
 
         logger.info("番茄鐘 WebSocket 連線已建立")
@@ -231,34 +231,101 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
             )
             logger.info("番茄鐘收到 %s 訊號", action)
 
-    # TODO: 測試
-    async def camera_event(self, event: dict[str, Any]) -> None:
-        """事件處理：接收從 devices 群發過來的相機分析結果與事件。
+    # TODO: 覆蓋全範圍
+    async def cam_result(self, event: dict[str, Any]) -> None:
+        """事件處理：直接接收來自 AI Worker (FatigueDetector) 發布的相機分析結果。
 
-        若接收到疲勞事件且番茄鐘運行中，則觸發中斷。
+        AI Worker 透過 group_send 至 ``pomodoro_{user_id}`` 頻道觸發此方法。
+        依據偵測代碼與番茄鐘當前狀態決定是否觸發暫停或恢復。
+
+        事件代碼對應邏輯：
+
+        - **10 (Normal)**：人回來了。若當前為 AI 自動暫停狀態，則自動恢復計時。
+        - **20 (No_Face)**：畫面無人。學習中則自動暫停；休息中忽略。
+        - **21 (Sleeping)**：偵測到閉眼。學習中則自動暫停；休息中忽略。
+        - **22 (Yawning)**：打哈欠。目前僅記錄 log，不中斷。
+
+        Args:
+            event (dict[str, Any]): Channel Layer 傳送過來的事件封包，
+                其中 ``data`` 欄位包含 AI 分析結果（event_type、confidence 等）。
         """
+        # 若番茄鐘尚未啟動或已結束，忽略所有 AI 事件
+        if self.timer is None or self.timer.state == PomodoroState.IDLE:
+            return
+
         data = event.get("data", {})
         event_code = data.get("event_type")
+        confidence = data.get("confidence", 0.0)
 
-        # 21 = 睡覺, 22 = 打哈欠
-        if event_code == 21 and self.timer and self.timer.state != PomodoroState.IDLE:
-            logger.info("AI 偵測到使用者睡覺，自動觸發番茄鐘暫停 (中斷)！")
-            print("AI 偵測到使用者睡覺，自動觸發番茄鐘暫停 (中斷)！")
-            try:
-                # 這裡調用原有的暫停邏輯
-                self.timer.update(
-                    signal=PomodoroSignal.INTERRUPT, msg="偵測到疲勞/睡覺，AI 自動暫停"
+        # 取得當前子狀態，判斷是否在休息中
+        snapshot = self.timer.now()
+        sub_state = snapshot.get("sub_state")
+        is_resting = sub_state == PomodoroState.REST
+
+        match event_code:
+            case 21 | 20:
+                # Sleeping (21) / No_Face (20)：學習中才需要處理，休息中忽略
+                if is_resting:
+                    logger.debug(
+                        "AI 偵測到 %s (code=%d)，目前為休息階段，忽略。",
+                        data.get("event_name", ""),
+                        event_code,
+                    )
+                    return
+
+                if self.timer.state == PomodoroState.WORK:
+                    action_name = "睡覺" if event_code == 21 else "無人臉"
+                    logger.info(
+                        "AI 偵測到 [%s] (confidence=%.2f)，自動暫停番茄鐘。",
+                        action_name,
+                        confidence,
+                    )
+                    try:
+                        self.timer.update(
+                            signal=PomodoroSignal.INTERRUPT,
+                            msg=f"AI 偵測到{action_name}，自動暫停",
+                        )
+                        await self._save_pomodoro_record(is_completed=False)
+                        await self.send_json(
+                            {
+                                "type": "status",
+                                "status": _serialize_timer_state(self.timer),
+                                "ai_event": data.get("event_name"),
+                            }
+                        )
+                    except ValueError as e:
+                        logger.warning("AI 觸發暫停失敗: %s", e)
+
+            case 10:
+                # Normal：人回來了，若番茄鐘因 AI 而暫停，則自動恢復
+                if self.timer.state == PomodoroState.PAUSE:
+                    logger.info(
+                        "AI 偵測到使用者回來 (Normal)，自動恢復番茄鐘。"
+                    )
+                    try:
+                        self.timer.update(
+                            signal=PomodoroSignal.START,
+                            msg="AI 偵測到使用者回來，自動恢復",
+                        )
+                        await self._save_pomodoro_record(is_completed=False)
+                        await self.send_json(
+                            {
+                                "type": "status",
+                                "status": _serialize_timer_state(self.timer),
+                                "ai_event": data.get("event_name"),
+                            }
+                        )
+                    except ValueError as e:
+                        logger.warning("AI 觸發恢復失敗: %s", e)
+
+            case 22:
+                # Yawning：記錄即可，不中斷
+                logger.debug(
+                    "AI 偵測到打哈欠 (confidence=%.2f)，僅記錄。", confidence
                 )
-                # 保存並推波變更
-                await self._save_pomodoro_record(is_completed=False)
-                await self.send_json(
-                    {
-                        "type": "status",
-                        "status": _serialize_timer_state(self.timer),
-                    }
-                )
-            except ValueError as e:
-                logger.warning("嘗試由 AI 觸發番茄鐘中斷失敗: %s", e)
+
+            case _:
+                logger.debug("收到未知的 AI 事件代碼: %s", event_code)
 
     # ── 背景更新迴圈 ─────────────────────────────────────────────
 
