@@ -285,6 +285,16 @@ class PomodoroWsSchema:
         name="番茄鐘啟動請求",
         fields={
             "action": serializers.CharField(help_text='固定為 "start"'),
+            "device": serializers.CharField(
+                required=False,
+                allow_null=True,
+                help_text="執行番茄鐘的裝置 ID（選填）",
+            ),
+            "camera": serializers.CharField(
+                required=False,
+                allow_null=True,
+                help_text="攝影機裝置 ID（選填），傳入後 Server 會通知 Vision Manager 啟動視訊解析",
+            ),
             "context": inline_serializer(
                 name="番茄鐘設定",
                 fields={
@@ -408,6 +418,14 @@ class PomodoroWsSchema:
                 required=False,
                 help_text="番茄鐘狀態快照 (詳見狀態快照結構)",
             ),
+            "ai_event": serializers.CharField(
+                required=False,
+                allow_null=True,
+                help_text=(
+                    "AI 觸發事件名稱（僅在 AI 自動暫停／恢復時的 status 訊息中出現，"
+                    "例如 'Sleeping', 'No_Face', 'Normal'）"
+                ),
+            ),
         },
     )
 
@@ -442,6 +460,8 @@ class PomodoroWsSchema:
 ```json
 {
   "action": "start",
+  "device": "esp32-device-uuid",
+  "camera": "cam-device-uuid",
   "context": {
     "target_count": 4,
     "learning_t": 25,
@@ -452,7 +472,16 @@ class PomodoroWsSchema:
 }
 ```
 
-`context` 中所有欄位皆為**選填**，未提供的欄位會採用內建預設值。
+頂層欄位說明：
+
+| 欄位 | 類型 | 必填 | 說明 |
+|:---|:---:|:---:|:---|
+| `action` | str | ✅ | 固定為 `"start"` |
+| `device` | str | ❌ | 執行番茄鐘的裝置 Device ID |
+| `camera` | str | ❌ | 攝影機裝置 Device ID，傳入後 Server 會通知 Vision Manager 啟動視訊解析 |
+| `context` | obj | ❌ | 番茄鐘計時設定（詳見下表），未提供則全部使用預設值 |
+
+`context` 欄位說明（全部選填，未提供採用內建預設值）：
 
 | 欄位 | 類型 | 預設 | 說明 |
 |:---|:---:|:---:|:---|
@@ -597,11 +626,35 @@ IDLE ──(start)──→ WORK/LEARNING
 
 ---
 
+## AI 事件推送補充說明
+
+當 Vision Manager 偵測到疲勞事件（睡覺、無人臉）時，Server 會**主動推送** `status` 訊息，
+並附帶額外的 `ai_event` 欄位，前端可據此顯示 AI 介入提示：
+
+```json
+{
+  "type": "status",
+  "status": { "state": "PAUSE", "sub_state": null, "countdown": 800.0, "..." : "..." },
+  "ai_event": "Sleeping"
+}
+```
+
+| `ai_event` 值 | 觸發條件 | 番茄鐘動作 |
+|:---|:---|:---|
+| `"Sleeping"` | 偵測到閉眼 (code=21) | 學習中自動暫停 |
+| `"No_Face"` | 畫面無人臉 (code=20) | 學習中自動暫停 |
+| `"Normal"` | 偵測到使用者回來 (code=10) | 若為 AI 暫停則自動恢復 |
+
+> 休息階段（`sub_state == REST`）不會因 AI 事件而暫停。
+
+---
+
 ## 注意事項
 - 番茄鐘運行期間斷線，Server 會自動停止計時並將紀錄保存至資料庫
 - 已登入使用者的番茄鐘紀錄會自動與帳號關聯
 - `context` 僅接受白名單欄位，其他欄位會被忽略
 - 同一連線同時只能運行一個番茄鐘
+- `device` 、 `camera` 欄位接受裝置 UUID 字串，格式錯誤會被忽略並記錄警告
         """,
         responses={
             status.HTTP_200_OK: OpenApiResponse(
