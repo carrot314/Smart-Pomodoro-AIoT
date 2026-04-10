@@ -1,7 +1,10 @@
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
 
-from .docs import PomodoroSchema, TagSchema
+from .docs import PomodoroSchema, PomodoroWsSchema, TagSchema
 from .filters import PomodoroFilter
 from .models import Pomodoro, Tag
 from .serializers import (
@@ -32,8 +35,8 @@ class PomodoroView(viewsets.ModelViewSet):
             type[PomodoroCreateSerializer | PomodoroSerializer]: 要使用的序列化器類別。
         """
         serializer_action_map = {
-            'create': PomodoroCreateSerializer,
-            'list': PomodoroListSerializer,
+            "create": PomodoroCreateSerializer,
+            "list": PomodoroListSerializer,
         }
 
         # 根據目前的 action 取得對應的類別，若找不到則回傳預設的 self.serializer_class
@@ -50,6 +53,7 @@ class PomodoroView(viewsets.ModelViewSet):
         """
         serializer.save(user=self.request.user)
 
+
 @TagSchema.tag_viewset_schema
 class TagView(viewsets.ModelViewSet):
     """標籤管理的 CRUD ViewSet，讀取操作免認證，寫入操作需登入。"""
@@ -58,3 +62,26 @@ class TagView(viewsets.ModelViewSet):
     serializer_class = TagSerializer
 
     permission_classes = [IsAuthenticatedOrReadOnly]
+
+
+class PomodoroTimerWsDoc(APIView):
+    """【純文件用】番茄鐘 WebSocket 協議說明
+
+    此 View 不會處理任何真實請求，僅用於在 Swagger UI 中展示
+    ``ws://`` 端點的連線說明與資料結構。
+    """
+
+    @PomodoroWsSchema.pomodoro_timer_ws_schema
+    def get(self, request: Request) -> Response:  # pragma: no cover
+        """產生 Swagger API 文件
+
+        這個端點永遠不會被實際請求，
+        僅作為 drf-spectacular 在產生文檔時讀取結構使用。
+
+        Args:
+            request (Request): Django REST Framework 的請求物件。
+
+        Returns:
+            Response: 空的 Response 物件。
+        """
+        return Response()

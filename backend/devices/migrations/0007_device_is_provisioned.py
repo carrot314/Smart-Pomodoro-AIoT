@@ -4,15 +4,14 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('devices', '0006_change_last_seen_default'),
+        ("devices", "0006_change_last_seen_default"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='device',
-            name='is_provisioned',
-            field=models.BooleanField(default=False, help_text='設備是否已成功領取Key'),
+            model_name="device",
+            name="is_provisioned",
+            field=models.BooleanField(default=False, help_text="設備是否已成功領取Key"),
         ),
     ]

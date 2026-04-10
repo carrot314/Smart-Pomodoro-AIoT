@@ -180,6 +180,7 @@ class TestPomodoroTimerSync(unittest.TestCase):
         self.assertEqual(pt.state, PomodoroState.WORK)
         # context 保持原有 INIT_CONTEXT 的預設值
         from pomodoro.core import INIT_CONTEXT
+
         self.assertEqual(pt.context["target_count"], INIT_CONTEXT["target_count"])
         self.assertEqual(pt.context["learning_t"], INIT_CONTEXT["learning_t"])
         # countdown 由 setdefault 依 learning_t 計算
@@ -196,6 +197,7 @@ class TestPomodoroTimerSync(unittest.TestCase):
         self.assertEqual(pt.state, PomodoroState.WORK)
         # countdown 應由 INIT_CONTEXT 的 learning_t 計算
         from pomodoro.core import INIT_CONTEXT
+
         self.assertEqual(pt.context["countdown"], INIT_CONTEXT["learning_t"] * 60)
 
     def test_resume_from_pause_compensates_trigger_time(self) -> None:
@@ -222,11 +224,11 @@ class TestPomodoroTimerSync(unittest.TestCase):
         pt = self._make_timer()
         pt.start()
         self.assertEqual(pt.state, PomodoroState.WORK)
-        
+
         # 發送暫停訊號
         pt.update(signal=PomodoroSignal.INTERRUPT)
         self.assertEqual(pt.state, PomodoroState.PAUSE)
-        
+
         # 發送恢復訊號
         pt.update(signal=PomodoroSignal.START)
         self.assertEqual(pt.state, PomodoroState.WORK)
@@ -235,15 +237,15 @@ class TestPomodoroTimerSync(unittest.TestCase):
         """驗證隨著時間經過的自然狀態轉換 (WORK -> REST -> WORK ...)"""
         pt = self._make_timer()
         pt.start()
-        
+
         # 初始狀態: LEARNING
         self.assertEqual(pt.session.state, PomodoroState.LEARNING)
         trigger = pt.context["trigger_time"]
-        
+
         # 尚未達到觸發時間
         pt.update(timestamp=trigger - 1)
         self.assertEqual(pt.session.state, PomodoroState.LEARNING)
-        
+
         # 達到觸發時間，切換為休息
         pt.update(timestamp=trigger)
         self.assertEqual(pt.session.state, PomodoroState.REST)

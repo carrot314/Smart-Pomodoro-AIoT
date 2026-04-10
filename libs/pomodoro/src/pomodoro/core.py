@@ -39,9 +39,7 @@ class PomodoroTimer:
     外部可透過 update 函式推進時間，或注入驅動訊號以觸發狀態轉換。
     """
 
-    def __init__(
-        self, init_state: int | None = None, context: dict | None = None
-    ) -> None:
+    def __init__(self, init_state: int | None = None, context: dict | None = None) -> None:
         """初始化主狀態機。
 
         建構時綁定狀態機的初始狀態、轉換規則以及上下文資料。
@@ -127,15 +125,10 @@ class PomodoroTimer:
             # 如果外部傳遞了信號,代表是特殊情況,直接用外部信號進行轉換
             if signal == PomodoroSignal.NEXT:
                 self.session._transition(PomodoroSignal.NEXT, data, timestamp=timestamp)
-                self.context["trigger_time"] = timestamp + self.context.get(
-                    "countdown", 0
-                )
+                self.context["trigger_time"] = timestamp + self.context.get("countdown", 0)
             else:
                 self._transition(signal, data, msg, timestamp)
-        elif (
-            timestamp >= self.context.get("trigger_time", 0)
-            and self.state == PomodoroState.WORK
-        ):
+        elif timestamp >= self.context.get("trigger_time", 0) and self.state == PomodoroState.WORK:
             # 否則根據是否到達觸發時間進行轉換
             # 告知次級狀態機進行 "學習 <-> 休息" 切換
             self.session._transition(PomodoroSignal.NEXT, data, timestamp=timestamp)
@@ -186,9 +179,7 @@ class PomodoroTimer:
             # FUTURE: 改用 logging.error(e, exc_info=True) 處理異常日誌
             print(e)
 
-    def _on_start(
-        self, data: dict | None = None, timestamp: float | None = None
-    ) -> None:
+    def _on_start(self, data: dict | None = None, timestamp: float | None = None) -> None:
         """內部呼叫用以處理 START 訊號時更新狀態。
 
         負責準備番茄鐘的運行環境，包括重置開始時間及設定初始的倒數時間。
@@ -208,9 +199,7 @@ class PomodoroTimer:
         if self.state == PomodoroState.PAUSE:
             # 處理 "再啓動" 的具體邏輯細節
             if self.context.get("trigger_time", None) is not None:
-                self.context["trigger_time"] = timestamp + self.context.get(
-                    "countdown", 0
-                )
+                self.context["trigger_time"] = timestamp + self.context.get("countdown", 0)
             return
         else:
             # 設置上下文資料，若未提供則深拷貝 INIT_CONTEXT 並初始化
@@ -227,9 +216,7 @@ class PomodoroTimer:
             self.context["trigger_time"] = timestamp + self.context["countdown"]
             self.context["current_count"] = 1
 
-    def _to_pause(
-        self, data: dict | None = None, timestamp: float | None = None
-    ) -> None:
+    def _to_pause(self, data: dict | None = None, timestamp: float | None = None) -> None:
         """內部呼叫用以處理 INTERRUPT (暫停) 訊號。
 
         Args:
@@ -245,9 +232,7 @@ class PomodoroTimer:
         if self.context.get("trigger_time", None) is not None:
             self.context["countdown"] = max(0, self.context["trigger_time"] - timestamp)
 
-    def _to_idle(
-        self, data: dict | None = None, timestamp: float | None = None
-    ) -> None:
+    def _to_idle(self, data: dict | None = None, timestamp: float | None = None) -> None:
         """內部呼叫處理 STOP (停止/返回待機) 訊號。
 
         負責重置內部的倒數計時以便下一次的啟動。
@@ -298,9 +283,7 @@ class _SessionStateMachine:
     它掌管著「學習中 (LEARNING)」與「休息中 (REST)」之間的反覆切換，並負責計算何時應該執行長休息。
     """
 
-    def __init__(
-        self, init_state: int | None = None, context: dict | None = None
-    ) -> None:
+    def __init__(self, init_state: int | None = None, context: dict | None = None) -> None:
         """初始化次級狀態機。
 
         Args:

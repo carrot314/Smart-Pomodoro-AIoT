@@ -5,98 +5,110 @@ from asgiref.sync import sync_to_async
 from .models import Pomodoro
 from .serializers import PomodoroCreateSerializer, PomodoroSerializer
 
+# ── Async 操作橋樑（供 WebSocket Consumer 使用）──────────────────────
 
-# 1. 建立用的橋樑 (對應 ESP32 剛開始倒數)
-def create_pomodoro_from_device(
-    data: dict, user_instance, device_instance
-) -> tuple[bool, dict[str, Any]]:
-    """從裝置端建立番茄鐘紀錄。
+
+@sync_to_async
+def acreate_pomodoro(data: dict, user_instance) -> tuple[bool, Any]:
+    """建立番茄鐘紀錄的異步函式。
+
+    將資料驗證與關聯直接交由 PomodoroCreateSerializer 處理，
+    避免在此處及外層進行多餘的手動資料庫檢索。
 
     Args:
-        data (dict): 番茄鐘資料。
+        data (dict): 要建立的資料內容 (包含前端傳入的 device/camera ID)。
         user_instance: 使用者實例。
-        device_instance: 裝置實例。
 
     Returns:
-        tuple[bool, dict[str, Any]]: (是否成功, 序列化資料或錯誤訊息)。
+        tuple[bool, Any]: (是否成功, 若成功則為番茄鐘實例，否則為錯誤訊息字典)。
     """
     serializer = PomodoroCreateSerializer(data=data)
     if serializer.is_valid():
-        serializer.save(user=user_instance, device=device_instance)
-        return True, dict(serializer.data)
+        instance = serializer.save(user=user_instance)
+        return True, instance
     return False, dict(serializer.errors)
 
 
-# 2. 更新用的橋樑 (對應 ESP32 切換狀態，例如學習 -> 休息)
-def update_pomodoro_from_device(
-    pomodoro_id: int, data: dict, user_instance
-) -> tuple[bool, dict[str, Any]]:
-    """從裝置端更新番茄鐘紀錄。
+@sync_to_async
+def aupdate_pomodoro(pomodoro_id: int, data: dict) -> tuple[bool, Any]:
+    """更新番茄鐘紀錄的異步函式。
 
-    先確認該筆紀錄存在且歸屬於該用戶（防呆與安全機制），
-    再以 partial=True 方式局部更新欄位。
+    【優化】：為了避免將 Django Model Instance 跨執行緒丟給背景的 Thread Pool
+    導致 Lazy Loading 拋出 SynchronousOnlyOperation 錯誤，
+    這裡改為接收 pomodoro_id，在同一個 Sync Thread 中完成查詢與更新。
 
     Args:
-        pomodoro_id (int): 番茄鐘紀錄 ID。
-        data (dict): 要更新的資料。
-        user_instance: 使用者實例。
+        pomodoro_id (int): 要更新的番茄鐘紀錄 ID。
+        data (dict): 要更新的資料內容。
 
     Returns:
-        tuple[bool, dict[str, Any]]: (是否成功, 序列化資料或錯誤訊息)。
+        tuple[bool, Any]: (是否成功, 若成功則為更新後的番茄鐘實例，否則為錯誤訊息字典)。
     """
     try:
-        instance = Pomodoro.objects.get(id=pomodoro_id, user=user_instance)
+        instance = Pomodoro.objects.get(id=pomodoro_id)
     except Pomodoro.DoesNotExist:
-        return False, {"detail": "找不到該番茄鐘紀錄或無權限修改"}
+        return False, {"error": "找不到指定的番茄鐘紀錄"}
 
     serializer = PomodoroSerializer(instance, data=data, partial=True)
-
     if serializer.is_valid():
-        serializer.save()
-        return True, dict(serializer.data)
+        updated_instance = serializer.save()
+        return True, updated_instance
     return False, dict(serializer.errors)
 
 
-# ── Async 包裝（供 WebSocket Consumer 使用）──────────────────────
+# ── AI Vision Worker 橋樑 ─────────────────────────────────────
 
 
-async def acreate_pomodoro_from_device(
-    data: dict, user_instance, device_instance
-) -> tuple[bool, dict[str, Any]]:
-    """建立番茄鐘紀錄的異步包裝。
-
-    將同步的 ``create_pomodoro_from_device`` 包裝為異步函式，
-    供 WebSocket Consumer 直接 await 呼叫。
+async def astart_vision_processing(device_instance) -> dict[str, Any] | None:
+    """嘗試從快取讀取相機串流位址並通知 Vision Manager 啟動視訊處理。
 
     Args:
-        data (dict): 番茄鐘資料。
-        user_instance: 使用者實例。
-        device_instance: 裝置實例。
+        device_instance: 註冊該相機的設備實例。
 
     Returns:
-        tuple[bool, dict[str, Any]]: (是否成功, 序列化資料或錯誤訊息)。
+        dict[str, Any] | None: 若成功啟動則返回任務資料，若無快取資料則返回 None。
     """
-    return await sync_to_async(create_pomodoro_from_device)(
-        data=data, user_instance=user_instance, device_instance=device_instance
-    )
+    from channels.layers import get_channel_layer
+    from django.core.cache import cache
+
+    cam_id = str(device_instance.id)
+    cache_key = f"cam_stream_{cam_id}"
+
+    # 從 Cache 讀取 devices 模組所註冊的相機資訊
+    task_data = await cache.aget(cache_key)
+
+    if not task_data:
+        print(f"DEBUG: 無法為設備 {cam_id} 啟動影像解析，找不到對應的串流網址快取")
+        return None
+
+    channel_layer = get_channel_layer()
+    if channel_layer:
+        await channel_layer.group_send(
+            "vision_manager_events",
+            {
+                "type": "vision_manager_event",
+                "action": "register",
+                "cam_id": cam_id,
+                "data": task_data,
+            },
+        )
+
+    return task_data
 
 
-async def aupdate_pomodoro_from_device(
-    pomodoro_id: int, data: dict, user_instance
-) -> tuple[bool, dict[str, Any]]:
-    """更新番茄鐘紀錄的異步包裝。
-
-    將同步的 ``update_pomodoro_from_device`` 包裝為異步函式，
-    供 WebSocket Consumer 直接 await 呼叫。
+async def aprocess_camera_event(device_instance, event_data: dict[str, Any]) -> None:
+    """依據 AI 傳回的狀態結果，執行相關的二次業務邏輯處理。
 
     Args:
-        pomodoro_id (int): 番茄鐘紀錄 ID。
-        data (dict): 要更新的資料。
-        user_instance: 使用者實例。
-
-    Returns:
-        tuple[bool, dict[str, Any]]: (是否成功, 序列化資料或錯誤訊息)。
+        device_instance: 觸發此事件關聯的設備實例。
+        event_data (dict[str, Any]): AI 解析出的結果數據。
     """
-    return await sync_to_async(update_pomodoro_from_device)(
-        pomodoro_id=pomodoro_id, data=data, user_instance=user_instance
-    )
+    event_code = event_data.get("event_type")
+
+    # 二次邏輯實作區塊 (例如：寫入資料庫全域統計、扣減點數等)
+    if event_code == 21:  # Sleeping
+        pass
+    elif event_code == 22:  # Yawning
+        pass
+    elif event_code == 20:  # No Face
+        pass

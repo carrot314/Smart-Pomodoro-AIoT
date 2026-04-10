@@ -4,14 +4,17 @@ from django.db import migrations
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('pomodoros', '0002_alter_pomodoro_options_alter_tag_options_and_more'),
+        ("pomodoros", "0002_alter_pomodoro_options_alter_tag_options_and_more"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='pomodoro',
-            options={'ordering': ['-start_time'], 'verbose_name': '番茄鐘', 'verbose_name_plural': '番茄鐘'},
+            name="pomodoro",
+            options={
+                "ordering": ["-start_time"],
+                "verbose_name": "番茄鐘",
+                "verbose_name_plural": "番茄鐘",
+            },
         ),
     ]

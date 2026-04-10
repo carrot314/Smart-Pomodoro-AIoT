@@ -110,6 +110,7 @@ def main() -> None:
     print("\n" + "=" * 50)
     print("  🏁 番茄鐘結束！")
     import json
+
     print(json.dumps(final, indent=2))
     print("=" * 50)
     print(f"  最終狀態: {final['state']}")

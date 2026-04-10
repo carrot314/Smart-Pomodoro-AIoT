@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📡 設備狀態監控</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg-primary: #0f0f1a;
+      --bg-secondary: #1a1a2e;
+      --bg-card: rgba(30, 30, 55, 0.7);
+      --border: rgba(255, 255, 255, 0.08);
+      --text-primary: #e8e8f0;
+      --text-secondary: #8888aa;
+      --text-muted: #555570;
+      --accent: #ff6b6b;
+      --accent-glow: rgba(255, 107, 107, 0.3);
+      --green: #51cf66;
+      --green-glow: rgba(81, 207, 102, 0.3);
+      --blue: #339af0;
+      --blue-glow: rgba(51, 154, 240, 0.3);
+      --yellow: #fcc419;
+      --yellow-glow: rgba(252, 196, 25, 0.3);
+      --purple: #b197fc;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --font-sans: 'Inter', -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      line-height: 1.6;
+      overflow-x: hidden;
+    }
+
+    /* 背景動畫 */
+    body::before {
+      content: '';
+      position: fixed;
+      top: -50%; left: -50%;
+      width: 200%; height: 200%;
+      background: radial-gradient(ellipse at 30% 20%, rgba(51, 154, 240, 0.06) 0%, transparent 50%),
+                  radial-gradient(ellipse at 70% 80%, rgba(81, 207, 102, 0.06) 0%, transparent 50%);
+      animation: bgFloat 20s ease-in-out infinite alternate;
+      z-index: -1;
+    }
+    @keyframes bgFloat {
+      0% { transform: translate(0, 0) rotate(0deg); }
+      100% { transform: translate(-3%, 3%) rotate(3deg); }
+    }
+
+    .container {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.5rem;
+    }
+
+    /* Header */
+    .header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+    }
+    .header h1 {
+      font-size: 2rem;
+      font-weight: 700;
+      background: linear-gradient(135deg, var(--blue) 0%, var(--green) 100%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.5rem;
+    }
+    .header p {
+      color: var(--text-secondary);
+      font-size: 0.9rem;
+    }
+
+    /* Summary bar */
+    .summary-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem;
+      padding: 0.7rem 1.5rem;
+      border-radius: 50px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      backdrop-filter: blur(10px);
+      width: fit-content;
+      margin: 0 auto 2rem;
+      font-size: 0.85rem;
+    }
+    .summary-item {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+    .summary-dot {
+      width: 8px; height: 8px;
+      border-radius: 50%;
+    }
+    .summary-dot.online {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green-glow);
+    }
+    .summary-dot.offline {
+      background: var(--text-muted);
+    }
+    .summary-dot.total {
+      background: var(--blue);
+      box-shadow: 0 0 8px var(--blue-glow);
+    }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+      backdrop-filter: blur(12px);
+      transition: border-color 0.3s ease;
+    }
+    .card:hover { border-color: rgba(255, 255, 255, 0.12); }
+    .card-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+      margin-bottom: 1.2rem;
+    }
+
+    /* Device list */
+    .device-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .device-card {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 1.2rem;
+      transition: all 0.3s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .device-card:hover {
+      border-color: rgba(255, 255, 255, 0.15);
+      background: rgba(255, 255, 255, 0.05);
+    }
+    .device-card.online {
+      border-color: rgba(81, 207, 102, 0.25);
+    }
+    .device-card.online::before {
+      content: '';
+      position: absolute;
+      top: 0; left: 0;
+      width: 100%; height: 2px;
+      background: linear-gradient(90deg, var(--green), transparent);
+    }
+
+    .device-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 0.8rem;
+    }
+    .device-name {
+      font-weight: 600;
+      font-size: 1rem;
+      color: var(--text-primary);
+    }
+    .device-status-badge {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      padding: 0.2rem 0.6rem;
+      border-radius: 20px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .device-status-badge.online {
+      background: rgba(81, 207, 102, 0.12);
+      color: var(--green);
+    }
+    .device-status-badge.offline {
+      background: rgba(85, 85, 112, 0.2);
+      color: var(--text-muted);
+    }
+    .device-status-badge .dot {
+      width: 6px; height: 6px;
+      border-radius: 50%;
+    }
+    .device-status-badge.online .dot {
+      background: var(--green);
+      box-shadow: 0 0 6px var(--green-glow);
+      animation: pulse 2s infinite;
+    }
+    .device-status-badge.offline .dot {
+      background: var(--text-muted);
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.4; }
+    }
+
+    .device-info {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.5rem;
+    }
+    .device-info-item {
+      display: flex;
+      flex-direction: column;
+    }
+    .device-info-label {
+      font-size: 0.65rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .device-info-value {
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+
+    /* Empty state */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--text-muted);
+    }
+    .empty-state .icon {
+      font-size: 3rem;
+      margin-bottom: 1rem;
+    }
+
+    /* Loading spinner */
+    .loading {
+      text-align: center;
+      padding: 3rem;
+      color: var(--text-muted);
+    }
+    .spinner {
+      display: inline-block;
+      width: 24px; height: 24px;
+      border: 2px solid var(--border);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin 0.8s linear infinite;
+      margin-bottom: 0.8rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Responsive */
+    @media (max-width: 680px) {
+      .device-grid { grid-template-columns: 1fr; }
+      .container { padding: 1.5rem 1rem; }
+      .summary-bar { flex-wrap: wrap; gap: 0.8rem; }
+    }
+
+    /* Login form */
+    .login-card {
+      max-width: 380px;
+      margin: 0 auto;
+    }
+    .login-card .form-group {
+      margin-bottom: 1rem;
+    }
+    .login-card .form-group label {
+      display: block;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+      margin-bottom: 0.35rem;
+      font-weight: 500;
+    }
+    .login-card .form-group input {
+      width: 100%;
+      padding: 0.6rem 0.85rem;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      color: var(--text-primary);
+      font-family: var(--font-mono);
+      font-size: 0.9rem;
+      transition: all 0.2s ease;
+      outline: none;
+    }
+    .login-card .form-group input:focus {
+      border-color: var(--blue);
+      box-shadow: 0 0 0 3px var(--blue-glow);
+    }
+    .btn-login {
+      width: 100%;
+      padding: 0.7rem 1rem;
+      border: none;
+      border-radius: var(--radius-sm);
+      font-family: var(--font-sans);
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      background: linear-gradient(135deg, var(--blue), #2b8ad8);
+      color: #fff;
+      box-shadow: 0 4px 15px var(--blue-glow);
+      transition: all 0.2s ease;
+    }
+    .btn-login:hover { transform: translateY(-1px); }
+    .btn-login:active { transform: translateY(0); }
+    .btn-login:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+    .login-error {
+      color: var(--accent);
+      font-size: 0.8rem;
+      margin-top: 0.8rem;
+      text-align: center;
+    }
+    .user-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.8rem;
+      margin-bottom: 1rem;
+      font-size: 0.8rem;
+      color: var(--text-secondary);
+    }
+    .btn-logout {
+      background: none;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      padding: 0.2rem 0.5rem;
+      border-radius: 6px;
+      cursor: pointer;
+      font-family: var(--font-sans);
+      transition: all 0.2s ease;
+    }
+    .btn-logout:hover { color: var(--accent); border-color: var(--accent); }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <!-- Header -->
+  <div class="header">
+    <h1>📡 設備狀態即時監控</h1>
+    <p>透過定時輪詢即時監控所有 IoT 設備的在線狀態</p>
+  </div>
+
+  <!-- User bar (登入後顯示) -->
+  <div class="user-bar" id="userBar" style="display:none;">
+    <span>👤 <strong id="userName"></strong></span>
+    <button class="btn-logout" onclick="logout()">登出</button>
+  </div>
+
+  <div class="summary-bar" id="summaryBar" style="display:none;">
+    <div class="summary-item">
+      <span class="summary-dot total"></span>
+      <span>全部 <strong id="totalCount">0</strong></span>
+    </div>
+    <div class="summary-item">
+      <span class="summary-dot online"></span>
+      <span>在線 <strong id="onlineCount">0</strong></span>
+    </div>
+    <div class="summary-item">
+      <span class="summary-dot offline"></span>
+      <span>離線 <strong id="offlineCount">0</strong></span>
+    </div>
+    <button class="btn-logout" onclick="loadDevices()" style="margin-left: 1rem;" id="btnRefresh">🔄 重新整理</button>
+  </div>
+
+  <!-- Device grid -->
+  <div id="deviceContainer">
+    <!-- 登入表單 (初始顯示) -->
+    <div class="card login-card" id="loginCard">
+      <div class="card-title">🔐 登入以查看設備</div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="form-group">
+          <label for="loginUsername">帳號</label>
+          <input type="text" id="loginUsername" placeholder="請輸入帳號" autocomplete="username" required>
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">密碼</label>
+          <input type="password" id="loginPassword" placeholder="請輸入密碼" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="btn-login" id="btnLogin">登入</button>
+        <div class="login-error" id="loginError" style="display:none;"></div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<script>
+  // ── 全域狀態 ──────────────────────────────────
+  const devices = {};         // { device_id: { info, status } }
+  const API_URL = `/devices/`;
+  const LOGIN_URL = `/accounts/login/`;
+
+  let authToken = sessionStorage.getItem('knoxToken') || null;
+  let currentUser = sessionStorage.getItem('currentUser') || null;
+  let pollingInterval = null;
+
+  // ── 登入流程 ──────────────────────────────────
+  async function handleLogin(event) {
+    event.preventDefault();
+    const btn = document.getElementById('btnLogin');
+    const errEl = document.getElementById('loginError');
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = '登入中…';
+
+    const username = document.getElementById('loginUsername').value;
+    const password = document.getElementById('loginPassword').value;
+
+    try {
+      const resp = await fetch(LOGIN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+
+      const json = await resp.json();
+
+      if (!resp.ok) {
+        const msg = json.non_field_errors?.[0]
+          || json.detail
+          || json.message
+          || '登入失敗，請確認帳號密碼';
+        throw new Error(msg);
+      }
+
+      // Knox 回傳格式：{ token: "...", expiry: "...", user: {...} }
+      // 也可能被 CustomJSONRenderer 包一層: { code: 200, data: { token, ... } }
+      const data = json.data || json;
+      authToken = data.token;
+      currentUser = username;
+
+      if (!authToken) {
+        throw new Error('伺服器未回傳 Token');
+      }
+
+      // 存入 sessionStorage
+      sessionStorage.setItem('knoxToken', authToken);
+      sessionStorage.setItem('currentUser', currentUser);
+
+      showAuthenticatedUI();
+      loadDevices();
+
+      // 每五秒自動刷新
+      if (!pollingInterval) {
+        pollingInterval = setInterval(loadDevices, 5000);
+      }
+
+    } catch (err) {
+      errEl.textContent = err.message;
+      errEl.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '登入';
+    }
+  }
+
+  function logout() {
+    authToken = null;
+    currentUser = null;
+    sessionStorage.removeItem('knoxToken');
+    sessionStorage.removeItem('currentUser');
+
+    if (pollingInterval) {
+      clearInterval(pollingInterval);
+      pollingInterval = null;
+    }
+
+    // 清空設備列表
+    Object.keys(devices).forEach(k => delete devices[k]);
+
+    showLoginUI();
+  }
+
+  function showLoginUI() {
+    document.getElementById('userBar').style.display = 'none';
+    document.getElementById('summaryBar').style.display = 'none';
+    document.getElementById('deviceContainer').innerHTML = `
+      <div class="card login-card" id="loginCard">
+        <div class="card-title">🔐 登入以查看設備</div>
+        <form id="loginForm" onsubmit="handleLogin(event)">
+          <div class="form-group">
+            <label for="loginUsername">帳號</label>
+            <input type="text" id="loginUsername" placeholder="請輸入帳號" autocomplete="username" required>
+          </div>
+          <div class="form-group">
+            <label for="loginPassword">密碼</label>
+            <input type="password" id="loginPassword" placeholder="請輸入密碼" autocomplete="current-password" required>
+          </div>
+          <button type="submit" class="btn-login" id="btnLogin">登入</button>
+          <div class="login-error" id="loginError" style="display:none;"></div>
+        </form>
+      </div>`;
+  }
+
+  function showAuthenticatedUI() {
+    document.getElementById('userBar').style.display = 'flex';
+    document.getElementById('userName').textContent = currentUser;
+    document.getElementById('summaryBar').style.display = 'flex';
+    document.getElementById('deviceContainer').innerHTML = `
+      <div class="loading">
+        <div class="spinner"></div>
+        <div>正在載入設備列表…</div>
+      </div>`;
+  }
+
+  // ── 載入設備列表 ────────────────────────────────
+  async function loadDevices() {
+    const btnRef = document.getElementById('btnRefresh');
+    if (btnRef) btnRef.disabled = true;
+
+    try {
+      const resp = await fetch(API_URL, {
+        headers: { 'Authorization': `Token ${authToken}` },
+      });
+
+      if (resp.status === 401 || resp.status === 403) {
+        logout();
+        return;
+      }
+
+      const json = await resp.json();
+      // DRF 分頁格式 (可能被 CustomJSONRenderer 包裝)
+      const data = json.data || json;
+      const list = data.results || data;
+
+      if (!Array.isArray(list) || list.length === 0) {
+        document.getElementById('deviceContainer').innerHTML = `
+          <div class="empty-state">
+            <div class="icon">📡</div>
+            <div>目前沒有已註冊的設備</div>
+          </div>`;
+        return;
+      }
+
+      renderDevices(list);
+      updateSummary();
+
+    } catch (err) {
+      document.getElementById('deviceContainer').innerHTML = `
+        <div class="empty-state">
+          <div class="icon">⚠️</div>
+          <div>無法載入設備列表</div>
+          <div style="margin-top:0.5rem;font-size:0.8rem;color:var(--text-muted);">${escapeHtml(err.message)}</div>
+        </div>`;
+    } finally {
+      if (btnRef) btnRef.disabled = false;
+    }
+  }
+
+  // ── 渲染設備清單 ────────────────────────────────
+  function renderDevices(list) {
+    let container = document.getElementById('deviceContainer');
+    let grid = document.getElementById('deviceGrid');
+    
+    if (!grid) {
+      container.innerHTML = `<div class="device-grid" id="deviceGrid"></div>`;
+      grid = document.getElementById('deviceGrid');
+    }
+
+    // 紀錄這次獲取到的 device ids，以便刪除不存在的卡片
+    const currentDeviceIds = new Set(list.map(d => String(d.id)));
+
+    list.forEach(device => {
+      devices[device.id] = { info: device, status: device.is_online ? 'online' : 'offline' };
+      
+      const typeMap = { pomodoro: '🍅 番茄鐘', camera: '📷 攝影機', other: '📦 其他' };
+      const typeName = typeMap[device.device_type] || device.device_type;
+
+      const lastSeen = device.last_seen
+        ? new Date(device.last_seen).toLocaleString('zh-TW', { hour12: false })
+        : '—';
+
+      let card = document.getElementById(`device-${device.id}`);
+      
+      if (!card) {
+        // 如果卡片不存在，新增它
+        card = document.createElement('div');
+        card.id = `device-${device.id}`;
+        grid.appendChild(card);
+      }
+
+      // 更新卡片內容與樣式
+      card.className = `device-card ${device.is_online ? 'online' : ''}`;
+      card.innerHTML = `
+        <div class="device-header">
+          <span class="device-name">${escapeHtml(device.device_name)}</span>
+          <div class="device-status-badge ${device.is_online ? 'online' : 'offline'}" id="badge-${device.id}">
+            <span class="dot"></span>
+            <span id="badge-text-${device.id}">${device.is_online ? '在線' : '離線'}</span>
+          </div>
+        </div>
+        <div class="device-info">
+          <div class="device-info-item">
+            <span class="device-info-label">設備 ID</span>
+            <span class="device-info-value">${escapeHtml(device.id)}</span>
+          </div>
+          <div class="device-info-item">
+            <span class="device-info-label">類型</span>
+            <span class="device-info-value">${typeName}</span>
+          </div>
+          <div class="device-info-item">
+            <span class="device-info-label">最後上線</span>
+            <span class="device-info-value" id="lastseen-${device.id}">${lastSeen}</span>
+          </div>
+          <div class="device-info-item">
+            <span class="device-info-label">狀態</span>
+            <span class="device-info-value" id="active-${device.id}">${device.is_active ? '✅ 啟用' : '⛔ 停用'}</span>
+          </div>
+        </div>
+      `;
+    });
+
+    // 移除已經不存在的設備卡片
+    Array.from(grid.children).forEach(childCard => {
+      const devId = childCard.id.replace('device-', '');
+      if (!currentDeviceIds.has(devId)) {
+        grid.removeChild(childCard);
+        delete devices[devId];
+      }
+    });
+  }
+
+  // ── UI 更新 ────────────────────────────────────
+  function updateSummary() {
+    const ids = Object.keys(devices);
+    const online = ids.filter(id => devices[id].status === 'online').length;
+    const total = ids.length;
+    document.getElementById('totalCount').textContent = total;
+    document.getElementById('onlineCount').textContent = online;
+    document.getElementById('offlineCount').textContent = total - online;
+  }
+
+  function escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+
+  // ── 啟動 ──────────────────────────────────────
+  // 如果 sessionStorage 已有 Token，自動恢復會話
+  if (authToken && currentUser) {
+    showAuthenticatedUI();
+    loadDevices();
+    if (!pollingInterval) {
+      pollingInterval = setInterval(loadDevices, 5000);
+    }
+  }
+</script>
+
+</body>
+</html>

@@ -24,7 +24,6 @@ from filesmanage.serializers import ImageFileSerializer
 
 
 class ImageFileView(APIView):
-
     DEFAULT_SIZES = {
         "USER_PROFILE": (400, 400),
         "BLOG_HERO": (1920, 1920),
@@ -86,11 +85,7 @@ class ImageFileView(APIView):
         images = files.getlist("files") if files else []
 
         req_data = getattr(request, "data", {})
-        purpose = (
-            str(req_data.get("purpose", "")).upper()
-            if isinstance(req_data, dict)
-            else ""
-        )
+        purpose = str(req_data.get("purpose", "")).upper() if isinstance(req_data, dict) else ""
         if purpose in self.DEFAULT_SIZES:
             size = self.DEFAULT_SIZES[purpose]
         else:
@@ -141,9 +136,7 @@ class ImageFileView(APIView):
             data["errors"] = errors
         return Response(
             data=data,
-            status=(
-                status.HTTP_201_CREATED if images_urls else status.HTTP_400_BAD_REQUEST
-            ),
+            status=(status.HTTP_201_CREATED if images_urls else status.HTTP_400_BAD_REQUEST),
         )
 
     @extend_schema(
@@ -168,18 +161,14 @@ class ImageFileView(APIView):
     def delete(self, request: Request):
         ids_str = request.query_params.get("ids")
         if not ids_str:
-            return Response(
-                {"detail": "請提供 ids 參數"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"detail": "請提供 ids 參數"}, status=status.HTTP_400_BAD_REQUEST)
 
         # 2. 簡單的防呆：把字串轉成整數列表，並過濾掉非數字的髒資料
         try:
             # 將 "1,2,3" 轉換成 [1, 2, 3]
             images_id = [int(i) for i in ids_str.split(",") if i.strip().isdigit()]
         except ValueError:
-            return Response(
-                {"detail": "ID 格式錯誤"}, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response({"detail": "ID 格式錯誤"}, status=status.HTTP_400_BAD_REQUEST)
         if not images_id:
             return Response(status=status.HTTP_204_NO_CONTENT)
         # 批量查詢

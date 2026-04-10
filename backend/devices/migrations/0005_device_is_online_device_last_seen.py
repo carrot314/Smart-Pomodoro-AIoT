@@ -4,20 +4,19 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('devices', '0004_alter_device_id'),
+        ("devices", "0004_alter_device_id"),
     ]
 
     operations = [
         migrations.AddField(
-            model_name='device',
-            name='is_online',
-            field=models.BooleanField(default=False, help_text='是否在線'),
+            model_name="device",
+            name="is_online",
+            field=models.BooleanField(default=False, help_text="是否在線"),
         ),
         migrations.AddField(
-            model_name='device',
-            name='last_seen',
-            field=models.DateTimeField(auto_now=True, help_text='最後上線時間'),
+            model_name="device",
+            name="last_seen",
+            field=models.DateTimeField(auto_now=True, help_text="最後上線時間"),
         ),
     ]

@@ -397,20 +397,24 @@ class WsSchema:
     _ws_status_message_serializer = inline_serializer(
         name="設備狀態與操作訊息",
         fields={
-            "type": serializers.CharField(
+            "type": serializers.ChoiceField(
+                choices=["pong", "register_cam_ack", "error"],
                 help_text=(
-                    '訊息類型，例如 "pong", "pomodoro_started_ack", "pomodoro_updated_ack", "error"'
-                )
+                    '訊息類型："pong" (心跳回應)、'
+                    '"register_cam_ack" (攝影機串流註冊確認)、'
+                    '"error" (錯誤)'
+                ),
             ),
-            "status": serializers.CharField(required=False),
+            "status": serializers.CharField(
+                required=False,
+                help_text='操作狀態，如 "alive"、"success"',
+            ),
             "datetime": serializers.ListField(
                 child=serializers.IntegerField(),
                 required=False,
                 help_text="時間同步陣列 [year, month, day, weekday, hour, minute, second, 0]",
             ),
-            "pomodoro_id": serializers.IntegerField(required=False),
-            "message": serializers.CharField(required=False),
-            "errors": serializers.DictField(required=False),
+            "message": serializers.CharField(required=False, help_text="錯誤時的說明文字"),
         },
     )
 
@@ -441,40 +445,51 @@ class WsSchema:
 ## 訊息通訊格式 (Client <-> Server)
 
 ### 1. 心跳機制 (Ping / Pong)
+
 設備定時發送 Ping 維持連線並同步時間：
+
 - **Client 發送**: `{"type": "ping"}`
-- **Server 回應**: `{"type": "pong", "status": "alive", "datetime": [...]}`
-
-### 2. 番茄鐘開始 (pomodoro_started)
-設備開始番茄鐘計時時發送資料：
-- **Client 發送**: 
+- **Server 回應**:
 ```json
-{
-  "type": "pomodoro_started",
-  "data": {
-    "start_time": "2026-03-23T16:00:00+08:00",
-    "summary": "專注任務"
-  }
-}
+{"type": "pong", "status": "alive", "datetime": [2026, 4, 9, 3, 16, 3, 41, 0]}
 ```
-- **Server 成功回應**: `{"type": "pomodoro_started_ack", "pomodoro_id": 123}`
-- **Server 失敗回應**: `{"type": "error", "message": "番茄鐘建立失敗", "errors": {...}}`
 
-### 3. 番茄鐘狀態更新 (pomodoro_updated)
-設備在切換狀態 (如進入休息) 時同步：
+> `datetime` 格式為 `[year, month, day, weekday, hour, minute, second, 0]`，
+> 供 MicroPython 設備直接呼叫 `machine.RTC().datetime()` 使用。
+
+---
+
+### 2. 攝影機串流位址上報 (stream_info)
+
+**僅供 ESP32-CAM 等攝影機類型設備使用**。設備連線後主動上報自身串流位址，
+Server 將位址存入 Cache，供 `pomodoros` 模組在使用者啟動番茄鐘時通知 Vision Manager 啟動解析。
+
 - **Client 發送**:
 ```json
 {
-  "type": "pomodoro_updated",
-  "pomodoro_id": 123,
-  "data": {
-    "history": [{"time": 1710000000, "change": [0, 1], "msg": "Start"}],
-    "is_completed": false
-  }
+  "type": "stream_info",
+  "ip": "192.168.1.150",
+  "port": 80,
+  "path": "/stream"
 }
 ```
-- **Server 成功回應**: `{"type": "pomodoro_updated_ack", "status": "success"}`
-- **Server 失敗回應**: `{"type": "error", "message": "缺少 pomodoro_id"}` 或其他錯誤訊息
+
+| 欄位 | 類型 | 必填 | 說明 |
+|:---|:---:|:---:|:---|
+| `type` | str | ✅ | 固定為 `"stream_info"` |
+| `ip` | str | ✅ | 攝影機串流位址（區域網路 IP）|
+| `port` | int | ❌ | HTTP 串流埠號，預設 `80` |
+| `path` | str | ❌ | 串流路徑，預設為空字串，最終合成 `http://{ip}:{port}/{path}` |
+
+- **Server 成功回應**: `{"type": "register_cam_ack", "status": "success"}`
+
+> **注意**：Server 斷線時會自動清除 Cache 並通知 Vision Manager 停止解析。
+
+---
+
+### 3. 其他未知類型
+
+若 Server 收到未知的 `type`，會在 Server 端記錄 log 但**不回傳**任何訊息給設備。
         """,
         responses={
             status.HTTP_200_OK: OpenApiResponse(

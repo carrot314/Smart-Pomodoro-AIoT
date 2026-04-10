@@ -1,0 +1,26 @@
+# OpenCV 視訊處理與疲勞檢測 Worker Manager 設定檔
+
+# MediaPipe 面部地標偵測模型 (.task) 的路徑 (相對專案根目錄)
+model_asset_path: "models/face_landmarker.task"
+
+# 當連續 N 個 frame 無法讀取相機影像時，判定相機離線並自殺 (結束進程)
+max_read_errors: 30
+
+# 連續偵測空結果的幀數緩衝：MediaPipe 在靜止場景下可能短暫追蹤失敗，
+# 需連續 N 幀均無人臉才開始啟動 no_face 計時器，任一幀偵測到人臉立刻歸零。
+# 樹莓派約 10fps → 10 幀 ≈ 1 秒緩衝；一般攝影機 30fps → 建議設 15~30。
+no_face_frame_buffer: 10
+
+# 分析狀態轉換的連續時間門檻 (單位：秒)
+# 必須要連續滿足條件超過以下秒數，才會向邊緣設備發送對應的異常代號
+timeouts:
+  no_face: 5.0    # 20: 找不到人臉
+  sleeping: 5.0   # 21: 睡覺
+  yawning: 1.5    # 22: 打哈欠
+  normal: 5.0     # 10: 恢復正常 (緩衝，避免人剛回到鏡頭即立刻觸發恢復)
+
+# 疲勞判定閥值
+thresholds:
+  blink: 0.4      # 雙眼平均閉合度超過此值，判定為閉眼
+  jaw: 0.4        # 張嘴程度超過此值，判定為打哈欠
+  wink: 0.2       # 雙眼閉合度差距小於此值，才算雙眼同時閉上

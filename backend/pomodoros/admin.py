@@ -8,6 +8,7 @@ class TagAdmin(admin.ModelAdmin):
     list_display = ("id", "name")
     search_fields = ("name",)
 
+
 @admin.register(Pomodoro)
 class PomodoroAdmin(admin.ModelAdmin):
     list_display = (
@@ -19,6 +20,6 @@ class PomodoroAdmin(admin.ModelAdmin):
         "is_completed",
     )
     list_filter = ("is_completed", "start_time", "user", "device")
-    search_fields = ("user__username", "device__name", "device__mac_address", "summary")
+    search_fields = ("user__username", "device__id", "summary")
     filter_horizontal = ("tags",)
     readonly_fields = ("start_time",)

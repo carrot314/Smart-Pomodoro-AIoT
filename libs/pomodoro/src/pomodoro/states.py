@@ -43,7 +43,7 @@ class PomodoroState:
         LEARNING: "LEARNING",
         REST: "REST",
         LONG_REST: "LONG_REST",
-        SHORT_REST: "SHORT_REST"
+        SHORT_REST: "SHORT_REST",
     }
     ALL_STATES = tuple(_STATE_NAMES.values())
 

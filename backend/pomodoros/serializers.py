@@ -34,9 +34,7 @@ class PomodoroHistorySerializer(serializers.Serializer):
         help_text="狀態變化 [from, to]",
     )
     msg = serializers.CharField(allow_null=True, required=False, default=None)
-    note = serializers.CharField(
-        max_length=255, allow_null=True, required=False, default=None
-    )
+    note = serializers.CharField(max_length=255, allow_null=True, required=False, default=None)
 
 
 class TagNameListField(serializers.ListField):
@@ -91,6 +89,7 @@ class PomodoroSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "device",
+            "camera",
             "start_time",
             "end_time",
             "history",
@@ -138,6 +137,7 @@ class PomodoroListSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "device",
+            "camera",
             "start_time",
             "end_time",
             "tags",
@@ -171,6 +171,7 @@ class PomodoroCreateSerializer(serializers.ModelSerializer):
             "id",
             "user",
             "device",
+            "camera",
             "start_time",
             "end_time",
             "history",

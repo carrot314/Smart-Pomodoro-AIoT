@@ -47,9 +47,7 @@ class Device(models.Model):
     is_active = models.BooleanField(default=True, help_text="是否啟用")
     is_online = models.BooleanField(default=False, help_text="是否在線")
     last_seen = models.DateTimeField(default=timezone.now, help_text="最後上線時間")
-    is_provisioned = models.BooleanField(
-        default=False, help_text="設備是否已成功領取Key"
-    )
+    is_provisioned = models.BooleanField(default=False, help_text="設備是否已成功領取Key")
 
     class Meta:
         verbose_name = "裝置"

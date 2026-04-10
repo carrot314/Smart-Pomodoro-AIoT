@@ -201,9 +201,7 @@ def get_list_extend_schema(
                     fields={
                         "count": serializers.IntegerField(),
                         "next": serializers.URLField(required=False, allow_null=True),
-                        "previous": serializers.URLField(
-                            required=False, allow_null=True
-                        ),
+                        "previous": serializers.URLField(required=False, allow_null=True),
                         "results": response_serializer,
                     },
                 ),

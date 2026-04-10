@@ -3,7 +3,14 @@ name = "smart-pomodoro-root"                      # 改個名字以示區別
 version = "0.1.0"
 description = "Root workspace for smart-pomodoro"
 requires-python = ">=3.12,<3.13"
-dependencies = ["pomodoro", "vision-utils", "backend"]       # 根目錄可以不放依賴，或只放全局工具
+dependencies = [
+    "pomodoro",
+    "vision-utils",
+    "backend",
+    "redis>=7.4.0",
+    "channels-redis>=4.3.0",
+    "pyyaml>=6.0.3",
+]       # 根目錄可以不放依賴，或只放全局工具
 
 [tool.uv]
 package = false
