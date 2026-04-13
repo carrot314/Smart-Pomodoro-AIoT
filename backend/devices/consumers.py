@@ -135,11 +135,30 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
             0,
         ]
 
+    @staticmethod
+    def _extract_header(scope: Any, header_name: str) -> str | None:
+        """從 ASGI scope 的 headers 中安全地提取指定 HTTP Header 的值。
+
+        Django Channels 將所有 Header 名稱統一轉換為小寫 bytes，
+        故 'X-Device-Key' 應以 b'x-device-key' 形式查找。
+
+        Args:
+            scope (dict): Django Channels 的 scope 字典。
+            header_name (str): 要提取的 Header 名稱（不區分大小寫）。
+
+        Returns:
+            str | None: Header 的字串值，若不存在則回傳 None。
+        """
+        headers = dict(scope.get("headers", []))
+        key_bytes = header_name.lower().encode("utf-8")
+        value_bytes = headers.get(key_bytes)
+        return value_bytes.decode("utf-8") if value_bytes else None
+
     async def connect(self) -> None:
         """處理 WebSocket 連線建立
 
-        驗證路由參數與設備存在性，接受連線後回傳時間同步訊息，
-        並啟動心跳看門狗背景任務來監控設備是否仍然存活。
+        驗證 URL 路由中的 Device ID 與 HTTP Header 中的 X-Device-Key，
+        接受連線後回傳時間同步訊息，並啟動心跳看門狗背景任務來監控設備是否仍然存活。
         """
         # 1. 安全檢查
         if "url_route" not in self.scope or "device_id" not in self.scope["url_route"]["kwargs"]:
@@ -149,26 +168,48 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
         # 2. 獲取設備 ID
         self.device_id: str = self.scope["url_route"]["kwargs"]["device_id"]
 
-        # 3. 驗證設備存在性並快取
-        try:
-            self.device = await Device.objects.select_related("owner").aget(id=self.device_id)
-        except Device.DoesNotExist:
+        # 3. 從 HTTP Header 提取 X-Device-Key（Key 不應出現在 URL 中）
+        device_key = self._extract_header(self.scope, "X-Device-Key")
+        if not device_key:
+            print(f"DEBUG: 設備 {self.device_id} 拒絕連線：缺少 X-Device-Key Header。")
             await self.close()
             return
 
-        # 4. 設定群組名稱並加入群組
+        # 4. 嚴格驗證 Device ID 與 Key 是否匹配，且裝置必須為啟用狀態
+        try:
+            self.device = await Device.objects.select_related("owner").aget(
+                id=self.device_id,
+                key=device_key,
+                is_active=True,
+            )
+        except Device.DoesNotExist:
+            print(f"DEBUG: 設備 {self.device_id} 驗證失敗：無效的 ID 或 Key，或設備未啟用。")
+            # NOTE: 先 accept 再回傳明確的錯誤 JSON，幫助硬體端區分一般網路錯誤與授權失敗
+            await self.accept()
+            await self.send_json(
+                {
+                    "type": "error",
+                    "code": "AUTH_FAILED",
+                    "message": "Invalid Device ID, Key, or device is disabled.",
+                }
+            )
+            await asyncio.sleep(0.5)
+            await self.close(code=4001)
+            return
+
+        # 5. 設定群組名稱並加入群組
         self.room_group_name = f"status_{self.device_id}"
         await self.channel_layer.group_add(self.room_group_name, self.channel_name)
 
-        # 5. 記錄本次連線的時間戳，用於 disconnect 時的 Race Condition 防護
+        # 6. 記錄本次連線的時間戳，用於 disconnect 時的 Race Condition 防護
         self._connected_at = timezone.now()
 
-        # 6. 更新資料庫狀態
+        # 7. 更新資料庫狀態
         await Device.objects.filter(id=self.device_id).aupdate(
             is_online=True, last_seen=self._connected_at
         )
 
-        # 7. 接受連線並發送時間同步訊息
+        # 8. 接受連線並發送時間同步訊息
         await self.accept()
         await self.send_json(
             {
@@ -177,7 +218,7 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
             }
         )
 
-        # 8. 啟動心跳看門狗背景任務
+        # 9. 啟動心跳看門狗背景任務
         # 背景任務會定期檢查 last_seen，若設備不正常斷電沒有發送 Ping，此任務將主動關閉連線。
         self._watchdog_task = asyncio.create_task(self._heartbeat_watchdog())
 

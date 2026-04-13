@@ -1,11 +1,26 @@
 import uasyncio as asyncio
-from libs.base_app import BaseApp
+from base_app import BaseApp
+from display_manager import DisplayManager
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
 
 
 class PomodoroApp(BaseApp):
-    # 配置常量
+    """番茄鐘應用程式
+
+    針對 0.96吋雙色 OLED（128x64）重新設計畫面佈局：
+
+    雙色分區對應：
+      ┌────────────────────────────┐  row 0
+      │ FOCUSING           2/4     │  黃色區 (row 0-15): 狀態 + 進度
+      ├────────────────────────────┤  row 15
+      │                            │
+      │        25 : 00             │  藍色區 (row 16-63)
+      │                            │  大字倒計時 (3x 縮放, y=22)
+      │  ████████████░░░░░░░░░░░░  │  進度條 (y=54)
+      └────────────────────────────┘  row 63
+    """
+
     DEFAULT_CONFIG = {
         "learning_t": 25,
         "short_rest_t": 5,
@@ -17,61 +32,35 @@ class PomodoroApp(BaseApp):
     def __init__(self, manager):
         super().__init__(manager)
         self.name = "Pomodoro"
-        # 使用更穩定的同步版狀態機
+        # 使用同步版狀態機
         self.timer = PomodoroTimer(context=self.DEFAULT_CONFIG.copy())
 
-        # 圖標 (番茄)
+        # 圖標 (番茄，16x16 MONO_HLSB)
         self.icon = bytearray(
             [
-                0x00,
-                0x00,
-                0x01,
-                0x80,
-                0x03,
-                0xC0,
-                0x03,
-                0xC0,
-                0x1F,
-                0xF8,
-                0x3F,
-                0xFC,
-                0x7F,
-                0xFE,
-                0x7F,
-                0xFE,
-                0x7F,
-                0xFE,
-                0x7F,
-                0xFE,
-                0x7F,
-                0xFE,
-                0x7F,
-                0xFE,
-                0x3F,
-                0xFC,
-                0x1F,
-                0xF8,
-                0x07,
-                0xE0,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
-                0x00,
+                0x00, 0x00, 0x01, 0x80, 0x03, 0xC0, 0x03, 0xC0,
+                0x1F, 0xF8, 0x3F, 0xFC, 0x7F, 0xFE, 0x7F, 0xFE,
+                0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE,
+                0x3F, 0xFC, 0x1F, 0xF8, 0x07, 0xE0, 0x00, 0x00,
             ]
         )
 
-    async def on_start(self):
+    async def on_start(self) -> None:
+        """進入前台時呼叫"""
         self.log("on_start called.")
-        if self.timer.state == PomodoroState.IDLE:
-            self.log("Starting a new Pomodoro session.")
-            self.timer.start()
         self.log("[POMO] Sync timer started/resumed.")
 
-    async def on_loop(self):
+    async def on_loop(self) -> None:
+        """前台主渲染循環
+
+        佈局：
+          - 黃色區 (0-15)  : 左=狀態文字, 右=回合進度
+          - 藍色區 (16-53) : 3x 放大倒計時數字（置中）
+          - 藍色區底部(54-63): 整體工作進度條
+        """
         self.log("Foreground loop entered.")
-        display = self.manager.display
+        dm = DisplayManager(self.manager.display)
+
         while True:
             # 1. 驅動狀態機 (步進時間)
             self.timer.update()
@@ -81,49 +70,89 @@ class PomodoroApp(BaseApp):
             state = snap["state"]
             sub_state = snap.get("sub_state")
             rest_type = snap.get("rest_type")
-            cd = int(snap["countdown"])
-            current_round = snap["current_count"]
-            target_round = snap["target_count"]
+            cd = int(snap.get("countdown", snap.get("learning_t", 25) * 60))
+            current_round = snap.get("current_count", 1)
+            target_round = snap.get("target_count", 4)
 
-            # 3. 渲染 UI
-            display.fill(0)
-
-            title = "IDLE"
+            # 3. 組合顯示字串
             if state == PomodoroState.WORK:
                 if sub_state == PomodoroState.LEARNING:
                     title = "FOCUSING"
                 else:
-                    title = (
-                        "L.REST" if rest_type == PomodoroState.LONG_REST else "S.REST"
-                    )
+                    title = "L.REST" if rest_type == PomodoroState.LONG_REST else "S.REST"
             elif state == PomodoroState.PAUSE:
                 title = "PAUSED"
+            else:
+                title = "IDLE"
 
-            display.text(title, (128 - len(title) * 8) // 2, 15, 1)
+            progress_str = f"{current_round}/{target_round}"
+
+            # 4. 渲染
+            dm.clear()
+
+            # ── 黃色頂欄 (row 0-15)：狀態 + 回合進度 ──
+            dm.draw_header(title, progress_str)
+
+            # ── 藍色區 (row 16-63)：大字倒計時 ──
             mins, secs = divmod(cd, 60)
-            display.text(f"{mins:02d}:{secs:02d}", 44, 35, 1)
-            progress_str = f"Rnd {current_round}/{target_round}"
-            display.text(progress_str, (128 - len(progress_str) * 8) // 2, 52, 1)
+            time_str = f"{mins:02d}:{secs:02d}"
+            # 3x 縮放: 5字元 * 8px * 3 = 120px，水平置中
+            # 垂直置中於藍色區 48px 上半段 (y=16+5=21 讓視覺置中)
+            dm.draw_scaled_text_centered(time_str, 22, scale=3)
 
-            display.show()
+            # ── 藍色區底部 (y=54-63)：當前階段時間進度條 ──
+            # FIX: 原邏輯 (current_round - 1) / target_round 在 round 1 永遠為 0。
+            # 改為顯示當前階段（專注/休息）的時間消耗進度：
+            #   progress = (total_segment - countdown) / total_segment
+            # 頂欄已有 "1/4" 回合計數，進度條負責即時的「當下進度」視覺化。
+            if state == PomodoroState.IDLE:
+                dm.draw_text_centered("Press SELECT", 55)
+            else:
+                # 根據當前子狀態取對應的總時長（秒）
+                if sub_state == PomodoroState.LEARNING:
+                    total_seg = snap.get("learning_t", 25) * 60
+                elif rest_type == PomodoroState.LONG_REST:
+                    total_seg = snap.get("long_rest_t", 15) * 60
+                else:
+                    total_seg = snap.get("short_rest_t", 5) * 60
+
+                # 已流逝 = 總時長 - 剩餘倒計時；轉換為 0.0~1.0 進度
+                elapsed = max(0, total_seg - cd)
+                progress = elapsed / total_seg if total_seg > 0 else 0.0
+                dm.draw_progress_bar(4, 55, 120, 7, progress)
+
+            dm.commit()
             await asyncio.sleep_ms(500)
 
-    def handle_input(self, button_id, is_long_press=False):
+
+    def handle_input(self, button_id: int, is_long_press: bool = False) -> None:
+        """處理按鍵事件
+
+        Args:
+            button_id (int): 按鍵 ID（13=Next, 4=Select）
+            is_long_press (bool): 是否為長按
+        """
         if is_long_press:
+            if button_id == 13:
+                self.log("Resetting Pomodoro timer.")
+                self.timer = PomodoroTimer(context=self.DEFAULT_CONFIG.copy())
             return
+
         self.log(f"Input received: Pin {button_id}")
 
         if button_id == 4:  # Select: 切換 暫停/開始
             if self.timer.state == PomodoroState.PAUSE:
                 self.log("Resuming session.")
-                self.timer.update(signal=PomodoroSignal.START,msg="用戶繼續番茄鐘")
+                self.timer.update(signal=PomodoroSignal.START, msg="用戶繼續番茄鐘")
             elif self.timer.state == PomodoroState.WORK:
                 self.log("Pausing session.")
-                self.timer.update(signal=PomodoroSignal.INTERRUPT,msg="用戶主動暫停")
+                self.timer.update(signal=PomodoroSignal.INTERRUPT, msg="用戶主動暫停")
             elif self.timer.state == PomodoroState.IDLE:
                 self.timer.start()
 
         elif button_id == 13:  # Next: 跳過當前階段
             if self.timer.state == PomodoroState.WORK:
-                self.log("Skipping to next phase.")
-                self.timer.update(signal=PomodoroSignal.NEXT)
+                snap = self.timer.now()
+                if snap.get("sub_state") == PomodoroState.REST:
+                    self.log("Skipping to next phase.")
+                    self.timer.update(signal=PomodoroSignal.NEXT)

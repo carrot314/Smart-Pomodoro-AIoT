@@ -4,7 +4,7 @@ import subprocess
 import tempfile
 
 # --- 設定區 ---
-SRC_DIR = "../firmware_cam"  # 你的程式碼來源資料夾
+SRC_DIR = "../firmware_esp"  # 你的程式碼來源資料夾
 EXCLUDE_EXTS = {".md"}  # 要過濾掉的副檔名
 IGNORE_PATTERNS = [".git", "__pycache__", ".vscode", ".DS_Store"]
 # --------------

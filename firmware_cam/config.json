@@ -10,7 +10,7 @@
   },
   "info": {
     "type": "camera",
-    "key": "cb456d0b82ea94ef9e7a15a84b1e81847c12fccf46a8eaf2c14189c4e9567e94"
+    "key": "5ec18e7bf862a565e73c126ece02aa70f10ba66207cd77947c12d800d43a2f77"
   },
   "camera": {
     "framesize": "CIF",
@@ -22,7 +22,8 @@
     "background_apps": [
       "wifi_app",
       "ws_app",
-      "mjpeg_app"
+      "mjpeg_app",
+      "register_app"
     ]
   }
 }

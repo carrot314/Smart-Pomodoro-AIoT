@@ -1,5 +1,6 @@
+from abc import ABC
+
 import uasyncio as asyncio
-from libs.abc import ABC, abstractmethod
 
 
 class BaseApp(ABC):

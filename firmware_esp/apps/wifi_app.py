@@ -1,7 +1,8 @@
 import network
 import uasyncio as asyncio
 import ujson
-from libs.base_app import BaseApp
+from base_app import BaseApp
+from display_manager import DisplayManager
 
 
 class WifiApp(BaseApp):
@@ -27,18 +28,32 @@ class WifiApp(BaseApp):
             ]
         )
 
-    async def on_background_loop(self):
-        """背景維護連線邏輯"""
+    async def on_background_loop(self) -> None:
+        """背景維護 Wi-Fi 連線邏輯
+
+        修復說明：
+          原實作在 _connect_from_config() 成功後，仍會進入
+          CHECK_INTERVAL_MS (10s) 的 sleep，導致 is_connected
+          要等下次迴圈才更新，造成顯示延遲高達 10+ 秒。
+
+          修正後：_connect_from_config() 成功即立即更新狀態，
+          讓 render_loop 在 100ms 內就能反映最新連線狀態。
+        """
         self.log("BG Task Started")
         while True:
-            # 檢查連線狀態
             connected = self.wlan.isconnected()
-            
+
             if not connected:
                 if self.is_connected:
                     self.log("Wi-Fi Lost, reconnecting...")
                 self.is_connected = False
-                await self._connect_from_config()
+
+                # BUG FIX: 成功後立即更新 is_connected，不等下次輪詢
+                success = await self._connect_from_config()
+                if success and self.wlan.isconnected():
+                    self.is_connected = True
+                    self.ip = self.wlan.ifconfig()[0]
+                    self.log(f"Wi-Fi Connected: {self.ip}")
             else:
                 if not self.is_connected:
                     self.log("Wi-Fi Connected.")
@@ -47,9 +62,10 @@ class WifiApp(BaseApp):
 
             await asyncio.sleep_ms(self.CHECK_INTERVAL_MS)
 
+
     async def _connect_from_config(self):
         try:
-            with open("config.json", "r") as f:
+            with open("config.json") as f:
                 config = ujson.load(f)
             ssid = config["wifi"]["ssid"]
             pw = config["wifi"]["password"]
@@ -66,24 +82,39 @@ class WifiApp(BaseApp):
             self.log(f"Connect fail: {e}")
         return False
 
-    async def on_loop(self):
+    async def on_loop(self) -> None:
+        """前台 UI 渲染循環
+
+        雙色 OLED 佈局：
+          - 黃色區 (0-15) : 標題 "Wi-Fi"
+          - 藍色區 (16-63): 狀態 (ONLINE/OFFLINE) + IP 或提示文字
+        """
         self.log("UI Loop Started")
-        display = self.manager.display
+        dm = DisplayManager(self.manager.display)
         while True:
-            if not display: break
-            display.fill(0)
-            display.text("Wi-Fi Status", 10, 15, 1)
-            display.hline(10, 25, 100, 1)
+            if not self.manager.display:
+                break
+            dm.clear()
 
+            # ── 黃色頂欄：標題置中 ──
+            dm.draw_header_centered("Wi-Fi")
+
+            # ── 藍色區：連線狀態 ──
             if self.is_connected:
-                display.text(f"SSID: {self.ssid}", 10, 30, 1)
-                display.text(f"IP: {self.ip}", 10, 40, 1)
-                display.text("Status: ONLINE", 10, 50, 1)
-            else:
-                display.text("Status: OFFLINE", 10, 35, 1)
-                display.text("Connecting...", 10, 45, 1)
+                # 連線中：顯示 ONLINE + 反白 IP
+                dm.draw_text_centered("- ONLINE -", 22)
 
-            display.show()
+                # IP 反白顯示，水平置中
+                ip_w = len(self.ip) * 8 + 4
+                ip_x = max(0, (128 - ip_w) // 2)
+                dm.draw_fill_rect(ip_x, 40, ip_w, 11, 1)
+                dm.draw_text(self.ip, ip_x + 2, 42, 0)
+            else:
+                # 離線：顯示 OFFLINE + 動態提示
+                dm.draw_text_centered("- OFFLINE -", 22)
+                dm.draw_text_centered("Connecting...", 40)
+
+            dm.commit()
             await asyncio.sleep(1)
 
     def handle_input(self, button_id, is_long_press=False):

@@ -1,3 +1,4 @@
+from .register_app import RegisterApp
 from .wifi_app import WifiApp
 from .ws_app import WsApp
 from .pomodoro_app import PomodoroApp
@@ -7,4 +8,5 @@ ENABLED_APPS = [
     PomodoroApp,
     WifiApp,
     WsApp,
+    RegisterApp,
 ]

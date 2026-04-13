@@ -85,6 +85,21 @@ class WsApp(BaseApp):
         except Exception as e:
             self.log(f"時間同步錯誤: {e}")
 
+    def _clear_key_and_stop(self):
+        """清空無效的 key 並重置連線狀態"""
+        try:
+            with open("config.json", "r") as f:
+                config = ujson.load(f)
+            config["info"]["key"] = ""
+            with open("config.json", "w") as f:
+                ujson.dump(config, f)
+
+            self.is_connected = False
+            asyncio.create_task(self.ws_client.close())
+            self.log("Key 已失效並清除，等待自動註冊流程接手...")
+        except Exception as e:
+            self.log(f"清除 Key 失敗: {e}")
+
     async def _message_receiver(self):
         """持續接收並解析伺服器訊息的背景任務"""
         while True:
@@ -95,6 +110,12 @@ class WsApp(BaseApp):
                         data = ujson.loads(msg)
                         msg_type = data.get("type")
                         status = data.get("status")
+                        code = data.get("code")
+
+                        if msg_type == "error" and code == "AUTH_FAILED":
+                            self.log("收到 AUTH_FAILED，執行自動清除邏輯")
+                            self._clear_key_and_stop()
+                            return
 
                         if status == "alive" and "datetime" in data:
                             await self._sync_time(data["datetime"])
@@ -131,6 +152,19 @@ class WsApp(BaseApp):
 
         fail_count = 0
         while True:
+            # NOTE: 檢查 Key 是否存在，若無則持續等待自動註冊
+            try:
+                with open("config.json", "r") as f:
+                    cfg = ujson.load(f)
+                if not cfg.get("info", {}).get("key", ""):
+                    self.log("缺少 Key，等待自動註冊流程完成...")
+                    self.is_connected = False
+                    await asyncio.sleep(10)
+                    continue
+            except:
+                await asyncio.sleep(10)
+                continue
+
             wifi_app = self.manager.get_app("wifiapp")
             if not wifi_app or not wifi_app.is_connected:
                 self.is_connected = False
@@ -163,6 +197,7 @@ class WsApp(BaseApp):
 
     async def _connect_ws(self):
         """執行 WebSocket 握手
+        採用 Header-based 認證
 
         Returns:
             bool: 是否連線成功
@@ -179,10 +214,15 @@ class WsApp(BaseApp):
                 self.log("缺少伺服器 IP 或 Key")
                 return False
 
+            auth_headers = [
+                (b"X-Device-Key", key.encode()),
+            ]
+
             self.server_url = f"ws://{ip}:{port}/devices/ws/status/{chip_id}/"
-            url = f"{self.server_url}?key={key}"
             self.log(f"正在連線至 {self.server_url}")
-            self.is_connected = await self.ws_client.handshake(url)
+            self.is_connected = await self.ws_client.handshake(
+                self.server_url, headers=auth_headers
+            )
             return self.is_connected
         except Exception as e:
             self.log(f"連線錯誤: {e}")
