@@ -1,15 +1,22 @@
 {
-    "wifi": {
-        "ssid": "Redmi",
-        "password": "lafeishitian"
-    },
-    "server": {
-        "url": "pi5-for-carrot",
-        "port": 8080,
-        "timeout": 5
-    },
-    "info": {
-        "type": "pomodoro",
-        "key": ""
-    }
+  "wifi": {
+    "ssid": "Redmi",
+    "password": "lafeishitian"
+  },
+  "server": {
+    "url": "192.168.65.115",
+    "port": 8080,
+    "timeout": 5
+  },
+  "info": {
+    "type": "pomodoro",
+    "key": "3899ee92cb285147bbe116ce15adcb9e6814aeb89659c785561eb51b3142f862"
+  },
+  "boot": {
+    "debug": true,
+    "background_apps": [
+      "wifi_app",
+      "ws_app"
+    ]
+  }
 }

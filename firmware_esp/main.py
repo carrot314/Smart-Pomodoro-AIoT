@@ -1,128 +1,198 @@
-import binascii
-import socket
-import time
-
 import machine
+import time
+import uasyncio as asyncio
 import ujson
-import urequests
-from libs.wlan_manager import (
-    WLANManager,
-)  # 假設你的 WLANManager 存在 libs/wlan_manager.py
-
-CONFIG_PATH = "config.json"
+from apps import ENABLED_APPS
+from libs.gui_utils import GUIUtils
+from libs.ssd1306 import SSD1306_I2C
 
 
-def save_config(config_path, config_data):
-    """將取得的 Key 寫回 config.json 永久保存"""
-    try:
-        with open(config_path, "w") as f:
-            ujson.dump(config_data, f)
-        print(f"Configuration updated and saved (Key written successfully). {config_data}")
-    except Exception as e:
-        print(f"Failed to save configuration file: {e}")
+class AppManager:
+    EXIT_THRESHOLD_MS = 3000
 
-
-def register_device(net, config_path):
-    """
-    註冊流程：發送 UDP 廣播 -> 透過 HTTP GET 向伺服器輪詢拿 Key
-    注意：這裡直接傳入 net 物件，以使用它內部最新的 config 和 IP/Port
-    """
-    chip_id = binascii.hexlify(machine.unique_id()).decode()
-    net.config["info"]["id"] = chip_id
-
-    # 準備 UDP 廣播訊息
-    msg = ujson.dumps(net.config["info"])
-
-    # 建立 UDP socket
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-
-    # 從 WLANManager 取得目前最新的 IP 與 Port
-    server_ip = net.config["server"].get("url", "")
-    server_port = net.config["server"].get("port", 8000)
-
-    # 清理 IP 格式 (防呆)
-    # clean_ip = server_ip.replace("http://", "").replace("https://", "").strip("/")
-
-    print("\n--- Entering device registration process ---")
-    print(f"Device ID: {chip_id}")
-    print(f"Target server: {server_ip}:{server_port}")
-
-    while True:
-        # 1. 發送 UDP 廣播 (通知伺服器 "我需要被註冊")
+    def __init__(self):
+        # 1. 讀取配置
         try:
-            # 這裡發送到你的 UDP 接收 Port (假設後端聽 50005)
-            s.sendto(msg.encode("utf-8"), ("255.255.255.255", 50005))
-            print("Sending registration broadcast (UDP)...")
+            with open("config.json", "r") as f:
+                self.config = ujson.load(f)
+            self.debug = self.config.get("boot", {}).get("debug", False)
+        except:
+            self.config = {}
+            self.debug = False
+
+        # 2. 硬體初始化
+        # SDA=21, SCL=22 是 ESP32 的預設 I2C 引腳
+        try:
+            i2c = machine.I2C(0, scl=machine.Pin(22), sda=machine.Pin(21))
+            self.display = SSD1306_I2C(128, 64, i2c)
         except Exception as e:
-            print(f"UDP send failed: {e}")
+            print("[SYS] Display init failed:", e)
+            self.display = None
 
-        # 2. 透過 HTTP GET 向 Django 查詢 Key 是否已核發
-        api_url = f"http://{server_ip}:{server_port}/devices/check_key/{chip_id}/"
+        self.btn_next = machine.Pin(13, machine.Pin.IN, machine.Pin.PULL_UP)
+        self.btn_select = machine.Pin(4, machine.Pin.IN, machine.Pin.PULL_UP)
 
+        # 3. 應用程式管理
+        self.apps = {}  # {app_id: app_instance}
+        self.all_apps_list = []
+        self.current_app = None
+        self.menu_index = 0
+        self.in_menu = True
+        self.bg_tasks = []
+
+    def log(self, *args):
+        if self.debug:
+            print("[SYS DEBUG]", *args)
+
+    def get_app(self, app_id):
+        return self.apps.get(app_id.replace("_", "").lower())
+
+    async def _init_apps(self):
+        """實例化 App 並啟動背景任務"""
+        raw_bg_ids = self.config.get("boot", {}).get("background_apps", [])
+        bg_app_ids = [str(i).lower().replace("_", "") for i in raw_bg_ids]
+        
+        self.log("Target Background Apps:", bg_app_ids)
+
+        for app_class in ENABLED_APPS:
+            try:
+                app_inst = app_class(self)
+                app_id = app_class.__name__.lower().replace("_", "")
+                self.apps[app_id] = app_inst
+                self.all_apps_list.append(app_inst)
+                self.log(f"Loaded: {app_id}")
+
+                if app_id in bg_app_ids or app_id.replace("app", "") in bg_app_ids:
+                    self.log(f"Starting background loop for {app_id}")
+                    task = asyncio.create_task(self._safe_task(app_inst.on_background_loop(), f"BG_{app_id}"))
+                    self.bg_tasks.append(task)
+            except Exception as e:
+                self.log(f"Failed to init app {app_class}: {e}")
+
+    async def _safe_task(self, coro, name):
+        """包裝協程以捕獲異常，防止整個系統崩潰"""
         try:
-            print("Querying registration status...")
-            res = urequests.get(api_url)
+            await coro
+        except Exception as e:
+            print(f"[CRITICAL] Task {name} crashed: {e}")
 
-            if res.status_code == 200:
-                data = res.json()
+    async def launch_app(self, app_inst):
+        """切換 App 邏輯"""
+        self.log(f"Launching {app_inst.name}...")
+        try:
+            if self.current_app:
+                await self.current_app.stop()
 
-                # 如果後端回傳 success 並附帶 key，代表前端已審核通過
-                if data.get("status") == "success" and data.get("key"):
-                    new_key = data.get("key")
-                    print(f"🎉 Registration successful! Obtained Key: {new_key}")
+            self.in_menu = False
+            self.current_app = app_inst
+            
+            if self.display:
+                self.display.fill(0)
+                self.display.text("Loading...", 35, 30, 1)
+                self.display.show()
 
-                    # 更新 net.config 並寫入檔案
-                    net.config["info"]["key"] = new_key
-                    save_config(config_path, net.config)
+            await app_inst.on_start()
+            app_inst._loop_task = asyncio.create_task(self._safe_task(app_inst.on_loop(), app_inst.name))
+            self.log(f"App {app_inst.name} is now active.")
+        except Exception as e:
+            self.log(f"Launch error: {e}")
+            self.in_menu = True
+            self.current_app = None
 
-                    res.close()
-                    break  # 成功拿到 Key，打破迴圈離開！
-                else:
-                    print("Waiting for frontend approval...")
+    async def exit_to_menu(self):
+        self.log("Returning to menu")
+        if self.current_app:
+            await self.current_app.stop()
+            self.current_app = None
+        self.in_menu = True
+
+    async def input_monitor(self):
+        """精確的按鍵監控 (修正 ticks 調用)"""
+        p4_pressed_start = 0
+
+        while True:
+            # Pin 13 (Next)
+            if self.btn_next.value() == 0:
+                await asyncio.sleep_ms(50)
+                if self.btn_next.value() == 0:
+                    self.log("Btn 13 Down")
+                    if self.in_menu:
+                        if self.all_apps_list:
+                            self.menu_index = (self.menu_index + 1) % len(self.all_apps_list)
+                    elif self.current_app:
+                        self.current_app.handle_input(13)
+                    while self.btn_next.value() == 0:
+                        await asyncio.sleep_ms(50)
+
+            # Pin 4 (Select / Exit)
+            if self.btn_select.value() == 0:
+                if p4_pressed_start == 0:
+                    p4_pressed_start = time.ticks_ms()
+                
+                # 持續按下檢查長按
+                duration = time.ticks_diff(time.ticks_ms(), p4_pressed_start)
+                if not self.in_menu and duration > self.EXIT_THRESHOLD_MS:
+                    self.log("Long press -> Exit")
+                    await self.exit_to_menu()
+                    p4_pressed_start = 0
+                    while self.btn_select.value() == 0: await asyncio.sleep_ms(50)
             else:
-                print(f"Server returned abnormal status code: {res.status_code}")
+                if p4_pressed_start > 0:
+                    duration = time.ticks_diff(time.ticks_ms(), p4_pressed_start)
+                    if duration < self.EXIT_THRESHOLD_MS:
+                        self.log(f"Short press ({duration}ms)")
+                        if self.in_menu:
+                            if self.all_apps_list:
+                                await self.launch_app(self.all_apps_list[self.menu_index])
+                        elif self.current_app:
+                            self.current_app.handle_input(4)
+                    p4_pressed_start = 0
 
-            res.close()
-        except Exception as e:
-            print(f"HTTP request failed (server may be restarting): {e}")
+            await asyncio.sleep_ms(20)
 
-        # 3. 休息 3 秒再問一次，避免塞爆網路
-        time.sleep(3)
+    async def render_loop(self):
+        while True:
+            if self.in_menu and self.display:
+                self.display.fill(0)
+                
+                # 1. 獲取當前時間 (HH:MM)
+                lt = time.localtime()
+                time_str = "{:02d}:{:02d}".format(lt[3], lt[4])
 
-    s.close()
-    print("--- Registration process completed ---\n")
+                # 2. 獲取狀態並繪製狀態欄
+                wifi = self.get_app("wifiapp")
+                ws = self.get_app("wsapp")
+                
+                w_con = wifi.is_connected if wifi else False
+                s_con = ws.is_connected if ws else False
+                
+                GUIUtils.draw_status_bar(self.display, w_con, s_con, time_str)
+
+                # 3. 繪製菜單內容
+                if self.all_apps_list:
+                    app = self.all_apps_list[self.menu_index]
+                    GUIUtils.draw_icon(self.display, app.icon, 56, 20)
+                    name_x = (128 - len(app.name) * 8) // 2
+                    self.display.text(app.name, name_x, 42, 1)
+                    self.display.text("<", 10, 30, 1)
+                    self.display.text(">", 110, 30, 1)
+                
+                self.display.show()
+            await asyncio.sleep_ms(100)
+
+    async def run(self):
+        print("[SYS] Starting Service...")
+        await self._init_apps()
+        await asyncio.gather(self.input_monitor(), self.render_loop())
 
 
 def main():
-    net = WLANManager(CONFIG_PATH)
-
-    if not net.connect():
-        print("Wi-Fi connection failed, program stopped.")
-        return
-
-    while True:
-        # 完美沿用你的 test_server()，什麼參數都不用加！
-        if net.test_server():
-            key = net.config["info"].get("key", "")
-
-            if key != "":
-                print(f"✅ Device registered, Key: {key}")
-                print(">>> Executing main business logic <<<")
-                time.sleep(5)
-                break
-            else:
-                print("⚠️ Key not found, entering registration process...")
-                register_device(net, CONFIG_PATH)
-
-        else:
-            print("Server disconnected, opening UDP listener to find new broadcast...")
-            if net.capture_broadcast_ip(port=50000, timeout=15):
-                print("Server IP updated, retrying connection...")
-                continue
-            else:
-                time.sleep(5)
-
+    manager = AppManager()
+    try:
+        asyncio.run(manager.run())
+    except Exception as e:
+        print("[SYS] Main loop error:", e)
+        machine.reset()
 
 if __name__ == "__main__":
     main()
