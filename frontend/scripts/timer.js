@@ -31,7 +31,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 const badge = document.getElementById(`${type}-online-status`);
                 const detail = document.getElementById(`${type}-online-detail`);
                 if (badge && detail) {
-                    if (device && device.is_active) {
+                    if (device && (device.is_online ?? device.is_active)) {
                         badge.textContent = '已連線';
                         badge.className = 'badge badge-green';
                         detail.textContent = `${device.device_name} (ID: ${device.id})`;

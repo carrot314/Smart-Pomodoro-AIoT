@@ -9,7 +9,7 @@
 | 前端頁面 | 目前靜態檔 | 需求路由概念 | 主要後端模組 |
 | --- | --- | --- | --- |
 | 登入 | `frontend/index.html` | `/login` | `accounts` |
-| 註冊 | `frontend/index.html#register` / `frontend/register.html` | `/register` | `accounts`、`filesmanage` |
+| 註冊 | `frontend/index.html#register` | `/register` | `accounts`、`filesmanage` |
 | 儀表板 | `frontend/dashboard.html` | `/dashboard` | `accounts`、`devices`、`pomodoros` |
 | 番茄鐘 | `frontend/console.html` | `/session` | `devices`、`pomodoros`、WebSocket |
 | 裝置管理 | `frontend/devices.html` | `/devices` | `devices`、WebSocket |
@@ -52,7 +52,7 @@ const API_BASE_URL = window.API_BASE_URL || "";
 若前後端同 host，`API_BASE_URL` 留空即可。若前端獨立部署，再改成：
 
 ```js
-const API_BASE_URL = "http://127.0.0.1:8000";
+const API_BASE_URL = "http://127.0.0.1:8080";
 ```
 
 ### 2. Token 存放
@@ -170,7 +170,7 @@ POST /accounts/login/
 -> window.location.href = "dashboard.html"
 ```
 
-注意：目前 `frontend/scripts/auth.js` 使用的是 `/api/auth/login`，需改成 `/accounts/login/`。
+目前 `frontend/scripts/auth.js` 已使用 `/accounts/login/`。
 
 ### 註冊
 
@@ -218,7 +218,7 @@ POST /accounts/register/
 -> window.location.href = "dashboard.html"
 ```
 
-注意：目前 `frontend/scripts/auth.js` 使用的是 `/api/auth/register`，需改成 `/accounts/register/`。
+目前 `frontend/scripts/auth.js` 已使用 `/accounts/register/`。
 
 ### 頭像上傳
 
@@ -415,7 +415,7 @@ path("pomodoros/", include("pomodoros.urls"))
 前端頁面：`frontend/devices.html`  
 目前腳本：`frontend/scripts/devices.js`
 
-目前狀態：前端使用 `localStorage` 模擬裝置列表，且 `fetch('/api/connect/')` 不是目前後端既有端點。
+目前狀態：前端已改接 `/devices/`、`/devices/broadcast/` 與 pairing WebSocket；若後端服務未啟動，畫面會顯示空列表或連線失敗提示。
 
 ### 6. 頁面載入流程
 
@@ -648,23 +648,23 @@ Authorization: Token <Knox token>
 
 ## 十一、目前前後端需校正的地方
 
-1. `frontend/scripts/auth.js` 目前使用 `/api/auth/login`、`/api/auth/register`、`/api/auth/forgot-password`，但現有後端是 `/accounts/login/`、`/accounts/register/`；忘記密碼 endpoint 尚未存在。
-2. `frontend/scripts/devices.js` 目前使用 localStorage 和 `/api/connect/`，需改成 `/devices/`、`/devices/broadcast/`、`ws://<host>/devices/ws/pairing/`。
+1. `frontend/scripts/auth.js` 已改用 `/accounts/login/`、`/accounts/register/`；忘記密碼 endpoint 尚未存在，前端會顯示「後端目前尚未提供忘記密碼 API」。
+2. `frontend/scripts/devices.js` 已改用 `/devices/`、`/devices/broadcast/`、`ws://<host>/devices/ws/pairing/`。
 3. `frontend/dashboard.html`、`frontend/history.html`、`frontend/report.html` 目前大多由 localStorage 或靜態資料渲染，需改接 `/pomodoros/`。
 4. 後端 `backend/smart_pomodoro/urls.py` 尚未 include `pomodoros.urls`，前端目前無法呼叫 `/pomodoros/`。
 5. 後端 `backend/smart_pomodoro/asgi.py` 尚未 include `pomodoros.routing.websocket_urlpatterns`，前端目前無法連 `ws://<host>/pomodoros/ws/timer/`。
 6. 前端番茄鐘頁需要 Camera + Pomodoros 的 `is_online`，但目前 `DeviceSerializer` 未輸出 `is_online`；後端需確認 model 與 serializer 欄位。
-7. `register.html` 可作為入口跳到 `index.html#register`；`index.html` 是實際登入 / 註冊 / 忘記密碼同頁流程。
+7. `index.html` 是實際登入 / 註冊 / 忘記密碼同頁流程；目前未保留獨立 `login.html` 或 `register.html`。
 
 ---
 
 ## 十二、建議實作順序
 
 1. 新增 `frontend/scripts/api.js`，集中處理 `apiFetch`、token、錯誤導頁。
-2. 修正 `frontend/scripts/auth.js` endpoint，完成登入 / 註冊 token 儲存與跳轉。
+2. `frontend/scripts/auth.js` endpoint 已對齊後端，後續可補頭像上傳與忘記密碼 API。
 3. 後端補掛 `pomodoros.urls` 與 `pomodoros.routing`。
-4. 修正 `devices.js`，改接 `/devices/`、`/devices/broadcast/`、pairing WebSocket。
-5. 修正 `console.html` / `timer.js`，接 Camera + Pomodoros 線上狀態與 timer WebSocket。
+4. `devices.js` 已改接 `/devices/`、`/devices/broadcast/`、pairing WebSocket；後續可補更完整的錯誤 UI。
+5. `console.html` / `timer.js` 已接裝置列表狀態；timer WebSocket 需等後端 ASGI 掛上 pomodoros routing。
 6. 修正 `dashboard.html` / `app.js`，統計資料改由 `/pomodoros/`、`/devices/` 生成。
 7. 修正 `history.html` / `history.js`，歷史圖表改由 `/pomodoros/` 生成。
 8. 修正 `settings.html` / `settings.js`，個人資料與頭像改由 `/accounts/users/<user_id>/`、`/filesmanage/images/` 同步。

@@ -8,6 +8,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 選取 DOM 元素
     const avatarPreviewElement = document.getElementById('setting-avatar-preview');
     const nameInput = document.getElementById('setting-name');
+    const emailInput = document.getElementById('setting-email');
     const saveProfileBtn = document.getElementById('save-profile-btn');
     const avatarUploadBtn = document.getElementById('avatar-upload-btn');
     const avatarFileInput = document.getElementById('avatar-file-input');
@@ -43,6 +44,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 
                 // 渲染 UI
                 if (nameInput) nameInput.value = data.username || "";
+                if (emailInput) emailInput.value = data.email || "";
                 if (avatarPreviewElement && data.profile_picture) {
                     avatarPreviewElement.src = data.profile_picture;
                 }
@@ -74,6 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
     // 3. 儲存個人資料 (包含頭像上傳)
     saveProfileBtn?.addEventListener('click', async () => {
         const newName = nameInput.value.trim();
+        const newEmail = emailInput?.value.trim() || '';
         if (!newName) {
             alert('名稱不能為空！');
             return;
@@ -89,7 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // 如果有選取新圖片，先上傳
             if (selectedAvatarFile) {
                 const formData = new FormData();
-                formData.append('image', selectedAvatarFile);
+                formData.append('files', selectedAvatarFile);
                 formData.append('purpose', 'USER_PROFILE');
 
                 const uploadResult = await window.apiFetch('/filesmanage/images/', {
@@ -103,7 +106,7 @@ document.addEventListener('DOMContentLoaded', () => {
             }
 
             // 更新使用者資訊
-            const updateBody = { username: newName };
+            const updateBody = { username: newName, email: newEmail };
             if (avatarId) {
                 updateBody.profile_picture_id = avatarId;
             }

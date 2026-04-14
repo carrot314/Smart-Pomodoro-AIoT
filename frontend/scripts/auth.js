@@ -55,6 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
         const submitButton = form.querySelector('[type="submit"]');
         const defaultButtonText = submitButton?.textContent || '';
 
+        if (!path) {
+            setMessage(form, '後端目前尚未提供忘記密碼 API，暫時無法送出。', 'is-error');
+            return;
+        }
+
         setMessage(form, '資料送出中...');
         if (submitButton) {
             submitButton.disabled = true;

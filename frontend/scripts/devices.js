@@ -32,7 +32,7 @@ document.addEventListener('DOMContentLoaded', () => {
         async fetchBroadcastStatus() {
             try {
                 const data = await window.apiFetch('/devices/broadcast/');
-                return data.is_running;
+                return Boolean(data.is_broadcasting);
             } catch (e) {
                 return false;
             }
@@ -114,7 +114,7 @@ document.addEventListener('DOMContentLoaded', () => {
         if (pairingSocket) return;
 
         const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-        const host = window.location.host || 'localhost:8000';
+        const host = window.location.host || 'localhost:8080';
         const wsUrl = `${protocol}//${host}/devices/ws/pairing/`;
 
         pairingSocket = new WebSocket(wsUrl);
@@ -262,7 +262,7 @@ document.addEventListener('DOMContentLoaded', () => {
             const div = document.createElement('div');
             div.className = `device-card card-green`;
             
-            const isOnline = device.is_active; // 暫時以 is_active 作為連線標記，或後端補 is_online
+            const isOnline = device.is_online ?? device.is_active;
             const statusBadge = isOnline 
                 ? `<span class="badge bg-green"><i class="fa-solid fa-wifi"></i> 運作中</span>`
                 : `<span class="badge bg-gray"><i class="fa-solid fa-link-slash"></i> 離線</span>`;
