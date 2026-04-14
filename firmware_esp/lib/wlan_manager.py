@@ -56,7 +56,7 @@ class WLANManager:
 
         # 讀取 IP 與 Port (使用 get 預設防呆，若 json 沒寫 port 預設為 8000)
         ip = self.config["server"].get("url", "")
-        port = self.config["server"].get("port", 8000)
+        port = self.config["server"].get("port", 80)
         timeout = self.config["server"].get("timeout", 5)
 
         # 濾掉可能手動輸入的 http://，確保組合時格式正確
