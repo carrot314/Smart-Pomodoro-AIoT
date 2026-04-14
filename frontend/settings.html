@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Pomodoro - 個人設定</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="./styles/index.css">
+    <link rel="stylesheet" href="./styles/settings.css">
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- 左側側邊欄 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-icon"><i class="fa-solid fa-stopwatch"></i></div>
+                <div class="logo-text">
+                    <h1>Smart Pomodoro</h1>
+                    <p>AIoT Dashboard</p>
+                </div>
+            </div>
+            
+            <a href="settings.html" class="user-profile-link">
+                <div class="user-profile">
+                    <img src="https://i.pravatar.cc/150?img=47" alt="User Avatar" class="avatar">
+                    <div class="user-info">
+                        <p class="user-name">王小明</p>
+                        <p class="user-status"><span class="status-dot"></span> 專注模式中</p>
+                    </div>
+                </div>
+            </a>
+            
+            <nav class="sidebar-nav">
+                <a href="index.html" class="nav-item">
+                    <i class="fa-solid fa-border-all"></i>
+                    <span>儀表板</span>
+                </a>
+                <a href="console.html" class="nav-item">
+                    <i class="fa-solid fa-stopwatch"></i>
+                    <span>番茄鐘</span>
+                </a>
+                <a href="devices.html" class="nav-item">
+                    <i class="fa-solid fa-microchip"></i>
+                    <span>裝置管理</span>
+                </a>
+                <a href="history.html" class="nav-item">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>歷史與統計</span>
+                </a>
+                <a href="report.html" class="nav-item">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>AI 分析報告</span>
+                </a>
+                <a href="settings.html" class="nav-item active">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>個人設定</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <p>v1.0.0 &copy; 2026 Smart Pomodoro</p>
+            </div>
+        </aside>
+
+        <!-- 主要內容區 -->
+        <main class="main-content">
+            <header class="page-header text-left">
+                <h2>個人設定</h2>
+                <p>管理您的帳號與偏好設定</p>
+            </header>
+
+            <!-- Card 1: 變更個人資料 -->
+            <div class="card settings-card mb-24">
+                <h3 class="settings-card-title"><i class="fa-regular fa-user" style="color:#6b7280; margin-right:8px;"></i> 個人資料</h3>
+                
+                <div class="settings-profile-row">
+                    <img src="https://i.pravatar.cc/150?img=47" alt="User Avatar" class="settings-avatar" id="setting-avatar-preview">
+                    <div class="settings-profile-actions">
+                        <button class="settings-btn-outline" id="avatar-upload-btn">更換頭像</button>
+                        <input type="file" id="avatar-file-input" accept="image/png, image/jpeg" style="display:none">
+                        <p class="settings-hint">支援 JPG、PNG 格式，建議尺寸 400x400px</p>
+                    </div>
+                </div>
+                
+                <div class="settings-form-row">
+                    <div class="form-group flex-1">
+                        <label>顯示名稱</label>
+                        <input type="text" class="settings-input" id="setting-name" value="王小明">
+                    </div>
+                    <div class="form-group flex-1">
+                        <label>電子郵件</label>
+                        <input type="email" class="settings-input" value="wang@example.com">
+                    </div>
+                </div>
+                
+                <button class="settings-btn-save" id="save-profile-btn">儲存變更</button>
+            </div>
+
+            <!-- Card 2: 番茄鐘設定 -->
+            <div class="card settings-card mb-24">
+                <h3 class="settings-card-title"><i class="fa-regular fa-clock" style="color:#6b7280; margin-right:8px;"></i> 番茄鐘設定</h3>
+                
+                <div class="settings-form-row pt-16">
+                    <div class="form-group flex-1">
+                        <label>專注時間 (分鐘)</label>
+                        <input type="number" class="settings-input" id="setting-focus-minutes" value="25" min="1">
+                    </div>
+                    <div class="form-group flex-1">
+                        <label>短休息 (分鐘)</label>
+                        <input type="number" class="settings-input" id="setting-short-break-minutes" value="5" min="1">
+                    </div>
+                    <div class="form-group flex-1">
+                        <label>長休息 (分鐘)</label>
+                        <input type="number" class="settings-input" id="setting-long-break-minutes" value="15" min="1">
+                    </div>
+                </div>
+
+                <div class="form-group" style="width: 32%; padding-top: 16px;">
+                    <label>每日目標 (番茄鐘數)</label>
+                    <input type="number" class="settings-input" id="setting-daily-target" value="8" min="1">
+                </div>
+
+                <div class="settings-toggle-row divider-top mt-24 pt-24">
+                    <div class="toggle-info">
+                        <h4>自動開始下一個番茄鐘</h4>
+                        <p>休息結束後自動開始計時</p>
+                    </div>
+                    <label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+                </div>
+                
+                <div class="settings-toggle-row pt-16">
+                    <div class="toggle-info">
+                        <h4>啟用聲音提示</h4>
+                        <p>番茄鐘結束時播放提示音</p>
+                    </div>
+                    <label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+                </div>
+
+                <button class="settings-btn-save mt-24" id="save-pomodoro-btn">儲存番茄鐘設定</button>
+            </div>
+
+            <!-- Notification -->
+            <div class="card settings-card mb-24">
+                <h3 class="settings-card-title"><i class="fa-regular fa-bell" style="color:#6b7280; margin-right:8px;"></i> 通知設定</h3>
+                <div class="settings-toggle-row pt-16">
+                    <div class="toggle-info">
+                        <h4>桌面通知</h4>
+                        <p>顯示瀏覽器通知</p>
+                    </div>
+                    <label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+                </div>
+                <div class="settings-toggle-row pt-16">
+                    <div class="toggle-info">
+                        <h4>裝置通知</h4>
+                        <p>透過連接的裝置發送提醒</p>
+                    </div>
+                    <label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+                </div>
+                <div class="settings-toggle-row pt-16">
+                    <div class="toggle-info">
+                        <h4>每日總結</h4>
+                        <p>每天晚上發送專注總結</p>
+                    </div>
+                    <label class="toggle-switch"><input type="checkbox"><span class="toggle-slider"></span></label>
+                </div>
+            </div>
+
+            <!-- Appearance -->
+            <div class="card settings-card mb-24">
+                <h3 class="settings-card-title"><i class="fa-solid fa-palette" style="color:#6b7280; margin-right:8px;"></i> 外觀設定</h3>
+                <div class="form-group mt-16 mb-16">
+                    <label>主題</label>
+                    <select class="settings-input" id="theme-select">
+                        <option value="light">淺色模式</option>
+                        <option value="dark">深色模式</option>
+                        <option value="auto">跟隨系統</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>語言</label>
+                    <select class="settings-input">
+                        <option>繁體中文</option>
+                        <option>English</option>
+                    </select>
+                </div>
+            </div>
+            
+            <!-- Privacy -->
+            <div class="card settings-card mb-32">
+                <h3 class="settings-card-title"><i class="fa-solid fa-lock" style="color:#6b7280; margin-right:8px;"></i> 隱私與安全</h3>
+                <div class="settings-toggle-row pt-16">
+                    <div class="toggle-info">
+                        <h4>啟用 AI 攝影機監測</h4>
+                        <p>允許 AI 分析您的專注狀態</p>
+                    </div>
+                    <label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+                </div>
+                <div class="settings-toggle-row pt-16">
+                    <div class="toggle-info">
+                        <h4>數據同步</h4>
+                        <p>在多個裝置間同步數據</p>
+                    </div>
+                    <label class="toggle-switch"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+                </div>
+                
+                <button class="settings-btn-action mt-24"><i class="fa-solid fa-globe" style="margin-right:8px;"></i> 匯出我的數據</button>
+                <button class="settings-btn-action action-danger mt-8"><i class="fa-solid fa-lock" style="margin-right:8px;"></i> 刪除帳號</button>
+            </div>
+            
+            <!-- Floating Help Button -->
+            <button class="btn-floating-help">
+                <i class="fa-solid fa-question"></i>
+            </button>
+        </main>
+    </div>
+    <script src="./scripts/global.js"></script>
+    <script src="./scripts/settings.js"></script>
+</body>
+</html>
