@@ -269,6 +269,78 @@ class TagSchema:
 
 
 # ──────────────────────────────────────────────
+#  設備專用上傳 API 文件
+# ──────────────────────────────────────────────
+
+
+class DeviceUploadPomodoroSchema:
+    """設備上傳文件的 OpenAPI 定義。"""
+
+    device_upload_schema = extend_schema(
+        tags=[PomodoroSchema.VIEW_OBJ],
+        summary="設備專用 - 上傳完整番茄鐘紀錄",
+        description=(
+            "提供 ESP32 等硬體設備直接上傳**已完成或已中斷**的完整番茄鐘紀錄。\n\n"
+            "### 特性說明：\n"
+            "- **認證機制**：需於 HTTP Header 提供 `X-Device-ID` 與 `X-Device-Key`，"
+            "不需要 User Token。\n"
+            "- **自動綁定**：系統會透過 Header 自動識別並綁定對應的 `user` 與 `device`，"
+            "Request Body 內不需提供。\n"
+            "- **MicroPython 時間戳相容**：針對 ESP32 使用從 2000-01-01 起算的 MicroPython 紀元，\n"
+            "  此 API 支援自動將數值類型的 `start_time` 與 `history.time` "
+            "轉換為標準 Unix 紀元（自動加上 946684800 秒）。"
+            "若傳入標準 ISO 8601 字串亦可正常接收。\n"
+        ),
+        parameters=[
+            OpenApiParameter(
+                name="X-Device-ID",
+                type=str,
+                location=OpenApiParameter.HEADER,
+                description="設備的芯片 ID",
+                required=True,
+            ),
+            OpenApiParameter(
+                name="X-Device-Key",
+                type=str,
+                location=OpenApiParameter.HEADER,
+                description="設備專屬憑證 Token",
+                required=True,
+            ),
+        ],
+        request=PomodoroCreateSerializer,
+        responses={
+            status.HTTP_201_CREATED: OpenApiResponse(
+                response=PomodoroSerializer,
+                description="紀錄建立成功",
+            ),
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=dict,
+                description="資料驗證失敗",
+            ),
+            status.HTTP_401_UNAUTHORIZED: OpenApiResponse(
+                response=dict,
+                description="認證失敗 (或回傳 403)",
+            ),
+        },
+        examples=[
+            OpenApiExample(
+                name="ESP32 上傳完整紀錄 (數值時間戳)",
+                value={
+                    "start_time": 766022400,
+                    "is_completed": True,
+                    "history": [
+                        {"time": 766022400, "change": [0, 1], "msg": "開始專注"},
+                        {"time": 766023900, "change": [1, 0], "msg": "自然結束"},
+                    ],
+                    "tags": ["硬體"],
+                },
+                request_only=True,
+            ),
+        ],
+    )
+
+
+# ──────────────────────────────────────────────
 #  番茄鐘 WebSocket 協議文件
 # ──────────────────────────────────────────────
 

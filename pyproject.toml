@@ -34,7 +34,7 @@ target-version = "py312"
 select = ["E", "F", "I", "DJ", "N", "UP"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["apps", "pomodoro", "vision_utils"]
+known-first-party = ["apps", "pomodoro", "vision_utils", "accounts", "devices", "pomodoros"]
 section-order = [
     "future",
     "standard-library",
@@ -55,3 +55,5 @@ dev = [
     "pytest>=8.0.0",
     "ruff>=0.15.5",
 ]
+
+

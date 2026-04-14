@@ -21,13 +21,14 @@
    - 番茄鐘結束或中斷時，自動將歷史變化儲存進資料庫。
 
 4. **硬體設備事件與服務橋接 (Services & Interconnect)**
-   - 提供 `services.py` 介面，封裝業務邏輯供外部模組 (例如 `devices` app) 呼叫。
-   - 使得當 ESP32 實體設備按下實體開始按鈕或切換狀態時能透過 `acreate_pomodoro`、`aupdate_pomodoro` 無縫建檔與更新狀態。
+   - 提供專屬 API 端點 `/pomodoros/device-upload/` (`DeviceUploadPomodoroView`)，供 ESP32 設備透過 HTTP Header (`X-Device-Key`) 驗證身分，並將 MicroPython 紀元時間戳自動轉換，以利硬體上傳離線/完整番茄鐘紀錄。
+   - `services.py` 封裝核心業務以供後端內部呼叫（如 `PomodoroConsumer`）：提供 `acreate_pomodoro` 與 `aupdate_pomodoro` 用來避免異步下的 ORM Lazy Loading 錯誤，並提供 `astop_vision_processing` 統一發送中斷視訊解析的事件。
+   - 包含的 `aprocess_camera_event` 目前做為擴充空殼 (Stub)，以備未來實作全域統計或扣點等二次邏輯。
 
 5. **邊緣 AI 視訊分析與多進程管理 (Vision Manager)**
    - **動態進程管理**: 透過 `python manage.py run_vision_manager` 執行駐留管理程式。
    - 全面運用 Django Channels (`vision_manager_events` 群組) 動態監聽設備註冊。根據事件動態分配、回收 OpenCV / MediaPipe 的非同步多進程解析資源。
-   - 當從視訊判斷出疲勞（如打哈欠、睡覺）時，會將 `cam_result` 廣播並交由 `aprocess_camera_event` 寫入番茄鐘的中斷邏輯。
+   - 當解析出疲勞事件（如無人、睡覺、人回來）時，會將結果廣播至 `pomodoro_{user_id}` 頻道，並由 `PomodoroConsumer.cam_result()` 接收，直接驅動番茄鐘的自動暫停/恢復狀態機。
 
 ## 📂 目錄結構
 

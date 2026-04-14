@@ -1,9 +1,12 @@
+import logging
 from typing import Any
 
 from asgiref.sync import sync_to_async
 
 from .models import Pomodoro
 from .serializers import PomodoroCreateSerializer, PomodoroSerializer
+
+logger = logging.getLogger(__name__)
 
 # ── Async 操作橋樑（供 WebSocket Consumer 使用）──────────────────────
 
@@ -94,6 +97,33 @@ async def astart_vision_processing(device_instance) -> dict[str, Any] | None:
         )
 
     return task_data
+
+
+async def astop_vision_processing(cam_id: str) -> None:
+    """通知 Vision Manager 停止指定相機的視訊分析。
+
+    向 ``vision_manager_events`` 群組發送 ``unregister`` 事件，
+    Vision Manager 收到後將終止對應的分析子程序。
+
+    AI 分析的生命週期應與啟動它的番茄鐘任務綁定，
+    因此在番茄鐘正常完成、手動停止或 WebSocket 斷線時均需呼叫此函式。
+
+    Args:
+        cam_id (str): 要停止分析的相機裝置 UUID 字串。
+    """
+    from channels.layers import get_channel_layer
+
+    channel_layer = get_channel_layer()
+    if channel_layer:
+        await channel_layer.group_send(
+            "vision_manager_events",
+            {
+                "type": "vision_manager_event",
+                "action": "unregister",
+                "cam_id": cam_id,
+            },
+        )
+        logger.info("已發送相機 [%s] 停止解析請求給 Vision Manager", cam_id)
 
 
 async def aprocess_camera_event(device_instance, event_data: dict[str, Any]) -> None:

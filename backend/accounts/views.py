@@ -1,26 +1,11 @@
 from typing import Any
 
-from common.my_extend_schema import (
-    check_is_active_extend_schema,
-    create_object_extend_schema,
-    delete_object_extend_schema,
-    get_details_extend_schema,
-    get_list_extend_schema,
-    update_object_extend_schema,
-)
 from django.contrib.auth import login
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import (
-    OpenApiExample,
-    OpenApiParameter,
-    OpenApiResponse,
-    extend_schema,
-    inline_serializer,
-)
 from knox.models import AuthToken
 from knox.views import LoginView as KnoxLoginView
 from knox.views import LogoutView as KnoxLogoutView
-from rest_framework import serializers, status
+from rest_framework import status
 from rest_framework.authtoken.serializers import AuthTokenSerializer
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny
@@ -28,66 +13,20 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from accounts.docs import (
+    LoginSchema,
+    LogoutSchema,
+    RegisterSchema,
+    UserDetailSchema,
+    UserIsActiveSchema,
+    UserListSchema,
+)
 from accounts.filters import UserFilter
 from accounts.models import User
 from accounts.serializers import UserSerializer
 
 
-@extend_schema(
-    tags=["賬號"],
-    summary="用戶登入",
-    description="使用用戶名與密碼登入，返回認證 token 與用戶資訊。",
-    request=AuthTokenSerializer,
-    responses={
-        status.HTTP_200_OK: OpenApiResponse(
-            response=inline_serializer(
-                name="登入成功回應",
-                fields={
-                    "expiry": serializers.DateTimeField(),
-                    "token": serializers.CharField(),
-                    "user": UserSerializer(),
-                },
-            ),
-            description="登入成功，返回 token、過期時間與用戶資訊",
-        ),
-        status.HTTP_400_BAD_REQUEST: OpenApiResponse(
-            response=dict,
-            description="請求資料格式錯誤或認證失敗",
-            examples=[
-                OpenApiExample(
-                    "登入失敗回應",
-                    summary="認證失敗",
-                    description="用戶名或密碼錯誤時返回",
-                    value={"non_field_errors": ["Unable to log in with provided credentials."]},
-                    response_only=True,
-                ),
-                OpenApiExample(
-                    "無效的使用者",
-                    summary="無效的使用者",
-                    description="提供的帳號資訊在系統中為無效狀態（例如註銷）",
-                    value={"error": "無效的使用者"},
-                    response_only=True,
-                ),
-                OpenApiExample(
-                    "重試次數過多",
-                    summary="登入失敗",
-                    description="當系統自動重試清理 token 後仍無法登入時返回",
-                    value={"error": "登入失敗，請重試"},
-                    response_only=True,
-                ),
-            ],
-        ),
-    },
-    examples=[
-        OpenApiExample(
-            "有效登入請求",
-            summary="使用正確帳號密碼登入",
-            description="用戶登入",
-            value={"username": "admin2", "password": "123456"},
-            request_only=True,
-        ),
-    ],
-)
+@LoginSchema.login_schema
 class LoginView(KnoxLoginView):
     """
     處理使用者登入驗證的 API 視圖。
@@ -108,7 +47,11 @@ class LoginView(KnoxLoginView):
         Returns:
             Response: 包含 token、過期時間以及使用者詳細資訊的 JSON 響應。
         """
-        serializer = AuthTokenSerializer(data=request.data)
+        raw_data: Any = request.data
+        data: dict[str, Any] = dict(raw_data) if not isinstance(raw_data, dict) else raw_data
+        if "id_or_email" in data:
+            data["username"] = data.pop("id_or_email")
+        serializer = AuthTokenSerializer(data=data)
         serializer.is_valid(raise_exception=True)
 
         # 取得 validated_data，解決 basedpyright 認為可能為 empty 或 None 的問題
@@ -149,18 +92,7 @@ class LoginView(KnoxLoginView):
         return response
 
 
-@extend_schema(
-    tags=["賬號"],
-    summary="登出",
-    description="登出當前用戶，並使當前 token 失效。",
-    request=None,
-    responses={
-        status.HTTP_204_NO_CONTENT: OpenApiResponse(response=None, description="登出成功"),
-        status.HTTP_401_UNAUTHORIZED: OpenApiResponse(
-            response=None, description="未授權，或 token 無效"
-        ),
-    },
-)
+@LogoutSchema.logout_schema
 class LogoutView(KnoxLogoutView):
     """
     處理使用者登出的 API 視圖。
@@ -170,18 +102,7 @@ class LogoutView(KnoxLogoutView):
     pass
 
 
-@create_object_extend_schema(
-    request_serializer=UserSerializer(create_and_update=True),
-    response_serializer=inline_serializer(
-        name="註冊成功回應",
-        fields={
-            "user": UserSerializer(),
-            "token": serializers.CharField(),
-        },
-    ),
-    view_obj="賬號",
-    need_permissions=False,
-)
+@RegisterSchema.register_schema
 class UserRegister(APIView):
     """
     處理新使用者註冊的 API 視圖。
@@ -226,34 +147,7 @@ class UserList(APIView):
 
     permission_classes = [AllowAny]
 
-    @get_list_extend_schema(
-        view_obj="賬號",
-        response_serializer=UserSerializer(many=True, short_user_info=True),
-        ordering_fields=None,  # 如果需要排序可以填 ["username", "user_id"] 等
-        extra_parameters=[
-            OpenApiParameter(
-                name="username",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description="依 username 過濾",
-                required=False,
-            ),
-            OpenApiParameter(
-                name="user_id",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description="依 user_id 過濾",
-                required=False,
-            ),
-            OpenApiParameter(
-                name="email",
-                type=str,
-                location=OpenApiParameter.QUERY,
-                description="依 email 過濾",
-                required=False,
-            ),
-        ],
-    )
+    @UserListSchema.user_list_schema
     def get(self, request: Request) -> Response:
         """
         處理 GET 請求，取得分頁後的使用者清單。
@@ -296,9 +190,7 @@ class UserDetail(APIView):
             return [AllowAny()]
         return super().get_permissions()
 
-    @get_details_extend_schema(
-        response_serializer=UserSerializer, view_obj="賬號", key=("user_id", str)
-    )
+    @UserDetailSchema.user_get_schema
     def get(self, request: Request, user_id: str) -> Response:
         """
         取得特定使用者的詳細資料。
@@ -315,14 +207,7 @@ class UserDetail(APIView):
         user_serializer = UserSerializer(user)
         return Response(data=user_serializer.data, status=status.HTTP_200_OK)
 
-    @update_object_extend_schema(
-        # 更新時也是直接用 UserSerializer
-        request_serializer=UserSerializer(create_and_update=True),
-        response_serializer=UserSerializer(),
-        view_obj="賬號",
-        need_permissions=True,
-        setid="user_id",
-    )
+    @UserDetailSchema.user_put_schema
     def put(self, request: Request, user_id: str) -> Response:
         """
         更新特定使用者的詳細資料 (此操作權限受限於本人或系統管理員)。
@@ -356,7 +241,7 @@ class UserDetail(APIView):
         else:
             return Response(status=status.HTTP_403_FORBIDDEN)
 
-    @delete_object_extend_schema(view_obj="賬號", setid="user_id")
+    @UserDetailSchema.user_delete_schema
     def delete(self, request: Request, user_id: str) -> Response:
         """
         對特定使用者進行軟刪除 (標記為非活躍狀態)。操作權限受限於本人或管理員。
@@ -386,7 +271,7 @@ class UserIsActive(APIView):
 
     permission_classes = [AllowAny]
 
-    @check_is_active_extend_schema(view_obj="賬號", check=("user_id 或 email", "user_id_or_email"))
+    @UserIsActiveSchema.user_is_active_schema
     def get(self, request: Request, user_id_or_email: str) -> Response:
         """
         檢查指定的帳號識別碼 (Email 或 user_id) 是否存在且狀態為活躍中。
