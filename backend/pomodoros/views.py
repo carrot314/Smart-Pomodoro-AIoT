@@ -1,10 +1,12 @@
-from rest_framework import viewsets
-from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from rest_framework import status, viewsets
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .docs import PomodoroSchema, PomodoroWsSchema, TagSchema
+from devices.authentication import DeviceKeyAuthentication
+
+from .docs import DeviceUploadPomodoroSchema, PomodoroSchema, PomodoroWsSchema, TagSchema
 from .filters import PomodoroFilter
 from .models import Pomodoro, Tag
 from .serializers import (
@@ -85,3 +87,85 @@ class PomodoroTimerWsDoc(APIView):
             Response: 空的 Response 物件。
         """
         return Response()
+
+
+@DeviceUploadPomodoroSchema.device_upload_schema
+class DeviceUploadPomodoroView(APIView):
+    """ESP32 設備專用的番茄鐘記錄上傳 API。
+
+    透過 ``X-Device-ID`` 與 ``X-Device-Key`` Header 進行設備認證，
+    認證成功後 ``request.user`` 為設備擁有者，``request.auth`` 為 Device 實例。
+
+    沿用 ``PomodoroCreateSerializer`` 進行資料驗證與建立，
+    ``user`` 與 ``device`` 欄位由 View 自動填入，ESP32 無需提供。
+
+    Request Body（JSON）範例::
+
+        {
+            "start_time": "2026-04-14T10:00:00+08:00",
+            "end_time": "2026-04-14T10:25:00+08:00",
+            "is_completed": true,
+            "history": [
+                {"time": 1744596000.0, "change": [0, 1], "msg": "開始專注"},
+                {"time": 1744597500.0, "change": [1, 0], "msg": "自然結束"}
+            ],
+            "tags": ["專注", "學習"]
+        }
+    """
+
+    authentication_classes = [DeviceKeyAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        """接收 ESP32 上傳的番茄鐘完整記錄。
+
+        Args:
+            request (Request): DRF 請求物件。
+                - ``request.user``: 設備擁有者 (User)。
+                - ``request.auth``: 設備實例 (Device)。
+
+        Returns:
+            Response: 建立成功回傳 201 與記錄資料；
+                驗證失敗回傳 400 與錯誤訊息。
+        """
+        from datetime import UTC, datetime
+        from typing import Any
+
+        # 將 API 收到的 JSON 資料轉換為可變的字典
+        data: dict[str, Any] = dict(request.data)  # type: ignore[arg-type]
+
+        # MicroPython 時間戳是從 2000-01-01 開始，而標準 Unix 紀元是從 1970-01-01 開始 
+        # 兩者相差 946684800 秒
+        epoch_offset = 946684800
+
+        # 將 start_time 從 MP 紀元轉換為 DRF 支援的 ISO 字串
+        if "start_time" in data and isinstance(data["start_time"], (int, float)):
+            unix_time = data["start_time"] + epoch_offset
+            dt = datetime.fromtimestamp(unix_time, tz=UTC)
+            data["start_time"] = dt.isoformat()
+
+        # history 內的時間戳轉換為標準 Unix 紀元
+        if "history" in data and isinstance(data["history"], list):
+            for item in data["history"]:
+                if "time" in item and isinstance(item["time"], (int, float)):
+                    item["time"] += epoch_offset
+
+        # 如果連線當下是結束，通常以最後一個歷史紀錄當作 end_time
+        if "end_time" not in data and "history" in data and data["history"]:
+            last_history_time = data["history"][-1].get("time")
+            if last_history_time:
+                # 這裡已經被轉換過，直接使用
+                dt_end = datetime.fromtimestamp(last_history_time, tz=UTC)
+                data["end_time"] = dt_end.isoformat()
+
+        serializer = PomodoroCreateSerializer(data=data)
+
+        if not serializer.is_valid():
+            print(f"DEBUG: DeviceUploadPomodoroView 序列化失敗: {serializer.errors}")
+            return Response(
+                serializer.errors, status=status.HTTP_400_BAD_REQUEST
+            )
+
+        serializer.save(user=request.user, device=request.auth)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+

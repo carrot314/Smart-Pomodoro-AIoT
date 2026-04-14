@@ -131,6 +131,8 @@ class PomodoroTimer:
         elif timestamp >= self.context.get("trigger_time", 0) and self.state == PomodoroState.WORK:
             # 否則根據是否到達觸發時間進行轉換
             # 告知次級狀態機進行 "學習 <-> 休息" 切換
+            if self.session.state == PomodoroState.LEARNING and self.context["current_count"] == self.context["target_count"]:
+                self._transition(PomodoroSignal.STOP)
             self.session._transition(PomodoroSignal.NEXT, data, timestamp=timestamp)
             # 更新下一階段的觸發時間
             self.context["trigger_time"] = timestamp + self.context.get("countdown", 0)

@@ -1,4 +1,6 @@
+import machine
 import uasyncio as asyncio
+import ujson
 from base_app import BaseApp
 from display_manager import DisplayManager
 
@@ -28,7 +30,13 @@ class PomodoroApp(BaseApp):
         "long_rest_interval": 2,
         "target_count": 4,
     }
-
+    # DEFAULT_CONFIG = {
+    #     "learning_t": 1,
+    #     "short_rest_t": 1,
+    #     "long_rest_t": 1,
+    #     "long_rest_interval": 2,
+    #     "target_count": 4,
+    # }
     def __init__(self, manager):
         super().__init__(manager)
         self.name = "Pomodoro"
@@ -127,6 +135,7 @@ class PomodoroApp(BaseApp):
             # 偵測番茄鐘自然結束（進入 IDLE）
             if prev_state != PomodoroState.IDLE and state == PomodoroState.IDLE:
                 self._notify_pomo_state("stop")
+                asyncio.create_task(self._upload_record())
 
             prev_state = state
             await asyncio.sleep_ms(500)
@@ -208,3 +217,61 @@ class PomodoroApp(BaseApp):
         elif action == "resume" and self.timer.state == PomodoroState.PAUSE:
             self.log(f"Remote RESUME: {reason}")
             self.timer.update(signal=PomodoroSignal.START, msg=reason)
+
+    # ── 資料上傳 ──
+
+    # NOTE: 上傳時需過濾掉的只用於本地渲染的即時欄位
+    _UPLOAD_EXCLUDE_KEYS = {
+        "trigger_time", "countdown", "rest_type",
+        "state", "sub_state",
+    }
+
+    async def _upload_record(self) -> None:
+        """將已完成的番茄鐘記錄上傳至後端 API。
+
+        從 config.json 讀取伺服器位址與設備 Key，
+        將 timer.now() 的快照過濾後，附上 device ID 與 is_completed 欄位，
+        透過 HTTP POST 送至 /pomodoros/device-upload/。
+
+        此方法為 fire-and-forget，失敗時僅記錄日誌，不影響本地運作。
+        """
+        import urequests
+
+        try:
+            with open("config.json") as f:
+                config = ujson.load(f)
+
+            ip = config["server"].get("url", "")
+            port = config["server"].get("port", 80)
+            key = config["info"].get("key", "")
+            chip_id = machine.unique_id().hex()
+
+            if not ip or not key:
+                self.log("_upload_record: Missing server IP or Key, skip.")
+                return
+
+            # 組裝上傳資料：timer.now() 去掉即時欄位，加上 device 與 is_completed
+            snap = self.timer.now()
+            payload = {
+                k: v for k, v in snap.items()
+                if k not in self._UPLOAD_EXCLUDE_KEYS
+            }
+            payload["device"] = chip_id
+            payload["is_completed"] = True
+
+            url = f"http://{ip}:{port}/pomodoros/device-upload/"
+            headers = {
+                "Content-Type": "application/json",
+                "X-Device-ID": chip_id,
+                "X-Device-Key": key,
+            }
+
+            self.log(f"Uploading record to {url}:{payload}")
+            resp = urequests.post(url, data=ujson.dumps(payload), headers=headers)
+            self.log(f"Upload response: {resp.status_code}")
+            if resp.status_code not in (200, 201):
+                self.log(f"Upload response text: {resp.text}")
+            resp.close()
+
+        except Exception as e:
+            self.log(f"_upload_record error: {e}")

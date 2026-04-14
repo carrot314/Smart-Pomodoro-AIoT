@@ -10,11 +10,16 @@
   - `wifi_app.py`: Wi-Fi 管理服務。
   - `ws_app.py`: WebSocket 通訊服務與時間同步。
   - `pomodoro_app.py`: 番茄鐘主應用。
-- `libs/`: 核心支持庫。
+  - `register_app.py`: 設備註冊與 Key 領取服務。
+- `lib/`: 核心支持庫。
   - `base_app.py`: 應用程式基類，定義生命週期。
-  - `gui_utils.py`: 繪圖與狀態欄工具。
-  - `ssd1306.py`: OLED 驅動（已增強支持代理繪圖）。
-  - `pomodoro/`: 番茄鐘狀態機核心邏輯。
+  - `display_manager.py`: 核心畫面渲染管理器，包裝並調度 OLED 繪圖。
+  - `gui_utils.py`: 繪圖與狀態欄輔助工具。
+  - `ssd1306.py`: OLED 基礎驅動。
+  - `wlan_manager.py`: 封裝 Wi-Fi 連線與重連機制。
+  - `async_websocket_client/`: 提供非同步 WebSocket 網路通訊。
+  - `abc.py`, `typing.py`: 提供基礎型別輔助。
+  - `pomodoro/`: 番茄鐘狀態機核心邏輯（內含專屬 `README.md`，詳情請入內查閱）。
 - `config.json`: 系統配置文件。
 
 ## 🏗 核心架構：AppManager & BaseApp
@@ -23,7 +28,8 @@
 
 1. **背景任務**: 開機時根據 `config.json` 啟動 `on_background_loop`。
 2. **輸入路由**: 監聽 Pin 13/4，並識別「短按」與「3秒長按」。
-3. **渲染調度**: 統一繪製頂部狀態欄（Wi-Fi, WS, RTC 時間），並切換各應用的前台畫面。
+3. **電池電量讀取**: 使用雙層防抖（EMA + 滯後閾值）穩定讀取並繪製 LOLIN D32 的電池電量百分比。
+4. **渲染調度**: 透過 `DisplayManager` 統一繪製頂部狀態欄（Wi-Fi, WS, 時間, 電量），並切換各應用的前台畫面。
 
 每個應用程式都必須繼承 `BaseApp` 並實作以下介面：
 
@@ -43,12 +49,25 @@
 
 ```json
 {
-    "boot": {
-        "debug": true,           // 是否輸出調試日誌
-        "background_apps": [     // 開機自動啟動的後台 App ID
-            "wifi_app", 
-            "ws_app"
-        ]
-    }
+  "wifi": {
+    "ssid": "您的_WIFI_SSID",
+    "password": "您的_WIFI_密碼"
+  },
+  "server": {
+    "url": "192.168.X.X",
+    "port": 8000,
+    "timeout": 5
+  },
+  "info": {
+    "type": "pomodoro",
+    "key": "設備認證用_KEY"
+  },
+  "boot": {
+    "debug": true,
+    "background_apps": [
+      "wifi_app",
+      "ws_app"
+    ]
+  }
 }
 ```

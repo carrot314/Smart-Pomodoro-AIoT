@@ -28,5 +28,10 @@ urlpatterns += [
         views.PomodoroTimerWsDoc.as_view(),
         name="ws-doc-timer",
     ),
+    path(
+        "device-upload/",
+        views.DeviceUploadPomodoroView.as_view(),
+        name="device-upload",
+    ),
     path("", include(router.urls)),
 ]

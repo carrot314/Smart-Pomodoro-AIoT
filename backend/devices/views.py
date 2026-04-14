@@ -211,7 +211,7 @@ class DeviceStatusWsDoc(APIView):
         return Response()
 
 
-# 請將這些 import 放在檔案最上方，或與原本的 import 整併
+# 測試串流使用,當前已廢棄,暫留
 from pathlib import Path
 
 from django.conf import settings

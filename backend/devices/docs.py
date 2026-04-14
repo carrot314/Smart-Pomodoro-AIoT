@@ -398,17 +398,22 @@ class WsSchema:
         name="設備狀態與操作訊息",
         fields={
             "type": serializers.ChoiceField(
-                choices=["pong", "register_cam_ack", "error"],
+                choices=["pong", "register_cam_ack", "error", "pomo_cmd"],
                 help_text=(
                     '訊息類型："pong" (心跳回應)、'
                     '"register_cam_ack" (攝影機串流註冊確認)、'
-                    '"error" (錯誤)'
+                    '"error" (錯誤)、"pomo_cmd" (AI 觸發的番茄鐘指令)'
                 ),
             ),
             "status": serializers.CharField(
                 required=False,
                 help_text='操作狀態，如 "alive"、"success"',
             ),
+            "code": serializers.CharField(required=False, help_text="錯誤代碼 (如 AUTH_FAILED)"),
+            "action": serializers.CharField(
+                required=False, help_text="番茄鐘控制指令 (如 pause/resume)"
+            ),
+            "reason": serializers.CharField(required=False, help_text="觸發原因 (如 Sleeping)"),
             "datetime": serializers.ListField(
                 child=serializers.IntegerField(),
                 required=False,
@@ -429,7 +434,8 @@ class WsSchema:
 ---
 
 ## 建立連線特性
-- 連線時 Server 會驗證 `device_id` 是否存在，若不存在會自動關閉連線。
+- 連線時需附帶 HTTP Header `X-Device-Key`，Server 會驗證 ID 與 Key，
+  驗證失敗將回傳 `{"type": "error", "code": "AUTH_FAILED"}` 後關閉連線 (code=4001)。
 - 連線成功後，Server 自動更新設備為 `is_online=True` 並記錄 `last_seen`。
 - 連線成功的第一時間，Server 會主動下發時間同步訊息 (不帶 type)。
 
@@ -487,7 +493,44 @@ Server 將位址存入 Cache，供 `pomodoros` 模組在使用者啟動番茄鐘
 
 ---
 
-### 3. 其他未知類型
+### 3. 番茄鐘生命週期上報 (pomo_state)
+
+當硬體端番茄鐘狀態改變時主動上報，主要用於觸發 AI Vision Worker。
+
+- **Client 發送**:
+  - 開始時：`{"type": "pomo_state", "action": "start"}`
+  - 結束時：`{"type": "pomo_state", "action": "stop"}`
+
+Server 收到 `start` 時會自動尋找同一帳號下的攝影機並啟動分析；
+收到 `stop` 時停止分析。無直接回傳訊息。
+
+---
+
+### 4. AI 觸發指令推播 (pomo_cmd) (Server -> Client)
+
+當背景 Vision Worker 偵測到特定事件（如睡著、無人），或疲勞恢復時，
+Server 會轉譯成番茄鐘控制指令推送給硬體。
+
+- **Server 推送**:
+```json
+{
+  "type": "pomo_cmd",
+  "action": "pause",
+  "reason": "Sleeping"
+}
+```
+
+| action | 觸發事件 / reason | 說明 |
+|:---|:---|:---|
+| `"pause"` | `"Sleeping"` | 偵測到閉眼 |
+| `"pause"` | `"No_Face"` | 畫面無人 |
+| `"resume"` | `"Normal"` | 使用者回來了 |
+
+> 為了避免洗版，相同 `action` 預設每 5 秒最多推播一次（節流）。
+
+---
+
+### 5. 其他未知類型
 
 若 Server 收到未知的 `type`，會在 Server 端記錄 log 但**不回傳**任何訊息給設備。
         """,
