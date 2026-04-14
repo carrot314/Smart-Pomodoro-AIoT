@@ -1,14 +1,14 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || "http://localhost:8080";
-
-export function getApiBaseUrl() {
-  return API_BASE_URL;
-}
-
-export function getWsBaseUrl() {
-  return API_BASE_URL.replace(/^http/, "ws");
-}
+/**
+ * api.js - 基礎 API 請求封裝
+ */
+import { API_CONFIG, probeBackend } from '../config/apiConfig';
 
 export async function apiFetch(path, options = {}) {
+  // 確保在請求前完成探測
+  if (!API_CONFIG.isProbed) {
+    await probeBackend();
+  }
+
   const token = localStorage.getItem("smartPomodoroToken");
   const headers = new Headers(options.headers || {});
 
@@ -20,27 +20,25 @@ export async function apiFetch(path, options = {}) {
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, { ...options, headers });
-  const data = await response.json().catch(() => null);
+  try {
+    const fullUrl = `${API_CONFIG.httpBaseUrl}${path}`;
+    const response = await fetch(fullUrl, { ...options, headers });
+    
+    if (response.status === 401 || response.status === 403) {
+      console.warn("認證失效，清除數據並導回登入頁");
+      localStorage.removeItem("smartPomodoroToken");
+      localStorage.removeItem("smartPomodoroUser");
+      window.location.href = "/";
+      return null;
+    }
 
-  if (response.status === 401 || response.status === 403) {
-    localStorage.removeItem("smartPomodoroToken");
-    localStorage.removeItem("smartPomodoroUser");
-    localStorage.removeItem("smartPomodoroTokenExpiry");
-    window.location.href = "/login";
-    return null;
+    const data = await response.json().catch(() => null);
+    if (!response.ok) {
+      throw new Error(data?.detail || `API 失敗 (${response.status})`);
+    }
+    return data;
+  } catch (error) {
+    console.error(`[API Error] ${path}:`, error);
+    throw error;
   }
-
-  if (!response.ok) {
-    throw new Error(data?.detail || data?.error || data?.message || `API 請求失敗 (${response.status})`);
-  }
-
-  return data;
-}
-
-export function normalizeList(data) {
-  if (!data) return [];
-  if (Array.isArray(data)) return data;
-  if (Array.isArray(data.results)) return data.results;
-  return [];
 }
