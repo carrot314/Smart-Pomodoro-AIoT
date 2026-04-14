@@ -3,6 +3,9 @@
  */
 import { API_CONFIG, probeBackend } from '../config/apiConfig';
 
+/**
+ * 核心 API 請求函式
+ */
 export async function apiFetch(path, options = {}) {
   // 確保在請求前完成探測
   if (!API_CONFIG.isProbed) {
@@ -41,4 +44,30 @@ export async function apiFetch(path, options = {}) {
     console.error(`[API Error] ${path}:`, error);
     throw error;
   }
+}
+
+/**
+ * 獲取基礎 WebSocket URL
+ */
+export function getWsBaseUrl() {
+  return API_CONFIG.wsBaseUrl;
+}
+
+/**
+ * 規格化列表數據：處理 DRF 分頁格式
+ */
+export function normalizeList(data) {
+  if (!data) return [];
+  if (Array.isArray(data)) return data;
+  if (data.results && Array.isArray(data.results)) return data.results;
+  return [];
+}
+
+/**
+ * 規格化單一對象數據
+ */
+export function normalizeItem(data) {
+  if (!data) return null;
+  if (data.data !== undefined) return data.data;
+  return data;
 }

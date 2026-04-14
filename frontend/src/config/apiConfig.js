@@ -45,8 +45,8 @@ export async function probeBackend() {
     const probeRequests = PROBE_PORTS.map(async (port) => {
       const baseUrl = `http://localhost:${port}`;
       try {
-        // 使用 HEAD 快速測試
-        await fetch(`${baseUrl}/accounts/login/`, { method: 'HEAD', mode: 'no-cors' });
+        // 使用 HEAD 快速測試，並選擇一個允許 GET 的路徑 (/accounts/users/) 以獲得 200 OK
+        await fetch(`${baseUrl}/accounts/users/`, { method: 'HEAD', mode: 'no-cors' });
         return { baseUrl, port };
       } catch (e) {
         return null;

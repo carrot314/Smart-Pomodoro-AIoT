@@ -105,7 +105,7 @@
 
 /* Settings Cards Area */
 .settings-cards {
-    max-width: 650px;
+    max-width: 750px;
     margin: 0 auto;
     display: flex;
     flex-direction: column;
@@ -128,8 +128,8 @@
 
 .setting-layout {
     display: flex;
-    align-items: flex-start;
-    gap: 20px;
+    align-items: center; /* 改為置中對齊看起來更現代 */
+    gap: 12px; /* 縮小間隙，給文字更多空間 */
 }
 
 .setting-icon {
@@ -151,10 +151,13 @@
 }
 
 .device-status-name {
-    font-size: 18px;
+    font-size: 17px; /* 稍微縮小 1px 以適應長名稱 */
     font-weight: 600;
     color: var(--text-main);
-    margin-bottom: 6px;
+    margin-bottom: 2px;
+    white-space: nowrap; /* 強制不折行 */
+    overflow: hidden;
+    text-overflow: ellipsis; /* 如果真的太長則顯示省略號 */
 }
 
 .device-status-meta {

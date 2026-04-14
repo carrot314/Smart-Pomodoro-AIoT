@@ -1,56 +1,48 @@
 /**
- * apiConfig.js - 集中管理所有 API 與 WebSocket 的基礎位址
+ * apiConfig.js - 傳統腳本版 (Global Variable 版)
  */
 
-const API_CONFIG = {
-    // 預設後端位址，會由初始化探測邏輯自動更新
+window.API_CONFIG = {
     httpBaseUrl: "http://localhost:8080",
     wsBaseUrl: "ws://localhost:8080",
     isProbed: false
 };
 
 /**
- * 自動探測後端是否存在於 8000 或 8080 端口
+ * 自動探測探測函式
  */
-async function probeApiBase() {
-    if (API_CONFIG.isProbed) return;
+window.probeApiBase = async function() {
+    if (window.API_CONFIG.isProbed) return;
 
     const ports = [8080, 8000];
     const currentPort = parseInt(window.location.port);
 
-    // 如果當前網頁就在後端端口上，直接使用相對路徑
     if (ports.includes(currentPort)) {
-        API_CONFIG.httpBaseUrl = "";
-        API_CONFIG.wsBaseUrl = `ws://${window.location.host}`;
-        API_CONFIG.isProbed = true;
+        window.API_CONFIG.httpBaseUrl = "";
+        window.API_CONFIG.wsBaseUrl = `ws://${window.location.host}`;
+        window.API_CONFIG.isProbed = true;
         return;
     }
 
-    // 否則，進行快速探測
+    console.log("[Config] 傳統頁面探測中...");
+    
     for (const port of ports) {
         try {
             const baseUrl = `http://localhost:${port}`;
-            // 使用 HEAD 請求快速檢查
-            const resp = await fetch(`${baseUrl}/accounts/login/`, { method: 'HEAD', mode: 'no-cors' });
-            API_CONFIG.httpBaseUrl = baseUrl;
-            API_CONFIG.wsBaseUrl = `ws://localhost:${port}`;
-            API_CONFIG.isProbed = true;
-            console.log(`[Config] API 自動鎖定於：${baseUrl}`);
-            break;
+            // 使用 GET 路徑獲取 200 OK
+            await fetch(`${baseUrl}/accounts/users/`, { method: 'HEAD', mode: 'no-cors' });
+            window.API_CONFIG.httpBaseUrl = baseUrl;
+            window.API_CONFIG.wsBaseUrl = `ws://localhost:${port}`;
+            window.API_CONFIG.isProbed = true;
+            console.log(`[Config] 傳統頁面已鎖定：${baseUrl}`);
+            return;
         } catch (e) {
             continue;
         }
     }
 
-    if (!API_CONFIG.isProbed) {
-        console.warn("[Config] 未偵測到後端，使用預設值 8080");
-        API_CONFIG.isProbed = true; // 避免重複探測
-    }
-}
+    window.API_CONFIG.isProbed = true;
+};
 
-// 立即啟動探測
-probeApiBase();
-
-// 暴露給全局使用
-window.API_CONFIG = API_CONFIG;
-window.probeApiBase = probeApiBase;
+// 立即執行初始探測
+window.probeApiBase();
