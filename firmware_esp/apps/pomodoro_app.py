@@ -60,6 +60,7 @@ class PomodoroApp(BaseApp):
         """
         self.log("Foreground loop entered.")
         dm = DisplayManager(self.manager.display)
+        prev_state = self.timer.state  # IDEA: 用於偵測狀態自然轉換（如自然結束）
 
         while True:
             # 1. 驅動狀態機 (步進時間)
@@ -122,6 +123,12 @@ class PomodoroApp(BaseApp):
                 dm.draw_progress_bar(4, 55, 120, 7, progress)
 
             dm.commit()
+
+            # 偵測番茄鐘自然結束（進入 IDLE）
+            if prev_state != PomodoroState.IDLE and state == PomodoroState.IDLE:
+                self._notify_pomo_state("stop")
+
+            prev_state = state
             await asyncio.sleep_ms(500)
 
 
@@ -135,6 +142,9 @@ class PomodoroApp(BaseApp):
         if is_long_press:
             if button_id == 13:
                 self.log("Resetting Pomodoro timer.")
+                # 如果從運行中重置，需要通知後端停止 AI
+                if self.timer.state != PomodoroState.IDLE:
+                    self._notify_pomo_state("stop")
                 self.timer = PomodoroTimer(context=self.DEFAULT_CONFIG.copy())
             return
 
@@ -149,6 +159,7 @@ class PomodoroApp(BaseApp):
                 self.timer.update(signal=PomodoroSignal.INTERRUPT, msg="用戶主動暫停")
             elif self.timer.state == PomodoroState.IDLE:
                 self.timer.start()
+                self._notify_pomo_state("start")  # 從硬體啟動番茄鐘，通知後端啟用 AI
 
         elif button_id == 13:  # Next: 跳過當前階段
             if self.timer.state == PomodoroState.WORK:
@@ -156,3 +167,44 @@ class PomodoroApp(BaseApp):
                 if snap.get("sub_state") == PomodoroState.REST:
                     self.log("Skipping to next phase.")
                     self.timer.update(signal=PomodoroSignal.NEXT)
+
+    def _notify_pomo_state(self, action: str) -> None:
+        """透過 WsApp 向後端上報番茄鐘的啟動/結束狀態。
+
+        此方法為 fire-and-forget，WS 未連線時靜默忽略，
+        不影響 ESP32 本地的計時器運行。
+
+        Args:
+            action (str): 狀態動作，"start" 或 "stop"。
+        """
+        ws_app = self.manager.get_app("wsapp")
+        if ws_app:
+            ws_app.send_upstream({"type": "pomo_state", "action": action})
+            self.log(f"pomo_state '{action}' sent upstream.")
+        else:
+            self.log("_notify_pomo_state: WsApp not found, skipping.")
+
+    def handle_ws_event(self, data: dict) -> None:
+        """處理來自遠端的番茄鐘控制指令。
+
+        透過 WsApp 路由分發，接收 type 為 "pomo_cmd" 的指令。
+        指令來源可為 AI 偵測、網頁端遠端操作或系統排程等。
+
+        支援的 action：
+          - "pause": 暫停計時（僅在 WORK 狀態下生效）
+          - "resume": 恢復計時（僅在 PAUSE 狀態下生效）
+
+        Args:
+            data (dict): 完整的指令資料，
+                預期格式: {"type": "pomo_cmd", "action": "pause"|"resume", "reason": "..."}
+        """
+        action = data.get("action")
+        reason = data.get("reason", "Remote Command")
+
+        if action == "pause" and self.timer.state == PomodoroState.WORK:
+            self.log(f"Remote PAUSE: {reason}")
+            self.timer.update(signal=PomodoroSignal.INTERRUPT, msg=reason)
+
+        elif action == "resume" and self.timer.state == PomodoroState.PAUSE:
+            self.log(f"Remote RESUME: {reason}")
+            self.timer.update(signal=PomodoroSignal.START, msg=reason)

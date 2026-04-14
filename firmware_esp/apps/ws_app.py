@@ -23,6 +23,12 @@ class WsApp(BaseApp):
         self.server_url = ""
         self.last_sync_time = "Never"
 
+        # NOTE: WebSocket 訊息路由表：{ 訊息 type → 目標 App ID }
+        # WsApp 收到訊息後根據 type 查表，將 data 轉發給對應 App 的 handle_ws_event()
+        self._ws_router = {
+            "pomo_cmd": "pomodoroapp",  # 番茄鐘控制指令（可來自 AI / 網頁遠端 / 排程）
+        }
+
         # 圖標 (插頭/連接)
         self.icon = bytearray(
             [
@@ -98,20 +104,42 @@ class WsApp(BaseApp):
             self.log(f"Failed to clear key: {e}")
 
     async def _message_receiver(self):
+        """WebSocket 訊息接收與路由分發迴圈。
+
+        系統級訊息（AUTH_FAILED、心跳回覆）由 WsApp 自行處理；
+        業務級訊息透過 _ws_router 路由表查表後，轉發給對應 App 的
+        handle_ws_event() 方法。
+        """
         while True:
             if await self.ws_client.open():
                 msg = await self.ws_client.recv()
                 if msg:
                     try:
                         data = ujson.loads(msg)
-                        
-                        if data.get("type") == "error" and data.get("code") == "AUTH_FAILED":
-                            self.log("Received AUTH_FAILED. Clearing key and stopping WS.")
+                        msg_type = data.get("type")
+
+                        # ── 系統級訊息：WsApp 自行處理 ──
+                        if msg_type == "error" and data.get("code") == "AUTH_FAILED":
+                            self.log("Received AUTH_FAILED. Clearing key.")
                             self._clear_key_and_stop()
                             return
-                            
+
                         if data.get("status") == "alive" and "datetime" in data:
                             await self._sync_time(data["datetime"])
+                            await asyncio.sleep(1)
+                            continue
+
+                        # ── 業務級訊息：查路由表，分發給對應 App ──
+                        if msg_type and msg_type in self._ws_router:
+                            target_id = self._ws_router[msg_type]
+                            target_app = self.manager.get_app(target_id)
+                            if target_app:
+                                target_app.handle_ws_event(data)
+                            else:
+                                self.log(f"Router target not found: {target_id}")
+                        elif msg_type:
+                            self.log(f"Unrouted WS type: {msg_type}")
+
                     except Exception as e:
                         self.log(f"Msg error: {e}")
             await asyncio.sleep(1)
@@ -138,7 +166,7 @@ class WsApp(BaseApp):
             wifi_app = self.manager.get_app("wifiapp")
             if not wifi_app or not wifi_app.is_connected:
                 self.is_connected = False
-                # BUG FIX: 原為 sleep(5)，導致 WiFi 已連後 WS 還要再等最多 5s 才側測到。
+                # FIX: 原為 sleep(5)，導致 WiFi 已連後 WS 還要再等最多 5s 才側測到。
                 # 改為 sleep(1) 大幅縮短等待樣本間隔。
                 await asyncio.sleep(1)
                 continue
@@ -167,6 +195,33 @@ class WsApp(BaseApp):
                     self.is_connected = False
 
             await asyncio.sleep(self.HEARTBEAT_INTERVAL_S)
+
+    def send_upstream(self, payload: dict) -> None:
+        """供其他 App 呼叫，透過 WS 向後端發送上行訊息。
+
+        採用 fire-and-forget 模式（asyncio.create_task），
+        呼叫方無需 await，即使 WS 當前未連線也不會阻塞。
+        若未連線則靜默忽略。
+
+        Args:
+            payload (dict): 要發送的 JSON 訊息內容。
+        """
+        if not self.is_connected:
+            self.log("send_upstream: WS not connected, dropping message.")
+            return
+        asyncio.create_task(self._do_send(payload))
+
+    async def _do_send(self, payload: dict) -> None:
+        """實際執行發送的非同步輔助方法。
+
+        Args:
+            payload (dict): 要發送的 JSON 訊息內容。
+        """
+        try:
+            await self.ws_client.send(ujson.dumps(payload))
+        except Exception as e:
+            self.log(f"send_upstream error: {e}")
+            self.is_connected = False
 
     async def _connect_ws(self):
         try:

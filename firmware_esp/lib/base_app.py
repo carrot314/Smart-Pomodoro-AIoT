@@ -44,11 +44,26 @@ class BaseApp(ABC):
         while True:
             await asyncio.sleep(3600)  # 預設休眠，子類可覆寫
 
-    def handle_input(self, button_id: int, is_long_press: bool = False):
+    def handle_ws_event(self, data: dict) -> None:
+        """處理來自 WebSocket 路由分發的遠端事件。
+
+        當 WsApp 收到伺服器推送的訊息，且該訊息的 type 在路由表中
+        對應到本 App 時，WsApp 會呼叫此方法將事件資料傳入。
+
+        子類可覆寫此方法以實現具體的事件處理邏輯。
+        基類預設為空操作 (no-op)。
+
+        Args:
+            data (dict): 來自伺服器的完整 JSON 訊息內容。
         """
-        處理按鍵事件。
-        :param button_id: 13 或 4
-        :param is_long_press: 是否為長按 (AppManager 識別)
+        pass
+
+    def handle_input(self, button_id: int, is_long_press: bool = False):
+        """處理按鍵事件。
+
+        Args:
+            button_id (int): 按鍵 ID（13=Next, 4=Select）。
+            is_long_press (bool): 是否為長按 (AppManager 識別)。
         """
         pass
 
