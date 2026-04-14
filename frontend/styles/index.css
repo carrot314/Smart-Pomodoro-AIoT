@@ -57,11 +57,17 @@ body {
 /* Sidebar */
 .sidebar {
     width: 260px;
+    height: 100vh; /* 固定高度為視窗高度 */
+    position: fixed; /* 凍結位準 */
+    top: 0;
+    left: 0;
     background-color: var(--bg-sidebar);
     border-right: 1px solid var(--border-color);
     display: flex;
     flex-direction: column;
     padding: 24px 0;
+    z-index: 1000; /* 確保在最上層 */
+    overflow-y: auto; /* 若選單太長可自行捲動 */
 }
 
 .sidebar-header {
@@ -181,10 +187,11 @@ body {
 /* Main Content */
 .main-content {
     flex: 1;
+    margin-left: 260px; /* 推開與固定側邊欄相等的寬度 */
     padding: 40px 48px;
     position: relative;
     max-width: 1200px;
-    margin: 0 auto;
+    /* margin: 0 auto;  移除置中，因為我們已經用了 fixed sidebar */
 }
 
 .page-header {
