@@ -60,9 +60,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 60000);
 
     // --- 其他全域邏輯 ---
+    // 0. 檢查 Token 是否過期 (由 api.js 提供)
+    if (typeof window.checkTokenExpiry === 'function') {
+        window.checkTokenExpiry();
+    }
+
     // 1. 從瀏覽器本機儲存 (LocalStorage) 讀取資料
-    const savedName = localStorage.getItem('smartPomodoroName');
-    const savedAvatar = localStorage.getItem('smartPomodoroAvatar');
+    // 優先使用後端回傳的 smartPomodoroUser
+    const savedUserJson = localStorage.getItem('smartPomodoroUser');
+    let userData = {};
+    if (savedUserJson) {
+        try {
+            userData = JSON.parse(savedUserJson);
+        } catch (e) {
+            console.error("解析使用者資料失敗", e);
+        }
+    }
+
+    const savedName = userData.username || localStorage.getItem('smartPomodoroName');
+    const savedAvatar = userData.profile_picture || localStorage.getItem('smartPomodoroAvatar');
 
     // 2. 尋找側邊選單的元素
     const sidebarName = document.querySelector('.sidebar .user-name');

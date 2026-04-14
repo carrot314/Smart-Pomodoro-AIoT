@@ -23,14 +23,14 @@
         </section>
 
         <section class="auth-forms" aria-label="登入">
-            <form class="auth-form auth-login-card" id="login" data-auth-endpoint="/api/auth/login">
+            <form class="auth-form auth-login-card" id="login" data-auth-endpoint="/accounts/login/">
                 <div class="auth-form-header">
                     <h2>登入</h2>
                     <p>使用既有帳號回到工作台。</p>
                 </div>
                 <label>
-                    Email
-                    <input type="email" name="email" placeholder="name@example.com" autocomplete="email" required>
+                    帳號 或 Email
+                    <input type="text" name="username" placeholder="帳號 或 name@example.com" required>
                 </label>
                 <label>
                     密碼
@@ -53,14 +53,18 @@
                 <i class="fa-solid fa-xmark"></i>
             </button>
 
-            <form class="auth-form auth-modal-form" id="register" data-auth-panel="register" data-auth-endpoint="/api/auth/register">
+            <form class="auth-form auth-modal-form" id="register" data-auth-panel="register" data-auth-endpoint="/accounts/register/">
                 <div class="auth-form-header">
                     <h2 id="auth-modal-title">註冊</h2>
                     <p>建立帳號後開始管理專注資料。</p>
                 </div>
                 <label>
-                    使用者名稱
-                    <input type="text" name="name" placeholder="王小明" autocomplete="name" required>
+                    帳號 (User ID)
+                    <input type="text" name="user_id" placeholder="僅限英數，如 john123" pattern="[a-zA-Z0-9]+" maxlength="20" required>
+                </label>
+                <label>
+                    顯示名稱 (Username)
+                    <input type="text" name="username" placeholder="王小明" autocomplete="name" required>
                 </label>
                 <label>
                     Email
@@ -89,6 +93,7 @@
         </section>
     </div>
 
+    <script src="./scripts/api.js"></script>
     <script src="./scripts/auth.js"></script>
 </body>
 </html>
