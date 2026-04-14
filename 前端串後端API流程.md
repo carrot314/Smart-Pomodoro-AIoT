@@ -285,7 +285,7 @@ POST /accounts/password/forgot/
 
 目前狀態：多數統計資料由 `localStorage` 計算，後續需改為後端資料來源。
 
-### 頁面載入流程
+### 4. 頁面載入流程
 
 ```text
 dashboard.html 載入
@@ -321,7 +321,7 @@ Camera 連線狀態
 Pomodoros 連線狀態
 ```
 
-### 頁面載入流程
+### 5. 頁面載入流程
 
 ```text
 console.html 載入
@@ -417,7 +417,7 @@ path("pomodoros/", include("pomodoros.urls"))
 
 目前狀態：前端使用 `localStorage` 模擬裝置列表，且 `fetch('/api/connect/')` 不是目前後端既有端點。
 
-### 頁面載入流程
+### 6. 頁面載入流程
 
 ```text
 devices.html 載入
@@ -486,7 +486,7 @@ ws://<host>/devices/ws/pairing/
 
 目前狀態：統計資料由 `localStorage` 產生，後續應改為 `pomodoros` API。
 
-### 頁面載入流程
+### 7. 頁面載入流程
 
 ```text
 history.html 載入
@@ -501,7 +501,7 @@ history.html 載入
   -> DELETE /pomodoros/<id>/
 ```
 
-### API
+### 7. API
 
 | 動作 | 方法 | Endpoint |
 | --- | --- | --- |
@@ -569,7 +569,7 @@ POST /pomodoros/<id>/report/generate/
 
 目前狀態：個人資料、番茄鐘設定、主題設定多數存在 `localStorage`。
 
-### 頁面載入流程
+### 9. 頁面載入流程
 
 ```text
 settings.html 載入
