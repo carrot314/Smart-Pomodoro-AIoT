@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Pomodoro - 裝置管理</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="./styles/index.css">
+    <link rel="stylesheet" href="./styles/devices.css">
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- 左側側邊欄 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-icon"><i class="fa-solid fa-stopwatch"></i></div>
+                <div class="logo-text">
+                    <h1>Smart Pomodoro</h1>
+                    <p>AIoT Dashboard</p>
+                </div>
+            </div>
+            
+            <a href="settings.html" class="user-profile-link">
+                <div class="user-profile">
+                    <!-- 頭像假圖 -->
+                    <img src="https://i.pravatar.cc/150?img=47" alt="User Avatar" class="avatar">
+                    <div class="user-info">
+                        <p class="user-name">王小明</p>
+                        <p class="user-status"><span class="status-dot"></span> 專注模式中</p>
+                    </div>
+                </div>
+            </a>
+            
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item">
+                    <i class="fa-solid fa-border-all"></i>
+                    <span>儀表板</span>
+                </a>
+                <a href="console.html" class="nav-item">
+                    <i class="fa-solid fa-stopwatch"></i>
+                    <span>番茄鐘</span>
+                </a>
+                <a href="devices.html" class="nav-item active">
+                    <i class="fa-solid fa-microchip"></i>
+                    <span>裝置管理</span>
+                </a>
+                <a href="history.html" class="nav-item">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>歷史與統計</span>
+                </a>
+                <a href="report.html" class="nav-item">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>AI 分析報告</span>
+                </a>
+                <a href="settings.html" class="nav-item">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>個人設定</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <p>v1.0.0 &copy; 2026 Smart Pomodoro</p>
+            </div>
+        </aside>
+
+        <!-- 主要內容區 -->
+        <main class="main-content">
+            <header class="page-header text-left">
+                <h2>裝置管理</h2>
+                <p>管理您的 IoT 裝置連線</p>
+            </header>
+
+            <section class="device-stats">
+                <!-- 卡片 1 -->
+                <div class="card device-stat-card">
+                    <div class="stat-info">
+                        <p>已配對裝置</p>
+                        <h3 id="stat-paired-count">0</h3>
+                    </div>
+                    <div class="stat-icon icon-green-bg"><i class="fa-solid fa-wifi"></i></div>
+                </div>
+                <!-- 卡片 2 -->
+                <div class="card device-stat-card">
+                    <div class="stat-info">
+                        <p>待配對裝置</p>
+                        <h3 class="text-blue" id="stat-pending-count">0</h3>
+                    </div>
+                    <div class="stat-icon icon-blue-bg"><i class="fa-solid fa-wifi"></i></div>
+                </div>
+                <!-- 卡片 3 -->
+                <div class="card device-stat-card">
+                    <div class="stat-info">
+                        <p>總裝置數</p>
+                        <h3 id="stat-total-count">0</h3>
+                    </div>
+                    <div class="stat-icon icon-gray-bg"><i class="fa-solid fa-wifi"></i></div>
+                </div>
+            </section>
+
+            <div class="section-title">
+                <h3>待配對裝置</h3>
+                <p>點擊裝置卡片即可自動配對</p>
+            </div>
+            
+            <div class="devices-grid" id="pending-devices-list">
+                <!-- 待配對裝置將由 JS 動態生成 -->
+            </div>
+
+            <div class="section-title mt-8">
+                <h3>已配對裝置</h3>
+                <p>可編輯裝置名稱以便識別</p>
+            </div>
+            
+            <div class="devices-grid" id="paired-devices-list">
+                <!-- 已配對裝置將由 JS 動態生成 -->
+            </div>
+
+            <!-- Floating Help Button -->
+            <button class="btn-floating-help">
+                <i class="fa-solid fa-question"></i>
+            </button>
+        </main>
+    </div>
+    <script src="./scripts/global.js"></script>
+    <script src="./scripts/devices.js"></script>
+</body>
+</html>
