@@ -31,7 +31,6 @@ urlpatterns = [
     path("accounts/", include("accounts.urls")),
     path("filesmanage/", include("filesmanage.urls")),
     path("devices/", include("devices.urls")),
-    path("pomodoros/", include("pomodoros.urls")),
 ]
 
 

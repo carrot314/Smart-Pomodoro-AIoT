@@ -4,16 +4,15 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+
     dependencies = [
-        ("devices", "0002_alter_device_options_alter_device_table_comment_and_more"),
+        ('devices', '0002_alter_device_options_alter_device_table_comment_and_more'),
     ]
 
     operations = [
         migrations.AlterField(
-            model_name="device",
-            name="id",
-            field=models.CharField(
-                help_text="裝置芯片ID", max_length=255, primary_key=True, serialize=False
-            ),
+            model_name='device',
+            name='id',
+            field=models.CharField(help_text='裝置芯片ID', max_length=255, primary_key=True, serialize=False),
         ),
     ]

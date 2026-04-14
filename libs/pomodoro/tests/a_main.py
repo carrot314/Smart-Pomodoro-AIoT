@@ -432,7 +432,7 @@ class TestPomodoroTimerStartAsync(unittest.TestCase):
             "start_time": None,
             "target_count": 3,
             "current_count": 1,
-            "learning_t": 0,  # 使用 0 分鐘以加速測試
+            "learning_t": 0,   # 使用 0 分鐘以加速測試
             "short_rest_t": 0,
             "long_rest_t": 0,
             "long_rest_interval": 4,

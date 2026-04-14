@@ -39,7 +39,8 @@ async def monitor(timer: APomodoroTimer, interval: float = 1.0) -> None:
             phase = state
 
         print(
-            f"  🍅 第 {count}/{target} 輪 | {phase:<8} | 剩餘 {mins:02d}:{secs:02d}",
+            f"  🍅 第 {count}/{target} 輪 | {phase:<8} | "
+            f"剩餘 {mins:02d}:{secs:02d}",
             end="\r",
         )
         await asyncio.sleep(interval)

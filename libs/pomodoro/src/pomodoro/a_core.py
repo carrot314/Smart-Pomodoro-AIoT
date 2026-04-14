@@ -58,7 +58,9 @@ class APomodoroTimer:
     並接收外部非同步事件的驅動訊號以觸發狀態轉換。
     """
 
-    def __init__(self, init_state: int | None = None, context: dict | None = None) -> None:
+    def __init__(
+        self, init_state: int | None = None, context: dict | None = None
+    ) -> None:
         """初始化主狀態機。
 
         建構時綁定狀態機的初始狀態、轉換規則以及上下文資料。
@@ -174,7 +176,9 @@ class APomodoroTimer:
                     if self.context["current_count"] > self.context["target_count"]:
                         self._transition(PomodoroSignal.STOP)
 
-    def _transition(self, signal: int, data: dict | None = None, msg: str | None = None) -> None:
+    def _transition(
+        self, signal: int, data: dict | None = None, msg: str | None = None
+    ) -> None:
         """執行主狀態機的狀態轉換與歷史紀錄寫入。
 
         從 self.rules 中查找對應的轉換目標並執行定義的 callback，如果轉換成功則會新增一筆歷史紀錄。
@@ -289,7 +293,9 @@ class _ASessionStateMachine:
     它掌管著「學習中 (LEARNING)」與「休息中 (REST)」之間的反覆切換，並負責計算何時應該執行長休息。
     """
 
-    def __init__(self, init_state: int | None = None, context: dict | None = None) -> None:
+    def __init__(
+        self, init_state: int | None = None, context: dict | None = None
+    ) -> None:
         """初始化次級狀態機。
 
         Args:
@@ -408,7 +414,9 @@ class _ASessionStateMachine:
             self.context["countdown"] = self.context["short_rest_t"] * 60
 
 
-def add_history(context: dict, from_state: int, to_state: int, msg: str | None = None) -> None:
+def add_history(
+    context: dict, from_state: int, to_state: int, msg: str | None = None
+) -> None:
     """將目前的狀態轉換資訊增加至上下文歷史紀錄列表中。
 
     這為系統提供了完整的狀態變動審計軌跡，有助於後面的 UI 渲染或資料分析。

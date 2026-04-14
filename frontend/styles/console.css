@@ -116,6 +116,16 @@
     padding: 24px 28px;
 }
 
+.device-status-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+}
+
+.device-status-card {
+    height: 100%;
+}
+
 .setting-layout {
     display: flex;
     align-items: flex-start;
@@ -134,6 +144,23 @@
 
 .setting-content {
     flex: 1;
+}
+
+.setting-status {
+    flex-shrink: 0;
+}
+
+.device-status-name {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-main);
+    margin-bottom: 6px;
+}
+
+.device-status-meta {
+    color: var(--text-secondary);
+    font-size: 13px;
+    line-height: 1.4;
 }
 
 .w-full {
@@ -184,6 +211,11 @@
     color: white;
 }
 
+.badge-gray {
+    background-color: var(--border-muted);
+    color: var(--text-secondary);
+}
+
 /* specific tweaks for AI card */
 .progress-row {
     display: flex;
@@ -227,4 +259,14 @@
     font-size: 14px;
     color: var(--text-secondary);
     font-weight: 500;
+}
+
+@media (max-width: 768px) {
+    .device-status-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .device-status-card .setting-layout {
+        align-items: flex-start;
+    }
 }
