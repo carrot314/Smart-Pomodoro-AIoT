@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Pomodoro - 控制台</title>
+    <title>Smart Pomodoro - 番茄鐘</title>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,7 +37,7 @@
             </a>
             
             <nav class="sidebar-nav">
-                <a href="index.html" class="nav-item">
+                <a href="dashboard.html" class="nav-item">
                     <i class="fa-solid fa-border-all"></i>
                     <span>儀表板</span>
                 </a>
@@ -96,18 +96,33 @@
             </div>
 
             <div class="settings-cards">
-                <!-- IoT Device Card -->
-                <div class="card setting-card">
-                    <div class="setting-layout">
-                        <div class="setting-icon text-gray"><i class="fa-solid fa-microchip"></i></div>
-                        <div class="setting-content">
-                            <p class="setting-label">當前連線 IoT 裝置</p>
-                            <select class="form-select">
-                                <option>ESP32 主機板 (桌面)</option>
-                            </select>
+                <!-- IoT Connection Status Cards -->
+                <div class="device-status-grid">
+                    <div class="card setting-card device-status-card" id="camera-device-card">
+                        <div class="setting-layout">
+                            <div class="setting-icon text-blue"><i class="fa-solid fa-camera"></i></div>
+                            <div class="setting-content">
+                                <p class="setting-label">Camera 連線狀態</p>
+                                <h3 class="device-status-name">AI Camera</h3>
+                                <p class="device-status-meta" id="camera-online-detail">等待 is_online API 回應</p>
+                            </div>
+                            <div class="setting-status">
+                                <span class="badge badge-gray" id="camera-online-status">未連線</span>
+                            </div>
                         </div>
-                        <div class="setting-status">
-                            <span class="badge badge-green">已連線</span>
+                    </div>
+
+                    <div class="card setting-card device-status-card" id="pomodoros-device-card">
+                        <div class="setting-layout">
+                            <div class="setting-icon text-gray"><i class="fa-solid fa-microchip"></i></div>
+                            <div class="setting-content">
+                                <p class="setting-label">Pomodoros 連線狀態</p>
+                                <h3 class="device-status-name">ESP32 Pomodoros</h3>
+                                <p class="device-status-meta" id="pomodoros-online-detail">等待 is_online API 回應</p>
+                            </div>
+                            <div class="setting-status">
+                                <span class="badge badge-gray" id="pomodoros-online-status">未連線</span>
+                            </div>
                         </div>
                     </div>
                 </div>

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Pomodoro AIoT</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="./styles/index.css">
+</head>
+<body>
+    <div class="app-wrapper">
+        <!-- 左側側邊欄 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <div class="logo-icon"><i class="fa-solid fa-stopwatch"></i></div>
+                <div class="logo-text">
+                    <h1>Smart Pomodoro</h1>
+                    <p>AIoT Dashboard</p>
+                </div>
+            </div>
+            
+            <a href="settings.html" class="user-profile-link">
+                <div class="user-profile">
+                    <!-- 頭像假圖 -->
+                    <img src="https://i.pravatar.cc/150?img=47" alt="User Avatar" class="avatar">
+                    <div class="user-info">
+                        <p class="user-name">王小明</p>
+                        <p class="user-status"><span class="status-dot"></span> 專注模式中</p>
+                    </div>
+                </div>
+            </a>
+            
+            <nav class="sidebar-nav">
+                <a href="dashboard.html" class="nav-item active">
+                    <i class="fa-solid fa-border-all"></i>
+                    <span>儀表板</span>
+                </a>
+                <a href="console.html" class="nav-item">
+                    <i class="fa-solid fa-stopwatch"></i>
+                    <span>番茄鐘</span>
+                </a>
+                <a href="devices.html" class="nav-item">
+                    <i class="fa-solid fa-microchip"></i>
+                    <span>裝置管理</span>
+                </a>
+                <a href="history.html" class="nav-item">
+                    <i class="fa-solid fa-chart-line"></i>
+                    <span>歷史與統計</span>
+                </a>
+                <a href="report.html" class="nav-item">
+                    <i class="fa-solid fa-bolt"></i>
+                    <span>AI 分析報告</span>
+                </a>
+                <a href="settings.html" class="nav-item">
+                    <i class="fa-solid fa-gear"></i>
+                    <span>個人設定</span>
+                </a>
+            </nav>
+            
+            <div class="sidebar-footer">
+                <p>v1.0.0 &copy; 2026 Smart Pomodoro</p>
+            </div>
+        </aside>
+
+        <!-- 主要內容區 -->
+        <main class="main-content">
+            <header class="page-header">
+                <h2>儀表板</h2>
+                <p>歡迎回來，讓我們開始專注吧！</p>
+            </header>
+
+            <section class="stat-cards">
+                <!-- 卡片 1 -->
+                <div class="card stat-card">
+                    <div class="card-header">
+                        <h3>今日專注時間</h3>
+                        <i class="fa-regular fa-clock icon-green"></i>
+                    </div>
+                    <div class="card-value" id="dashboard-today-time">0h 0m</div>
+                    <div class="card-footer text-green">
+                        <i class="fa-solid fa-arrow-trend-up"></i> 比昨天多 15%
+                    </div>
+                </div>
+                <!-- 卡片 2 -->
+                <div class="card stat-card">
+                    <div class="card-header">
+                        <h3>番茄鐘完成進度</h3>
+                        <span class="dot-indicator green"></span>
+                    </div>
+                    <div class="card-value" id="dashboard-pomodoro-count">0/8</div>
+                    <div class="progress-bar-container">
+                        <div class="progress-bar" id="dashboard-pomodoro-bar" style="width: 0%;"></div>
+                    </div>
+                    <div class="card-footer text-gray" id="dashboard-target-text">
+                        今日目標：8 顆番茄鐘
+                    </div>
+                </div>
+                <!-- 卡片 3 -->
+                <div class="card stat-card">
+                    <div class="card-header">
+                        <h3>連線裝置數</h3>
+                        <i class="fa-solid fa-microchip icon-blue"></i>
+                    </div>
+                    <div class="card-value" id="dashboard-device-count">0</div>
+                    <div class="card-footer text-muted" id="dashboard-device-status">
+                        目前尚無連線裝置
+                    </div>
+                </div>
+            </section>
+
+            <section class="chart-section card">
+                <div class="chart-header">
+                    <h3>近 7 天專注趨勢</h3>
+                    <p>每日專注時間統計 ( 分鐘 )</p>
+                </div>
+                <div class="chart-container">
+                    <canvas id="focusChart"></canvas>
+                </div>
+            </section>
+
+            <div class="action-container">
+                <button class="btn-primary" id="quickStartBtn">
+                    <i class="fa-solid fa-stopwatch"></i> 快速開始番茄鐘
+                </button>
+            </div>
+            
+            <!-- 懸浮問號按鈕 -->
+            <button class="btn-floating-help">
+                <i class="fa-solid fa-question"></i>
+            </button>
+        </main>
+    </div>
+    <script src="./scripts/global.js"></script>
+    <script src="./scripts/app.js"></script>
+</body>
+</html>
