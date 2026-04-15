@@ -154,7 +154,7 @@ document.addEventListener('DOMContentLoaded', () => {
             applyTheme(themeToSync);
         }
         
-        const keysToSync = ['pomodoroDailyTarget', 'smartPomodoroName', 'smartPomodoroAvatar', 'totalFocusSeconds', 'completedPomodoros'];
+        const keysToSync = ['pomodoroDailyTarget', 'smartPomodoroName', 'smartPomodoroAvatar', 'completedPomodoros'];
         if (keysToSync.includes(event.key)) {
             location.reload(); // 儀表板通常涉及多個元素，重新整理是最穩健的同步方式
         }

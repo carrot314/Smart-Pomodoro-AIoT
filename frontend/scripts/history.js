@@ -203,22 +203,24 @@ document.addEventListener('DOMContentLoaded', () => {
         // --- 相容舊資料邏輯 ---
         // 檢查如果沒有時段分佈，但有舊的日統計資料，我們將它自動放進常見的下午或晚上時段
         const totalDistSecs = distDataSecs.reduce((a, b) => a + b, 0);
-        if (totalDistSecs === 0) {
-            let oldWeekSecs = 0;
-            for (let i = 0; i < 7; i++) {
-                const tempDate = new Date(startOfWeekDate);
-                tempDate.setDate(tempDate.getDate() + i);
-                oldWeekSecs += parseInt(localStorage.getItem('focus_history_' + tempDate.toDateString()) || '0');
-            }
-            if (oldWeekSecs > 0) {
-                // 將舊資料打散分配至 09-12(2), 14-18(4), 18-21(5), 21-24(6)
-                const slots = [2, 4, 5, 6];
-                const avg = Math.floor(oldWeekSecs / slots.length);
-                slots.forEach(s => distDataSecs[s] = avg);
-                // 若除不盡，將剩餘時間全放在晚上
-                distDataSecs[6] += (oldWeekSecs - avg * slots.length);
-                localStorage.setItem(distKey, JSON.stringify(distDataSecs));
-            }
+        
+        let oldWeekSecs = 0;
+        for (let i = 0; i < 7; i++) {
+            const tempDate = new Date(startOfWeekDate);
+            tempDate.setDate(tempDate.getDate() + i);
+            oldWeekSecs += parseInt(localStorage.getItem('focus_history_' + tempDate.toDateString()) || '0');
+        }
+        
+        // 如果舊的每日加總秒數「大於」時段分佈的總秒數，代表有尚未被分類的舊資料
+        if (oldWeekSecs > totalDistSecs) {
+            const diffSecs = oldWeekSecs - totalDistSecs;
+            // 將多出來的舊資料打散分配至 09-12(2), 14-18(4), 18-21(5), 21-24(6)
+            const slots = [2, 4, 5, 6];
+            const avg = Math.floor(diffSecs / slots.length);
+            slots.forEach(s => distDataSecs[s] += avg);
+            // 若除不盡，將剩餘時間全放在晚上
+            distDataSecs[6] += (diffSecs - avg * slots.length);
+            localStorage.setItem(distKey, JSON.stringify(distDataSecs));
         }
 
         const distDataMins = distDataSecs.map(sec => Number((sec / 60).toFixed(1)));
