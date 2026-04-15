@@ -40,28 +40,60 @@ class WsApp(BaseApp):
         )
 
     async def _discover_server(self, timeout=10):
-        """監聽 UDP 廣播以獲取伺服器 IP"""
+        """監聽 UDP 廣播以獲取伺服器 IP 與端口。
+
+        廣播封包格式（JSON）：
+          - code (int)   : 狀態碼，0 代表正常廣播
+          - port (int)   : 伺服器 HTTP/WS 端口（可選，缺省不更新）
+          - url  (str)   : 伺服器 IP/域名（可選，缺省使用 UDP 來源 IP）
+
+        Args:
+            timeout (int): 最長等待秒數，預設 10 秒。
+
+        Returns:
+            str | None: 找到的伺服器 IP，若超時則回傳 None。
+        """
         self.log(f"Searching for server via UDP (Port {self.DISCOVERY_PORT})...")
         sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         sock.setblocking(False)
         try:
-            # 綁定所有介面
             sock.bind(("", self.DISCOVERY_PORT))
             start_t = time.time()
             while time.time() - start_t < timeout:
                 try:
-                    data, addr = sock.recvfrom(1024)
-                    server_ip = addr[0]
-                    self.log(f"Found server broadcast from: {server_ip}")
-                    
-                    # 更新 config.json 永久保存
+                    raw, addr = sock.recvfrom(1024)
+                    udp_ip = addr[0]
+
+                    # 嘗試解析 JSON 廣播封包
+                    try:
+                        payload = ujson.loads(raw)
+                    except Exception:
+                        payload = {}
+
+                    # NOTE: 若廣播封包包含 url 欄位則優先使用，否則使用 UDP 來源 IP
+                    server_ip = payload.get("url", udp_ip) or udp_ip
+                    # NOTE: port 欄位可選；若廣播未提供則保留 config 中現有值（填 None 跳過更新）
+                    server_port = payload.get("port", None)
+
+                    self.log(f"Found server: {server_ip}:{server_port or '(no port)'}")
+
+                    # 讀取 config，按需更新 ip 與 port
                     with open("config.json") as f:
                         config = ujson.load(f)
-                    if config["server"]["url"] != server_ip:
+
+                    changed = False
+                    if config["server"].get("url") != server_ip:
                         config["server"]["url"] = server_ip
+                        changed = True
+                    if server_port is not None and config["server"].get("port") != server_port:
+                        config["server"]["port"] = server_port
+                        changed = True
+
+                    if changed:
                         with open("config.json", "w") as f:
                             ujson.dump(config, f)
-                        self.log("Server IP updated in config.json")
+                        self.log("Server config updated in config.json")
+
                     return server_ip
                 except OSError:
                     # 沒有資料，繼續等待
@@ -71,6 +103,7 @@ class WsApp(BaseApp):
         finally:
             sock.close()
         return None
+
 
     async def _sync_time(self, server_dt_list):
         try:
@@ -102,6 +135,50 @@ class WsApp(BaseApp):
             self.log("Key cleared. Please use Register App to re-provision.")
         except Exception as e:
             self.log(f"Failed to clear key: {e}")
+
+    async def _check_server_alive(self, host: str, port: int, timeout_s: float = 3.0) -> bool:
+        """非同步 HTTP GET /ping/ 探測伺服器是否存活。
+
+        使用 asyncio.open_connection() 建立 TCP 連線後發送最小 HTTP 請求，
+        確認 Django/ASGI 伺服器真正在回應，而非僅驗證端口開著。
+        全程 non-blocking，不阻塞 asyncio 事件迴圈。
+
+        Args:
+            host (str): 目標 IP 或域名。
+            port (int): 目標 HTTP 埠號。
+            timeout_s (float): 最長等待秒數，預設 3 秒。
+
+        Returns:
+            bool: 若伺服器回傳 HTTP 2xx 則為 True，否則為 False。
+        """
+        try:
+            reader, writer = await asyncio.wait_for(
+                asyncio.open_connection(host, port),
+                timeout_s,
+            )
+            # 發送最小 HTTP/1.0 GET 請求（不需 keep-alive）
+            request = (
+                f"GET /ping/ HTTP/1.0\r\n"
+                f"Host: {host}\r\n"
+                f"Connection: close\r\n"
+                f"\r\n"
+            )
+            writer.write(request.encode())
+            await writer.drain()
+            # 只讀狀態行，不需讀完整 body
+            status_line = await asyncio.wait_for(reader.readline(), timeout_s)
+            writer.close()
+            # HTTP/1.x 2xx 表示伺服器存活
+            ok = b" 200 " in status_line or b" 204 " in status_line
+            if not ok:
+                self.log(f"Server ping got: {status_line.decode().strip()}")
+            return ok
+        except asyncio.TimeoutError:
+            self.log(f"Server ping timeout ({timeout_s}s): {host}:{port}")
+            return False
+        except Exception as e:
+            self.log(f"Server ping failed: {e}")
+            return False
 
     async def _message_receiver(self):
         """WebSocket 訊息接收與路由分發迴圈。
@@ -178,7 +255,7 @@ class WsApp(BaseApp):
                 success = await self._connect_ws()
                 if not success:
                     fail_count += 1
-                    # BUG FIX: 原為 >= 2 即觸發 UDP 搜尋（最多阴10s）。
+                    # FIX: 原為 >= 2 即觸發 UDP 搜尋（最多阴10s）。
                     # 改為 >= 3 避免過早進入耗時广播等待。
                     if fail_count >= 3:
                         self.log("Connection persistent fail, starting discovery...")
@@ -227,13 +304,24 @@ class WsApp(BaseApp):
         try:
             with open("config.json") as f:
                 config = ujson.load(f)
-            ip = config["server"].get("url")
-            port = config["server"].get("port", 8080)
+            host = config["server"].get("url")
+            # NOTE: port 為可選欄位。若未設定（None / 0 / ""），視為使用協議預設端口，
+            # URL 中不附加 :{port}，例如直接使用 api.arrotpea.icu 作為根路徑。
+            port = config["server"].get("port") or None
             key = config["info"].get("key", "")
             chip_id = machine.unique_id().hex()
 
-            if not ip or not key:
-                self.log("Missing IP or Key.")
+            if not host or not key:
+                self.log("Missing host or Key.")
+                return False
+
+            # NOTE: 先以非同步 HTTP GET /ping/ 確認伺服器存活，
+            # 此方式不僅驗證端口可達，也確認 Django/ASGI 真的在回應。
+            probe_port = port if port else 80
+            self.log(f"Server ping: {host}:{probe_port}/ping/")
+            alive = await self._check_server_alive(host, probe_port, timeout_s=3.0)
+            if not alive:
+                self.log("Server not reachable, skipping WS handshake.")
                 return False
 
             # NOTE: Key 改透過 HTTP Header 傳送，不再暴露於 URL 中，提升安全性
@@ -241,7 +329,12 @@ class WsApp(BaseApp):
                 (b"X-Device-Key", key.encode()),
             ]
 
-            self.server_url = f"ws://{ip}:{port}/devices/ws/status/{chip_id}/"
+            # 根據 port 是否存在動態拼接 URL
+            if port:
+                self.server_url = f"ws://{host}:{port}/devices/ws/status/{chip_id}/"
+            else:
+                self.server_url = f"ws://{host}/devices/ws/status/{chip_id}/"
+
             self.log(f"Connecting to {self.server_url}")
             self.is_connected = await self.ws_client.handshake(
                 self.server_url, headers=auth_headers
