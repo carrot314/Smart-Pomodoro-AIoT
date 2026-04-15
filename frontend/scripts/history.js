@@ -136,11 +136,15 @@ document.addEventListener('DOMContentLoaded', () => {
         });
     }
 
-    // 若你在另一個分頁（console.html）完成番茄鐘，這裡會收到 localStorage 的事件並即時重算
+    // 若你在另一個分頁（console.html）跑番茄鐘，這裡會收到 localStorage 的事件並即時重算/更新圖表
     window.addEventListener('storage', (event) => {
         if (!event || !event.key) return;
-        if (event.key.startsWith('pomodoroCompleteHistory_')) {
+        if (event.key.startsWith('pomodoroCompleteHistory_') || 
+            event.key.startsWith('focus_history_') || 
+            event.key.startsWith('focus_distribution_')) {
             renderTopStats(currentRange);
+            if (typeof renderBarChart === 'function') renderBarChart();
+            if (typeof renderRadarChart === 'function') renderRadarChart();
         }
     });
 
@@ -187,115 +191,171 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 2. 本週專注時段分佈 (Bar Chart)
     const barCtx = document.getElementById('timeDistributionChart');
-    if (barCtx) {
-        new Chart(barCtx.getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels: ['00-06', '06-09', '09-12', '12-14', '14-18', '18-21', '21-24'],
-                datasets: [{
-                    label: '專注時間 (分鐘)',
-                    data: [0, 0, 0, 0, 0, 0, 0],
-                    backgroundColor: '#10b981', // 官方綠色
-                    borderRadius: 4, 
-                    barThickness: 65 // 卡片中寬厚的長條設定
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#1f2937',
-                        padding: 12,
-                        titleFont: { family: "'Inter', sans-serif" },
-                        bodyFont: { family: "'Inter', sans-serif" },
-                        displayColors: false,
-                    }
+    let barChartInstance = null;
+
+    function renderBarChart() {
+        if (!barCtx) return;
+        const startOfWeekDate = getWeekStart(new Date());
+        const weekStartStr = startOfWeekDate.toDateString();
+        const distKey = 'focus_distribution_' + weekStartStr;
+        let distDataSecs = JSON.parse(localStorage.getItem(distKey) || '[0,0,0,0,0,0,0]');
+        
+        // --- 相容舊資料邏輯 ---
+        // 檢查如果沒有時段分佈，但有舊的日統計資料，我們將它自動放進常見的下午或晚上時段
+        const totalDistSecs = distDataSecs.reduce((a, b) => a + b, 0);
+        
+        let oldWeekSecs = 0;
+        for (let i = 0; i < 7; i++) {
+            const tempDate = new Date(startOfWeekDate);
+            tempDate.setDate(tempDate.getDate() + i);
+            oldWeekSecs += parseInt(localStorage.getItem('focus_history_' + tempDate.toDateString()) || '0');
+        }
+        
+        // 如果舊的每日加總秒數「大於」時段分佈的總秒數，代表有尚未被分類的舊資料
+        if (oldWeekSecs > totalDistSecs) {
+            const diffSecs = oldWeekSecs - totalDistSecs;
+            // 將多出來的舊資料打散分配至 09-12(2), 14-18(4), 18-21(5), 21-24(6)
+            const slots = [2, 4, 5, 6];
+            const avg = Math.floor(diffSecs / slots.length);
+            slots.forEach(s => distDataSecs[s] += avg);
+            // 若除不盡，將剩餘時間全放在晚上
+            distDataSecs[6] += (diffSecs - avg * slots.length);
+            localStorage.setItem(distKey, JSON.stringify(distDataSecs));
+        }
+
+        const distDataMins = distDataSecs.map(sec => Number((sec / 60).toFixed(1)));
+
+        if (barChartInstance) {
+            barChartInstance.data.datasets[0].data = distDataMins;
+            barChartInstance.update();
+        } else {
+            barChartInstance = new Chart(barCtx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['00-06', '06-09', '09-12', '12-14', '14-18', '18-21', '21-24'],
+                    datasets: [{
+                        label: '專注時間 (分鐘)',
+                        data: distDataMins,
+                        backgroundColor: '#10b981', // 官方綠色
+                        borderRadius: 4, 
+                        barThickness: 65 // 卡片中寬厚的長條設定
+                    }]
                 },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        max: 200,
-                        ticks: {
-                            stepSize: 50,
-                            color: '#9ca3af',
-                            font: { family: "'Inter', sans-serif", size: 13 }
-                        },
-                        border: { display: false },
-                        grid: {
-                            color: '#e5e7eb',
-                            drawBorder: false,
-                            borderDash: [5, 5] // 若您喜歡虛線也可以，此處用極淡實線
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1f2937',
+                            padding: 12,
+                            titleFont: { family: "'Inter', sans-serif" },
+                            bodyFont: { family: "'Inter', sans-serif" },
+                            displayColors: false,
                         }
                     },
-                    x: {
-                        ticks: {
-                            color: '#9ca3af',
-                            font: { family: "'Inter', sans-serif", size: 13 }
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            max: 200,
+                            ticks: {
+                                stepSize: 50,
+                                color: '#9ca3af',
+                                font: { family: "'Inter', sans-serif", size: 13 }
+                            },
+                            border: { display: false },
+                            grid: {
+                                color: '#e5e7eb',
+                                drawBorder: false,
+                                borderDash: [5, 5] // 若您喜歡虛線也可以，此處用極淡實線
+                            }
                         },
-                        border: { display: false },
-                        grid: { display: false }
+                        x: {
+                            ticks: {
+                                color: '#9ca3af',
+                                font: { family: "'Inter', sans-serif", size: 13 }
+                            },
+                            border: { display: false },
+                            grid: { display: false }
+                        }
                     }
                 }
-            }
-        });
+            });
+        }
     }
+    renderBarChart();
 
     // 3. 每週專注力分析 (Radar Chart)
     const radarCtx = document.getElementById('efficiencyRadarChart');
-    if (radarCtx) {
-        new Chart(radarCtx.getContext('2d'), {
-            type: 'radar',
-            data: {
-                labels: ['週一', '週二', '週三', '週四', '週五', '週六', '週日'],
-                datasets: [{
-                    label: '效率評分',
-                    data: [0, 0, 0, 0, 0, 0, 0],
-                    backgroundColor: 'rgba(16, 185, 129, 0.5)',
-                    borderColor: '#059669',
-                    borderWidth: 2,
-                    pointBackgroundColor: '#10b981',
-                    pointBorderColor: '#fff',
-                    pointHoverBackgroundColor: '#fff',
-                    pointHoverBorderColor: '#10b981',
-                    pointRadius: 3
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#1f2937',
-                        bodyFont: { family: "'Inter', sans-serif" },
-                        displayColors: false
-                    }
+    let radarChartInstance = null;
+
+    function renderRadarChart() {
+        if (!radarCtx) return;
+        const startOfThisWeek = getWeekStart(new Date());
+        const radarData = [];
+        for (let i = 0; i < 7; i++) {
+            const tempDate = new Date(startOfThisWeek);
+            tempDate.setDate(tempDate.getDate() + i);
+            const dateStr = tempDate.toDateString();
+            const focusSecs = parseInt(localStorage.getItem('focus_history_' + dateStr) || '0');
+            radarData.push(Number((focusSecs / 60).toFixed(1)));
+        }
+
+        if (radarChartInstance) {
+            radarChartInstance.data.datasets[0].data = radarData;
+            radarChartInstance.update();
+        } else {
+            radarChartInstance = new Chart(radarCtx.getContext('2d'), {
+                type: 'radar',
+                data: {
+                    labels: ['週一', '週二', '週三', '週四', '週五', '週六', '週日'],
+                    datasets: [{
+                        label: '專注時間 (分鐘)',
+                        data: radarData,
+                        backgroundColor: 'rgba(16, 185, 129, 0.5)',
+                        borderColor: '#059669',
+                        borderWidth: 2,
+                        pointBackgroundColor: '#10b981',
+                        pointBorderColor: '#fff',
+                        pointHoverBackgroundColor: '#fff',
+                        pointHoverBorderColor: '#10b981',
+                        pointRadius: 3
+                    }]
                 },
-                scales: {
-                    r: {
-                        min: 0,
-                        max: 100,
-                        ticks: {
-                            stepSize: 25,
-                            color: '#9ca3af',
-                            backdropColor: 'transparent',
-                            font: { family: "'Inter', sans-serif", size: 10 }
-                        },
-                        grid: {
-                            color: '#e5e7eb'
-                        },
-                        angleLines: {
-                            color: '#e5e7eb'
-                        },
-                        pointLabels: {
-                            color: '#6b7280',
-                            font: { family: "'Inter', sans-serif", size: 13, weight: '500' }
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            backgroundColor: '#1f2937',
+                            bodyFont: { family: "'Inter', sans-serif" },
+                            displayColors: false
+                        }
+                    },
+                    scales: {
+                        r: {
+                            min: 0,
+                            ticks: {
+                                color: '#9ca3af',
+                                backdropColor: 'transparent',
+                                font: { family: "'Inter', sans-serif", size: 10 }
+                            },
+                            grid: {
+                                color: '#e5e7eb'
+                            },
+                            angleLines: {
+                                color: '#e5e7eb'
+                            },
+                            pointLabels: {
+                                color: '#6b7280',
+                                font: { family: "'Inter', sans-serif", size: 13, weight: '500' }
+                            }
                         }
                     }
                 }
-            }
-        });
+            });
+        }
     }
+    renderRadarChart();
 });
