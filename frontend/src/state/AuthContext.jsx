@@ -1,19 +1,87 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { apiFetch } from "../services/api.js";
 
 const AuthContext = createContext(null);
 
+function isDemoUser(user) {
+  if (!user || typeof user !== "object") return false;
+  return typeof user.profile_picture === "string" && user.profile_picture.includes("i.pravatar.cc");
+}
+
 function readUser() {
   try {
-    return JSON.parse(localStorage.getItem("smartPomodoroUser") || "null");
+    const user = JSON.parse(localStorage.getItem("smartPomodoroUser") || "null");
+
+    if (isDemoUser(user)) {
+      localStorage.removeItem("smartPomodoroUser");
+      return null;
+    }
+
+    return user;
   } catch {
+    localStorage.removeItem("smartPomodoroUser");
     return null;
   }
 }
 
+function clearAuthStorage() {
+  localStorage.removeItem("smartPomodoroToken");
+  localStorage.removeItem("smartPomodoroUser");
+  localStorage.removeItem("smartPomodoroTokenExpiry");
+}
+
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem("smartPomodoroToken"));
-  const [user, setUser] = useState(readUser);
+  const [user, setUser] = useState(() => {
+    const storedToken = localStorage.getItem("smartPomodoroToken");
+
+    if (!storedToken) {
+      localStorage.removeItem("smartPomodoroUser");
+      localStorage.removeItem("smartPomodoroTokenExpiry");
+      return null;
+    }
+
+    return readUser();
+  });
+
+  useEffect(() => {
+    if (token) return;
+
+    clearAuthStorage();
+    setUser(null);
+  }, [token]);
+
+  useEffect(() => {
+    function syncAuthFromStorage() {
+      const storedToken = localStorage.getItem("smartPomodoroToken");
+      const storedUser = readUser();
+
+      if (!storedToken || !storedUser) {
+        clearAuthStorage();
+        setToken(null);
+        setUser(null);
+        return;
+      }
+
+      setToken((currentToken) => (currentToken === storedToken ? currentToken : storedToken));
+      setUser(storedUser);
+    }
+
+    syncAuthFromStorage();
+
+    window.addEventListener("storage", syncAuthFromStorage);
+    window.addEventListener("focus", syncAuthFromStorage);
+    document.addEventListener("visibilitychange", syncAuthFromStorage);
+
+    const intervalId = window.setInterval(syncAuthFromStorage, 1000);
+
+    return () => {
+      window.removeEventListener("storage", syncAuthFromStorage);
+      window.removeEventListener("focus", syncAuthFromStorage);
+      document.removeEventListener("visibilitychange", syncAuthFromStorage);
+      window.clearInterval(intervalId);
+    };
+  }, []);
 
   function persistAuth(data) {
     if (!data?.token || !data?.user) {
@@ -52,9 +120,7 @@ export function AuthProvider({ children }) {
     } catch {
       // Token cleanup still happens locally.
     }
-    localStorage.removeItem("smartPomodoroToken");
-    localStorage.removeItem("smartPomodoroUser");
-    localStorage.removeItem("smartPomodoroTokenExpiry");
+    clearAuthStorage();
     setToken(null);
     setUser(null);
   }

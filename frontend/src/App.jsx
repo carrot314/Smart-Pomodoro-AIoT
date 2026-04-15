@@ -20,7 +20,7 @@ export default function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/session" element={<SessionPage />} />
           <Route path="/devices" element={<DevicesPage />} />
-          <Route path="/pairing" element={<DevicesPage autoPairing />} />
+          <Route path="/pairing" element={<DevicesPage />} />
           <Route path="/history" element={<HistoryPage />} />
           <Route path="/report" element={<ReportPage />} />
           <Route path="/settings" element={<SettingsPage />} />

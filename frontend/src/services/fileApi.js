@@ -1,26 +1,29 @@
-/**
- * fileApi.js - 處理圖片上傳
- */
-import { apiFetch } from './api';
+import { apiFetch } from "./api";
 
 export const fileApi = {
-  /**
-   * 上傳圖片
-   */
+  async list() {
+    return await apiFetch("/filesmanage/images/");
+  },
+
   async uploadImages(files, purpose = "USER_PROFILE") {
     const formData = new FormData();
-    if (files instanceof FileList || Array.isArray(files)) {
-      for (let i = 0; i < files.length; i++) {
-        formData.append('image', files[i]);
-      }
-    } else {
-      formData.append('image', files);
-    }
-    formData.append('purpose', purpose);
+    const fileList = files instanceof FileList || Array.isArray(files) ? files : [files];
 
-    return await apiFetch('/filesmanage/images/', {
-      method: 'POST',
-      body: formData
+    Array.from(fileList).forEach((file) => {
+      formData.append("files", file);
     });
-  }
+    formData.append("purpose", purpose);
+
+    return await apiFetch("/filesmanage/images/", {
+      method: "POST",
+      body: formData,
+    });
+  },
+
+  async delete(ids) {
+    const query = Array.isArray(ids) ? ids.join(",") : ids;
+    return await apiFetch(`/filesmanage/images/?ids=${encodeURIComponent(query)}`, {
+      method: "DELETE",
+    });
+  },
 };

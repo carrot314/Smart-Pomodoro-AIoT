@@ -1,9 +1,15 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Pomodoro - 個人設定</title>
+    <script>
+        (function () {
+            var token = localStorage.getItem("smartPomodoroToken");
+            window.location.replace(token ? "/settings" : "/login");
+        })();
+    </script>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -27,9 +33,9 @@
             
             <a href="settings.html" class="user-profile-link">
                 <div class="user-profile">
-                    <img src="https://i.pravatar.cc/150?img=47" alt="User Avatar" class="avatar">
+                    <div class="avatar avatar-placeholder"><i class="fa-regular fa-user"></i></div>
                     <div class="user-info">
-                        <p class="user-name">王小明</p>
+                        <p class="user-name"></p>
                         <p class="user-status"><span class="status-dot"></span> 專注模式中</p>
                     </div>
                 </div>
@@ -79,7 +85,7 @@
                 <h3 class="settings-card-title"><i class="fa-regular fa-user" style="color:#6b7280; margin-right:8px;"></i> 個人資料</h3>
                 
                 <div class="settings-profile-row">
-                    <img src="https://i.pravatar.cc/150?img=47" alt="User Avatar" class="settings-avatar" id="setting-avatar-preview">
+                    <div class="settings-avatar settings-avatar-placeholder" id="setting-avatar-preview"><i class="fa-regular fa-user"></i></div>
                     <div class="settings-profile-actions">
                         <button class="settings-btn-outline" id="avatar-upload-btn">更換頭像</button>
                         <input type="file" id="avatar-file-input" accept="image/png, image/jpeg" style="display:none">
@@ -90,11 +96,11 @@
                 <div class="settings-form-row">
                     <div class="form-group flex-1">
                         <label>顯示名稱</label>
-                        <input type="text" class="settings-input" id="setting-name" value="王小明">
+                        <input type="text" class="settings-input" id="setting-name" value="">
                     </div>
                     <div class="form-group flex-1">
                         <label>電子郵件</label>
-                        <input type="email" class="settings-input" id="setting-email" value="wang@example.com">
+                        <input type="email" class="settings-input" id="setting-email" value="">
                     </div>
                 </div>
                 
@@ -224,3 +230,4 @@
     <script src="./scripts/settings.js"></script>
 </body>
 </html>
+

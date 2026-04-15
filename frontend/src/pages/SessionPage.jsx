@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
-import { apiFetch, normalizeList } from "../services/api.js";
+import { normalizeList } from "../services/api.js";
+import { deviceApi } from "../services/deviceApi.js";
 
 function readMinutes(key, fallback) {
   const value = Number(localStorage.getItem(key) || fallback);
   return Number.isFinite(value) && value > 0 ? value : fallback;
+}
+
+function updateSidebarStatus(text, color = "#10b981") {
+  const status = { text, color };
+  localStorage.setItem("pomodoroStatus", JSON.stringify(status));
+  window.dispatchEvent(new CustomEvent("pomodoro-status-change", { detail: status }));
 }
 
 export default function SessionPage() {
@@ -24,7 +31,7 @@ export default function SessionPage() {
   useEffect(() => {
     async function loadDevices() {
       try {
-        const data = await apiFetch("/devices/");
+        const data = await deviceApi.list();
         setDevices(normalizeList(data));
       } catch {
         setDevices([]);
@@ -32,6 +39,20 @@ export default function SessionPage() {
     }
     loadDevices();
   }, []);
+
+  useEffect(() => {
+    if (isRunning) {
+      updateSidebarStatus(isWorkMode ? "專注模式中" : "休息模式中", "#10b981");
+      return;
+    }
+
+    if (timeLeft < totalTime) {
+      updateSidebarStatus("暫停中", "#f59e0b");
+      return;
+    }
+
+    updateSidebarStatus("待機中", "#9ca3af");
+  }, [isRunning, isWorkMode, timeLeft, totalTime]);
 
   useEffect(() => {
     if (!isRunning) return undefined;
@@ -56,6 +77,7 @@ export default function SessionPage() {
     setIsRunning(false);
     setIsWorkMode(true);
     setTimeLeft(workMinutes * 60);
+    updateSidebarStatus("待機中", "#9ca3af");
   }
 
   function renderDeviceStatus(type, device) {
@@ -122,7 +144,7 @@ export default function SessionPage() {
                 <span className="text-green font-bold text-sm">0%</span>
               </div>
               <div className="progress-bar-container"><div className="progress-bar" style={{ width: "0%" }} /></div>
-              <p className="status-text text-gray text-xs mt-2"><span className="dot-indicator green inline-dot" /> 後端番茄鐘 WebSocket 尚未掛載</p>
+              <p className="status-text text-gray text-xs mt-2"><span className="dot-indicator green inline-dot" /> 番茄鐘 WebSocket 已列入 API 文件，前端待接入即時控制</p>
             </div>
           </div>
         </div>

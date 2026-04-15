@@ -4,7 +4,7 @@
     "password": "lafeishitian"
   },
   "server": {
-    "url": "192.168.65.115",
+    "url": "192.168.67.149",
     "port": 8080,
     "timeout": 5
   },

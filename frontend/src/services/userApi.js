@@ -1,30 +1,29 @@
-/**
- * userApi.js - 處理個人資料相關請求
- */
-import { apiFetch } from './api';
+import { apiFetch } from "./api";
 
 export const userApi = {
-  /**
-   * 獲取指定使用者資料
-   */
+  async list(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return await apiFetch(`/accounts/users/${query ? `?${query}` : ""}`);
+  },
+
   async get(userId) {
     return await apiFetch(`/accounts/users/${userId}/`);
   },
 
-  /**
-   * 更新個人資料
-   */
   async update(userId, payload) {
     return await apiFetch(`/accounts/users/${userId}/`, {
-      method: 'PUT',
-      body: JSON.stringify(payload)
+      method: "PUT",
+      body: JSON.stringify(payload),
     });
   },
 
-  /**
-   * 檢查 ID 是否可用
-   */
+  async delete(userId) {
+    return await apiFetch(`/accounts/users/${userId}/`, {
+      method: "DELETE",
+    });
+  },
+
   async check(userIdOrEmail) {
-    return await apiFetch(`/accounts/users/check/${userIdOrEmail}/`);
-  }
+    return await apiFetch(`/accounts/users/check/${encodeURIComponent(userIdOrEmail)}/`);
+  },
 };

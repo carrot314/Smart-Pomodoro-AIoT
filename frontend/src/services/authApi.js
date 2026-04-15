@@ -1,44 +1,46 @@
-/**
- * authApi.js - 處理所有認證相關請求
- */
-import { apiFetch } from './api';
+import { apiFetch } from "./api";
+
+function persistAuth(data) {
+  if (!data?.token || !data?.user) {
+    throw new Error("登入回應缺少認證 token 或用戶資訊");
+  }
+
+  localStorage.setItem("smartPomodoroToken", data.token);
+  localStorage.setItem("smartPomodoroUser", JSON.stringify(data.user));
+
+  if (data.expiry) {
+    localStorage.setItem("smartPomodoroTokenExpiry", data.expiry);
+  } else {
+    localStorage.removeItem("smartPomodoroTokenExpiry");
+  }
+}
 
 export const authApi = {
-  /**
-   * 登入
-   */
   async login(payload) {
-    const data = await apiFetch('/accounts/login/', {
-      method: 'POST',
-      body: JSON.stringify(payload)
+    const data = await apiFetch("/accounts/login/", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
-    if (data) {
-      localStorage.setItem("smartPomodoroToken", data.token);
-      localStorage.setItem("smartPomodoroUser", JSON.stringify(data.user));
-      localStorage.setItem("smartPomodoroTokenExpiry", data.expiry);
-    }
+    persistAuth(data);
     return data;
   },
 
-  /**
-   * 註冊
-   */
   async register(payload) {
-    return await apiFetch('/accounts/register/', {
-      method: 'POST',
-      body: JSON.stringify(payload)
+    const data = await apiFetch("/accounts/register/", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
+    persistAuth(data);
+    return data;
   },
 
-  /**
-   * 登出
-   */
   async logout() {
     try {
-      await apiFetch('/accounts/logout/', { method: 'POST' });
+      await apiFetch("/accounts/logout/", { method: "POST" });
     } finally {
-      localStorage.clear();
-      window.location.href = "/";
+      localStorage.removeItem("smartPomodoroToken");
+      localStorage.removeItem("smartPomodoroUser");
+      localStorage.removeItem("smartPomodoroTokenExpiry");
     }
-  }
+  },
 };

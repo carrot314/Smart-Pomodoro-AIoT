@@ -1,33 +1,79 @@
-/**
- * pomodoroApi.js - 處理番茄鐘專注紀錄
- */
-import { apiFetch } from './api';
+import { getWsBaseUrl, apiFetch } from "./api";
 
 export const pomodoroApi = {
-  /**
-   * 後端狀態標記 (可依環境變數或探測結果修正)
-   */
-  isAvailable: false,
-
-  /**
-   * 獲取歷史紀錄
-   */
-  async list() {
-    if (!this.isAvailable) {
-      console.warn("後端 /pomodoros/ 路由尚未掛載");
-      return null;
-    }
-    return await apiFetch('/pomodoros/');
+  async list(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return await apiFetch(`/pomodoros/${query ? `?${query}` : ""}`);
   },
 
-  /**
-   * 新增一筆紀錄
-   */
   async create(payload) {
-    if (!this.isAvailable) return null;
-    return await apiFetch('/pomodoros/', {
-      method: 'POST',
-      body: JSON.stringify(payload)
+    return await apiFetch("/pomodoros/", {
+      method: "POST",
+      body: JSON.stringify(payload),
     });
-  }
+  },
+
+  async get(id) {
+    return await apiFetch(`/pomodoros/${id}/`);
+  },
+
+  async update(id, payload) {
+    return await apiFetch(`/pomodoros/${id}/`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async patch(id, payload) {
+    return await apiFetch(`/pomodoros/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async delete(id) {
+    return await apiFetch(`/pomodoros/${id}/`, {
+      method: "DELETE",
+    });
+  },
+
+  async listTags(params = {}) {
+    const query = new URLSearchParams(params).toString();
+    return await apiFetch(`/pomodoros/tags/${query ? `?${query}` : ""}`);
+  },
+
+  async createTag(payload) {
+    return await apiFetch("/pomodoros/tags/", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async getTag(id) {
+    return await apiFetch(`/pomodoros/tags/${id}/`);
+  },
+
+  async updateTag(id, payload) {
+    return await apiFetch(`/pomodoros/tags/${id}/`, {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async patchTag(id, payload) {
+    return await apiFetch(`/pomodoros/tags/${id}/`, {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    });
+  },
+
+  async deleteTag(id) {
+    return await apiFetch(`/pomodoros/tags/${id}/`, {
+      method: "DELETE",
+    });
+  },
+
+  createTimerSocket() {
+    return new WebSocket(`${getWsBaseUrl()}/pomodoros/ws/timer/`);
+  },
 };

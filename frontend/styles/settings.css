@@ -37,6 +37,13 @@
     object-fit: cover;
     box-shadow: 0 2px 8px rgba(0,0,0,0.1);
 }
+.settings-avatar-placeholder {
+    display: grid;
+    place-items: center;
+    background: var(--bg-input);
+    color: var(--text-secondary);
+    font-size: 28px;
+}
 .settings-hint {
     font-size: 13px;
     color: var(--text-secondary);

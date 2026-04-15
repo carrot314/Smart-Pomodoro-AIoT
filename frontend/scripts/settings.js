@@ -118,8 +118,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
             if (updatedUser) {
                 localStorage.setItem('smartPomodoroUser', JSON.stringify(updatedUser));
-                localStorage.setItem('smartPomodoroName', updatedUser.username);
-                localStorage.setItem('smartPomodoroAvatar', updatedUser.profile_picture);
                 
                 saveProfileBtn.innerHTML = '<i class="fa-solid fa-check"></i> 已儲存';
                 saveProfileBtn.style.backgroundColor = '#047857';

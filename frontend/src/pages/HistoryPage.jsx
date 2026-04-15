@@ -1,21 +1,33 @@
 import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
-import { apiFetch, normalizeList } from "../services/api.js";
+import { normalizeList } from "../services/api.js";
+import { pomodoroApi } from "../services/pomodoroApi.js";
+
+function sessionDurationSeconds(session) {
+  if (Number.isFinite(Number(session.duration))) return Number(session.duration);
+  if (!session.start_time || !session.end_time) return 0;
+
+  const start = new Date(session.start_time).getTime();
+  const end = new Date(session.end_time).getTime();
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return 0;
+
+  return Math.round((end - start) / 1000);
+}
 
 export default function HistoryPage() {
   const [range, setRange] = useState("month");
   const [sessions, setSessions] = useState([]);
-  const [message, setMessage] = useState("後端 /pomodoros/ 尚未掛到主路由時，會使用本機暫存資料。");
+  const [message, setMessage] = useState("");
 
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch("/pomodoros/");
+        const data = await pomodoroApi.list();
         setSessions(normalizeList(data));
         setMessage("");
-      } catch {
+      } catch (error) {
         setSessions([]);
-        setMessage("目前無法取得 /pomodoros/，先顯示本機統計資料。");
+        setMessage(error.message || "目前無法取得番茄鐘歷史紀錄。");
       }
     }
     load();
@@ -23,9 +35,10 @@ export default function HistoryPage() {
 
   const stats = useMemo(() => {
     const today = new Date().toDateString();
-    const totalFocusSeconds = sessions.reduce((sum, item) => sum + Number(item.duration || 0), 0)
+    const totalFocusSeconds = sessions.reduce((sum, item) => sum + sessionDurationSeconds(item), 0)
       || Number(localStorage.getItem(`focus_history_${today}`) || localStorage.getItem("totalFocusSeconds") || 0);
     const totalPomodoros = sessions.length || Number(localStorage.getItem("completedPomodoros") || 0);
+
     return {
       focus: `${Math.floor(totalFocusSeconds / 3600)}h ${Math.floor((totalFocusSeconds % 3600) / 60)}m`,
       pomodoros: totalPomodoros,
@@ -35,8 +48,9 @@ export default function HistoryPage() {
 
   return (
     <>
-      <PageHeader title="歷史與統計" subtitle="回顧近期專注節奏" />
+      <PageHeader title="歷史紀錄與統計" subtitle="查看番茄鐘紀錄與專注趨勢" />
       {message && <p className="react-inline-message">{message}</p>}
+
       <div className="react-range-tabs">
         {["today", "week", "month"].map((item) => (
           <button key={item} className={range === item ? "active" : ""} type="button" onClick={() => setRange(item)}>
@@ -54,10 +68,10 @@ export default function HistoryPage() {
       <section className="chart-section card">
         <div className="chart-header">
           <h3>Session 紀錄</h3>
-          <p>可在後端掛上 `/pomodoros/` 後顯示完整歷史列表</p>
+          <p>資料來源：後端 `/pomodoros/`</p>
         </div>
         <div className="react-session-list">
-          {sessions.length === 0 && <p className="react-empty-state">尚無後端 Session 資料</p>}
+          {sessions.length === 0 && <p className="react-empty-state">目前沒有番茄鐘紀錄</p>}
           {sessions.map((session) => (
             <div className="react-session-item" key={session.id}>
               <strong>{session.summary || "番茄鐘紀錄"}</strong>

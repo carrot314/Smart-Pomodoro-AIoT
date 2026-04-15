@@ -1,9 +1,15 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="zh-TW">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Smart Pomodoro - AI 分析報告</title>
+    <script>
+        (function () {
+            var token = localStorage.getItem("smartPomodoroToken");
+            window.location.replace(token ? "/report" : "/login");
+        })();
+    </script>
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -29,9 +35,9 @@
             
             <a href="settings.html" class="user-profile-link">
                 <div class="user-profile">
-                    <img src="https://i.pravatar.cc/150?img=47" alt="User Avatar" class="avatar">
+                    <div class="avatar avatar-placeholder"><i class="fa-regular fa-user"></i></div>
                     <div class="user-info">
-                        <p class="user-name">王小明</p>
+                        <p class="user-name"></p>
                         <p class="user-status"><span class="status-dot"></span> 專注模式中</p>
                     </div>
                 </div>
@@ -244,3 +250,4 @@
     <script src="./scripts/report.js"></script>
 </body>
 </html>
+

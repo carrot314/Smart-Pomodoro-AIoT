@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import PageHeader from "../components/PageHeader.jsx";
-import { apiFetch, normalizeList } from "../services/api.js";
+import { normalizeList } from "../services/api.js";
+import { deviceApi } from "../services/deviceApi.js";
 
 function getTarget() {
   const value = Number(localStorage.getItem("pomodoroDailyTarget") || 8);
@@ -19,7 +20,7 @@ export default function DashboardPage() {
   useEffect(() => {
     async function load() {
       try {
-        const data = await apiFetch("/devices/");
+        const data = await deviceApi.list();
         setDevices(normalizeList(data));
       } catch {
         setDevices([]);
