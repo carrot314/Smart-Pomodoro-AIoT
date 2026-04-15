@@ -231,3 +231,6 @@ __marimo__/
 
 # GitHub Copilot Instructions
 .github/copilot-instructions.md
+
+# nodejs
+node_modules/
