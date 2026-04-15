@@ -14,8 +14,6 @@ backend/media/temp/
 # Distribution / packaging
 .Python
 build/
-node_modules/
-frontend/node_modules/
 develop-eggs/
 dist/
 downloads/
@@ -233,3 +231,7 @@ __marimo__/
 
 # GitHub Copilot Instructions
 .github/copilot-instructions.md
+
+# nodejs
+node_modules/
+frontend/node_modules/
