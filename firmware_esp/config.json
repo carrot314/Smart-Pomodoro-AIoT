@@ -1,10 +1,10 @@
 {
   "wifi": {
-    "ssid": "Redmi",
-    "password": "lafeishitian"
+    "ssid": "Web406",
+    "password": "1qaz@wsx"
   },
   "server": {
-    "url": "192.168.65.115",
+    "url": "192.168.67.109",
     "port": 8080,
     "timeout": 5
   },
