@@ -44,8 +44,8 @@ class AppManager:
             self._bat_adc = None
 
         # 電池讀取雙層防抖狀態
-        # _bat_ema: ADC 原始値的指數移動平均 (EMA)，除ぜ言峰雜訊
-        # _bat_pct_cached: 最近一次更新展示的電量，用於去磁滞d串判斷
+        # _bat_ema: ADC 原始値的指數移動平均 (EMA)
+        # _bat_pct_cached: 最近一次更新展示的電量
         self._bat_ema: int | None = None
         self._bat_pct_cached: int | None = None
 
@@ -201,7 +201,7 @@ class AppManager:
             self.current_app.handle_input(pin_id, is_long_press)
 
     async def input_monitor(self):
-        """精確的按鍵監控 (重構版：支持多引腳長短按偵測)"""
+        """精確的按鍵監控 (支持多引腳長短按偵測)"""
         DEBOUNCE_MS = 50
         LONG_PRESS_MS = 3000
         
@@ -275,7 +275,13 @@ class AppManager:
                 w_con = wifi.is_connected if wifi else False
                 s_con = ws.is_connected if ws else False
                 bat_pct = self.read_battery_pct()
-                dm.draw_status_bar(w_con, s_con, time_str, bat_pct)
+
+                # 連接中動效：App 存在但尚未連線 → 顯示動畫
+                # WS 僅在 WiFi 已就緒後才算「正在嘗試連接」，否則只是靜態等待
+                w_ing = (not w_con) and (wifi is not None)
+                s_ing = (not s_con) and w_con and (ws is not None)
+                dm.draw_status_bar(w_con, s_con, time_str, bat_pct,
+                                   wifi_connecting=w_ing, ws_connecting=s_ing)
 
                 # ── 藍色主內容區（row 16-63）：選單 ──
                 apps = self.all_apps_list
@@ -296,6 +302,12 @@ class AppManager:
                     dm.draw_text(">", 118, 54)
 
                 dm.commit()
+            
+            # 印出當前剩餘的 RAM (單位：Bytes)
+            # import gc
+            # gc.collect()
+            # print(f"Free RAM: {gc.mem_free()} bytes")
+            
             await asyncio.sleep_ms(100)
 
     async def run(self):

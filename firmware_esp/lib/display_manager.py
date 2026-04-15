@@ -12,6 +12,8 @@
 #   - 藍色區內容 (16-63) → 主要資訊內容
 #   - 提供統一的 draw_header() 與縮放文字工具，子類不需重覆實作
 
+import time
+
 import framebuf
 
 # ─────────────────────────────────────────────
@@ -74,6 +76,39 @@ _WS_OFF = bytearray([
     0x24, 0x24, 0x7E, 0x42,
     0x42, 0x7E, 0x00, 0x00,
 ])
+
+# ─────────────────────────────────────────────
+#  WiFi 連接中動畫幀（逐層由下往上點亮，共 3 幀）
+#  Layer 1（最底/最內）= 內弧 + 圓點
+#  Layer 2（中）       = 中弧
+#  Layer 3（最頂/最外）= 外弧
+# ─────────────────────────────────────────────
+
+# 動畫幀 0：只有 Layer 1（內弧 + 圓點）
+#  ...##...  → 內弧
+#  ........
+#  ...##...  → 圓點
+_WIFI_ANIM_0 = bytearray([
+    0x00, 0x00, 0x00, 0x00,
+    0x18, 0x00, 0x18, 0x00,
+])
+
+# 動畫幀 1：Layer 1 + 2（內弧 + 中弧 + 圓點）
+#  ..####..  → 中弧頂
+#  .#....#.  → 中弧側
+#  ...##...  → 內弧
+#  ........
+#  ...##...  → 圓點
+_WIFI_ANIM_1 = bytearray([
+    0x00, 0x00, 0x3C, 0x42,
+    0x18, 0x00, 0x18, 0x00,
+])
+
+# 動畫幀 2：全亮（= _WIFI_ON，Layer 1+2+3 全亮）
+# 直接使用 _WIFI_ON 常數，不重複定義
+
+# WebSocket 連接中：整個插頭圖示閃爍用的空白幀
+_WS_BLANK = bytearray(8)
 
 # ─────────────────────────────────────────────
 #  螢幕物理分區常數
@@ -177,8 +212,10 @@ class DisplayManager:
         ws_connected: bool,
         time_str: str = "",
         battery_pct: int | None = None,
+        wifi_connecting: bool = False,
+        ws_connecting: bool = False,
     ) -> None:
-        """繪製系統狀態欄（三欄佈局，含常亮分隔線）
+        """繪製系統狀態欄（三欄佈局，含連線動效與常亮分隔線）
 
         針對 0.96吋雙色 OLED 黃色區 (row 0-15) 設計。
         三欄佈局：
@@ -188,18 +225,51 @@ class DisplayManager:
           └──────────┴────────────────┴──────────┘  y=14
           ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  y=15 常亮分隔線
 
+        WiFi 圖標動效說明（wifi_connecting=True 時）：
+          三層弧形由下往上依次點亮，每幀間隔 350ms，循環：
+            幀0: 只有內弧+圓點
+            幀1: 內弧+中弧+圓點
+            幀2: 全亮（≡ 已連接圖示）
+            幀0: ...
+
+        WS 圖標動效說明（ws_connecting=True 時）：
+          整個插頭圖示以 500ms 週期頻閃。
+
         Args:
-            wifi_connected (bool): Wi-Fi 連線狀態
-            ws_connected (bool): WebSocket 連線狀態
+            wifi_connected (bool): Wi-Fi 已連線（靜態 On 圖示）
+            ws_connected (bool): WebSocket 已連線（靜態 On 圖示）
             time_str (str): 時間字串，格式 "HH:MM"
             battery_pct (int | None): 電量百分比 0~100，None 表示不顯示
+            wifi_connecting (bool): 正在嘗試連接 WiFi（啟用逐層動效）
+            ws_connecting (bool): 正在嘗試連接 WS（啟用頻閃動效）
         """
         icon_y = 3  # 圖標/文字起始 y，使內容在 15px 高欄中視覺置中
+        ticks = time.ticks_ms()
 
-        # ── 左欄：WiFi 圖標 (x=2) + WS 圖標 (x=12) ──
-        wifi_icon_data = _WIFI_ON if wifi_connected else _WIFI_OFF
-        ws_icon_data = _WS_ON if ws_connected else _WS_OFF
+        # ── 左欄：WiFi 圖標 (x=2) ──
+        if wifi_connected:
+            wifi_icon_data = _WIFI_ON
+        elif wifi_connecting:
+            # 三幀動畫：350ms 切換一幀，循環 3 幀
+            frame = (ticks // 350) % 3
+            if frame == 0:
+                wifi_icon_data = _WIFI_ANIM_0  # 只有內弧
+            elif frame == 1:
+                wifi_icon_data = _WIFI_ANIM_1  # 內弧 + 中弧
+            else:
+                wifi_icon_data = _WIFI_ON      # 全亮（幀 2）
+        else:
+            wifi_icon_data = _WIFI_OFF         # 靜態 X（斷線）
         self.draw_icon(wifi_icon_data, 2, icon_y, 8, 8)
+
+        # ── 左欄：WS 圖標 (x=12) ──
+        if ws_connected:
+            ws_icon_data = _WS_ON
+        elif ws_connecting:
+            # 頻閃動畫：500ms 切換開/關
+            ws_icon_data = _WS_ON if (ticks // 500) % 2 == 0 else _WS_BLANK
+        else:
+            ws_icon_data = _WS_OFF             # 靜態（無電線）
         self.draw_icon(ws_icon_data, 12, icon_y, 8, 8)
 
         # ── 中欄：時間置中 ──
