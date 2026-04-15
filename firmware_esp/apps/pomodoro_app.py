@@ -37,21 +37,22 @@ class PomodoroApp(BaseApp):
     #     "long_rest_interval": 2,
     #     "target_count": 4,
     # }
+
+    # 類別屬性：供選單在未實例化時讀取
+    name = "Pomodoro"
+    icon = bytearray(
+        [
+            0x00, 0x00, 0x01, 0x80, 0x03, 0xC0, 0x03, 0xC0,
+            0x1F, 0xF8, 0x3F, 0xFC, 0x7F, 0xFE, 0x7F, 0xFE,
+            0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE,
+            0x3F, 0xFC, 0x1F, 0xF8, 0x07, 0xE0, 0x00, 0x00,
+        ]
+    )
+
     def __init__(self, manager):
         super().__init__(manager)
-        self.name = "Pomodoro"
         # 使用同步版狀態機
         self.timer = PomodoroTimer(context=self.DEFAULT_CONFIG.copy())
-
-        # 圖標 (番茄，16x16 MONO_HLSB)
-        self.icon = bytearray(
-            [
-                0x00, 0x00, 0x01, 0x80, 0x03, 0xC0, 0x03, 0xC0,
-                0x1F, 0xF8, 0x3F, 0xFC, 0x7F, 0xFE, 0x7F, 0xFE,
-                0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE,
-                0x3F, 0xFC, 0x1F, 0xF8, 0x07, 0xE0, 0x00, 0x00,
-            ]
-        )
 
     async def on_start(self) -> None:
         """進入前台時呼叫"""
@@ -127,7 +128,16 @@ class PomodoroApp(BaseApp):
 
                 # 已流逝 = 總時長 - 剩餘倒計時；轉換為 0.0~1.0 進度
                 elapsed = max(0, total_seg - cd)
-                progress = elapsed / total_seg if total_seg > 0 else 0.0
+                # 正常線性進度條
+                # progress = elapsed / total_seg if total_seg > 0 else 0.0
+                t = elapsed / total_seg if total_seg > 0 else 0.0
+                
+                # 客製化平滑曲線 (Cubic Polynomial)
+                # 完美貼合：t=0.2 時約為 0.3，t=0.5 時為 0.55
+                progress = t * (1.91 - 2.33 * t + 1.42 * (t ** 2))
+                # 確保數值界於 0.0 到 1.0 之間 (防禦性編程)
+                progress = min(1.0, max(0.0, progress))
+                
                 dm.draw_progress_bar(4, 55, 120, 7, progress)
 
             dm.commit()

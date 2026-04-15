@@ -1,7 +1,9 @@
+import gc
 import socket
 import time
 
 import machine
+import network
 import uasyncio as asyncio
 import ujson
 from async_websocket_client import AsyncWebsocketClient
@@ -10,34 +12,115 @@ from display_manager import DisplayManager
 
 
 class WsApp(BaseApp):
+    # 隱式狀態機常數
+    STATE_IDLE       = 0  # 未連接，等待使用者確認
+    STATE_CONNECTING = 1  # 正在嘗試連線
+    STATE_CONNECTED  = 2  # 已連線
+
     # 配置常量
     HEARTBEAT_INTERVAL_S = 20
     SYNC_THRESHOLD_S = 60
     DISCOVERY_PORT = 50000  # 伺服器廣播端口
 
+    # 類別屬性：供選單在未實例化時讀取
+    name = "WebSocket"
+    icon = bytearray(
+        [
+            0x00, 0x00, 0x01, 0x80, 0x01, 0x80, 0x03, 0xC0,
+            0x03, 0xC0, 0x07, 0xE0, 0x07, 0xE0, 0x1F, 0xF8,
+            0x1F, 0xF8, 0x0F, 0xF0, 0x0F, 0xF0, 0x07, 0xE0,
+            0x03, 0xC0, 0x01, 0x80, 0x00, 0x00, 0x00, 0x00,
+        ]
+    )
+
     def __init__(self, manager):
         super().__init__(manager)
-        self.name = "WebSocket"
         self.ws_client = AsyncWebsocketClient(ms_delay_for_read=50)
         self.is_connected = False
         self.server_url = ""
         self.last_sync_time = "Never"
+        self._state = self.STATE_IDLE   # 初始化從「等待確認」開始
+        self._local_bg_task = None
 
-        # NOTE: WebSocket 訊息路由表：{ 訊息 type → 目標 App ID }
-        # WsApp 收到訊息後根據 type 查表，將 data 轉發給對應 App 的 handle_ws_event()
+        # NOTE: WebSocket 訊息路由表
         self._ws_router = {
-            "pomo_cmd": "pomodoroapp",  # 番茄鐘控制指令（可來自 AI / 網頁遠端 / 排程）
+            "pomo_cmd": "pomodoroapp",
         }
 
-        # 圖標 (插頭/連接)
-        self.icon = bytearray(
-            [
-                0x00, 0x00, 0x01, 0x80, 0x01, 0x80, 0x03, 0xC0,
-                0x03, 0xC0, 0x07, 0xE0, 0x07, 0xE0, 0x1F, 0xF8,
-                0x1F, 0xF8, 0x0F, 0xF0, 0x0F, 0xF0, 0x07, 0xE0,
-                0x03, 0xC0, 0x01, 0x80, 0x00, 0x00, 0x00, 0x00,
-            ]
-        )
+    async def on_start(self):
+        """進入前台時調用。
+
+        若為背景常駐，更新狀態反映實際連線情況；
+        若為 UI-onlyïappsï保持 IDLE，不自動啟動連線。
+        """
+        app_id = self.__class__.__name__.lower().replace("_", "")
+        if app_id in self.manager._bg_app_ids:
+            # 已常駐：狀態依正在追蹤的連線情況
+            self._state = self.STATE_CONNECTED if self.is_connected else self.STATE_CONNECTING
+        else:
+            # UI-only 模式：等待使用者手動觸發
+            self._state = self.STATE_IDLE
+
+    async def on_stop(self):
+        """退出前台時調用。
+
+        狀態變體權：
+          - IDLE       → 不常駐，准備被銷毀
+          - CONNECTING → 將自己升級為背景。連線成功則繼續。失敗則需事後手動重進
+          - CONNECTED  → 將自己升級為背景，繼續連線
+        """
+        app_id = self.__class__.__name__.lower().replace("_", "")
+
+        if self._local_bg_task is None:
+            # 已常駐模式（0=常駐任務非自己所演），不處理
+            return
+
+        if self._state == self.STATE_IDLE:
+            # IDLE 退出：取消任務，准備被銷毀
+            self.log("Exit from IDLE: will be destroyed.")
+            self._local_bg_task.cancel()
+            self._local_bg_task = None
+        else:
+            # CONNECTING 或 CONNECTED 退出：升級為背景常駐
+            self.log(f"Exit from state={self._state}: upgrading to background.")
+            self.manager._bg_app_ids.add(app_id)
+            self._local_bg_task = None  # 放棄所有權，任務繼續运行
+
+    def handle_input(self, button_id: int, is_long_press: bool = False) -> None:
+        """Pin 13 短按切換連線狀態。
+
+        IDLE       → 開始連線 (STATE_CONNECTING)
+        CONNECTING → 取消連線 (STATE_IDLE)
+        CONNECTED  → 斷開連線 (STATE_IDLE)
+
+        Args:
+            button_id (int): 按鍵 ID　13=Next, 4=Select
+            is_long_press (bool): 是否為長按
+        """
+        if button_id != 13 or is_long_press:
+            return
+        
+        if self._state == self.STATE_IDLE:
+            self.log("User confirmed: starting connection.")
+            self._state = self.STATE_CONNECTING
+            if self._local_bg_task is None:
+                self._local_bg_task = asyncio.create_task(self.on_background_loop())
+
+        elif self._state == self.STATE_CONNECTING:
+            self.log("User cancelled: aborting connection.")
+            self._state = self.STATE_IDLE
+            if self._local_bg_task:
+                self._local_bg_task.cancel()
+                self._local_bg_task = None
+
+        elif self._state == self.STATE_CONNECTED:
+            self.log("User requested disconnect.")
+            self._state = self.STATE_IDLE
+            self.is_connected = False
+            asyncio.create_task(self.ws_client.close())
+            if self._local_bg_task:
+                self._local_bg_task.cancel()
+                self._local_bg_task = None
 
     async def _discover_server(self, timeout=10):
         """監聽 UDP 廣播以獲取伺服器 IP 與端口。
@@ -98,6 +181,7 @@ class WsApp(BaseApp):
                 except OSError:
                     # 沒有資料，繼續等待
                     await asyncio.sleep(1)
+                    gc.collect()
         except Exception as e:
             self.log(f"Discovery error: {e}")
         finally:
@@ -222,56 +306,72 @@ class WsApp(BaseApp):
             await asyncio.sleep(1)
 
     async def on_background_loop(self) -> None:
-        # NOTE: 若 config.json 中尚無有效 key，代表設備尚未配對，
-        # 直接退出不進行連線。請先使用 ProvisionApp 完成設備配對。
+        """連線維護循環。
+
+        進入時將狀態設為 CONNECTING，
+        升級 TAG 後或 config bg_app 呼叫時也從 CONNECTING 開始。
+        循環持續到狀態被設為 IDLE（用戶手動斷線）為止。
+        """
+        # NOTE: 若 config.json 中尚無有效 key，代表設備尚未配對。
         try:
             with open("config.json") as f:
                 _cfg = ujson.load(f)
             if not _cfg.get("info", {}).get("key", ""):
-                self.log("No key in config, skipping WS background service.")
+                self.log("No key in config, skipping WS service.")
                 self.is_connected = False
+                self._state = self.STATE_IDLE
                 return
         except Exception as e:
             self.log(f"Config read error, skipping WS: {e}")
+            self._state = self.STATE_IDLE
             return
 
-        self.log("Background service started.")
+        # 進入時強制為 CONNECTING（從 config 當 bg 或由 handle_input 觸發都是此路徑）
+        self._state = self.STATE_CONNECTING
+        self.log("Connection loop started.")
         asyncio.create_task(self._message_receiver())
 
         fail_count = 0
-        while True:
-            wifi_app = self.manager.get_app("wifiapp")
-            if not wifi_app or not wifi_app.is_connected:
+        # 循環持續到用戶手動將狀態設回 IDLE
+        while self._state != self.STATE_IDLE:
+            # 檢查 Wi-Fi 連線
+            wlan = network.WLAN(network.STA_IF)
+            if not wlan.isconnected():
                 self.is_connected = False
-                # FIX: 原為 sleep(5)，導致 WiFi 已連後 WS 還要再等最多 5s 才側測到。
-                # 改為 sleep(1) 大幅縮短等待樣本間隔。
+                self._state = self.STATE_CONNECTING
                 await asyncio.sleep(1)
                 continue
 
             if not await self.ws_client.open():
                 self.is_connected = False
+                self._state = self.STATE_CONNECTING
                 self.log("WS not connected, attempting handshake...")
 
                 success = await self._connect_ws()
                 if not success:
                     fail_count += 1
-                    # FIX: 原為 >= 2 即觸發 UDP 搜尋（最多阴10s）。
-                    # 改為 >= 3 避免過早進入耗時广播等待。
                     if fail_count >= 3:
-                        self.log("Connection persistent fail, starting discovery...")
-                        await self._discover_server(timeout=5)  # 縮短 discovery 最長等待
+                        self.log("Persistent fail, starting discovery...")
+                        await self._discover_server(timeout=5)
                         fail_count = 0
                 else:
                     fail_count = 0
+                    self._state = self.STATE_CONNECTED
+                    self.is_connected = True
                     self.log("WS handshake success.")
             else:
+                self._state = self.STATE_CONNECTED
                 self.is_connected = True
                 try:
                     await self.ws_client.send(ujson.dumps({"type": "ping"}))
-                except:
+                except Exception:
                     self.is_connected = False
+                    self._state = self.STATE_CONNECTING
 
             await asyncio.sleep(self.HEARTBEAT_INTERVAL_S)
+
+        self.log("Connection loop exited (IDLE).")
+        self.is_connected = False
 
     def send_upstream(self, payload: dict) -> None:
         """供其他 App 呼叫，透過 WS 向後端發送上行訊息。
@@ -346,27 +446,41 @@ class WsApp(BaseApp):
             return False
 
     async def on_loop(self) -> None:
-        """前台 UI 渲染循環
+        """前台 UI 渲染循環（三態顯示）
+
+        狀態即畫面：
+          STATE_IDLE       → 提示使用者按 [N] 開始連線
+          STATE_CONNECTING → 顯示正在嘗試中，[N] 可取消
+          STATE_CONNECTED  → 顯示已連線，[N] 可斷開
 
         雙色 OLED 佈局：
           - 黃色區 (0-15) : 標題 "WebSocket"
-          - 藍色區 (16-63): 連線狀態 + 最後同步時間
+          - 藍色區 (16-63): 狀態 + 名稱 + 操作提示
         """
         dm = DisplayManager(self.manager.display)
         while True:
             dm.clear()
-
-            # ── 黃色頂欄：標題置中 ──
             dm.draw_header_centered("WebSocket")
 
-            # ── 藍色區：連線狀態 ──
-            if self.is_connected:
-                # 連線中：反白標籤 ONLINE
-                dm.draw_banner("  ONLINE  ", 22)
-                dm.draw_text_centered(f"Sync: {self.last_sync_time}", 42)
-            else:
-                dm.draw_text_centered("OFFLINE", 22)
-                dm.draw_text_centered("Waiting...", 40)
+            state = self._state
+
+            if state == self.STATE_IDLE:
+                # 等待確認畫面
+                dm.draw_text_centered("- OFFLINE -", 22)
+                dm.draw_text_centered("Press [N] to", 36)
+                dm.draw_text_centered("connect", 46)
+
+            elif state == self.STATE_CONNECTING:
+                # 連線中畫面
+                dm.draw_text_centered("Connecting...", 22)
+                dm.draw_text_centered(self.server_url[-10:] if self.server_url else "", 36)
+                dm.draw_text_centered("[N] Cancel", 54)
+
+            else:  # STATE_CONNECTED
+                # 已連線畫面
+                dm.draw_banner("  ONLINE  ", 20)
+                dm.draw_text_centered(f"Sync: {self.last_sync_time}", 38)
+                dm.draw_text_centered("[N] Disconnect", 54)
 
             dm.commit()
             await asyncio.sleep(1)

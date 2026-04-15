@@ -1,6 +1,8 @@
+import gc
 import time
 
 import machine
+import network
 import uasyncio as asyncio
 import ujson
 from display_manager import DisplayManager
@@ -50,8 +52,14 @@ class AppManager:
         self._bat_pct_cached: int | None = None
 
         # 3. 應用程式管理
-        self.apps = {}  # {app_id: app_instance}
-        self.all_apps_list = []
+        # 已實例化的 App 字典：{app_id: app_instance}。
+        # 僅包含開機就實例化的背景 App，以及數到第一次被用戶選擇的 UI App。
+        self.apps: dict = {}
+        # 選單類別列表：僅存放 App 類別（Class），不實例化。
+        # 選單渲染時改讀 .name / .icon 類別屬性，不需建立物件。
+        self.all_apps_list: list = []
+        # 背景 App 的 app_id 集合，用於判斷妆出時是否应销毁實例。
+        self._bg_app_ids: set = set()
         self.current_app = None
         self.menu_index = 0
         self.in_menu = True
@@ -83,14 +91,17 @@ class AppManager:
         Returns:
             int | None: 電量百分比 0~100，ADC 未初始化時回傳 None
         """
-        _BAT_HYST = 3  # 滞d串閾値：差値晋過此値才更新展示
+        _BAT_HYST = 3  # 閾值：差值超過此值才更新展示
         if not self._bat_adc:
             return None
         try:
-            # 取 4 次平均降低單次讀取的砍波
-            raw = sum(self._bat_adc.read() for _ in range(4)) // 4
+            # 展開迴圈避免產生 generator 垃圾
+            v1 = self._bat_adc.read()
+            v2 = self._bat_adc.read()
+            v3 = self._bat_adc.read()
+            v4 = self._bat_adc.read()
+            raw = (v1 + v2 + v3 + v4) // 4
 
-            # 層次 1：EMA 平滑 (alpha = 1/16, 整數運算，對 MicroPython 友好)
             if self._bat_ema is None:
                 self._bat_ema = raw           # 首次讀取直接初始化
             else:
@@ -100,7 +111,6 @@ class AppManager:
             voltage = (self._bat_ema / 4095) * 3.3 * 2
             new_pct = max(0, min(100, int((voltage - 3.0) / (4.2 - 3.0) * 100)))
 
-            # 層次 2：滞d串閘值（首次錯過，往後只有差値 >= _BAT_HYST 才更新）
             if self._bat_pct_cached is None or abs(new_pct - self._bat_pct_cached) >= _BAT_HYST:
                 self._bat_pct_cached = new_pct
 
@@ -109,30 +119,49 @@ class AppManager:
             self.log(f"Battery read error: {e}")
             return None
 
-    def get_app(self, app_id):
-        return self.apps.get(app_id.replace("_", "").lower())
+    def get_app(self, app_id: str):
+        # 避免在高頻輪詢中因字串分配 (`.replace`, `.lower`) 產生垃圾
+        if "_" in app_id or not app_id.islower():
+            app_id = app_id.replace("_", "").lower()
+        return self.apps.get(app_id)
 
     async def _init_apps(self):
-        """實例化 App 並啟動背景任務"""
+        """實例化背景 App 並啟動背景任務；其餘 App 僅登記類別至選單列表。
+
+        架構：
+          - 背景 App (background_apps)  → 開機立即實例化，並啟動 on_background_loop。
+          - UI App                        → 僅存入類別列表，用戶登入時才按需實例化。
+        """
         raw_bg_ids = self.config.get("boot", {}).get("background_apps", [])
-        bg_app_ids = [str(i).lower().replace("_", "") for i in raw_bg_ids]
-        
+        bg_app_ids = set(str(i).lower().replace("_", "") for i in raw_bg_ids)
+        # HACK: config 中可能寫 wifi_app、ws_app（帶 _app 後綴）
+        # Class 名則標準化為 wifiapp、wsapp，因此須雙向匹配。
+        bg_app_ids_no_suffix = set(i.replace("app", "") for i in bg_app_ids)
+
+        self._bg_app_ids = set()  # 實際成功實例化的背景 app_id
+
         self.log("Target Background Apps:", bg_app_ids)
 
         for app_class in ENABLED_APPS:
-            try:
-                app_inst = app_class(self)
-                app_id = app_class.__name__.lower().replace("_", "")
-                self.apps[app_id] = app_inst
-                self.all_apps_list.append(app_inst)
-                self.log(f"Loaded: {app_id}")
+            app_id = app_class.__name__.lower().replace("_", "")
+            # 將類別加入選單列表（不實例化）
+            self.all_apps_list.append(app_class)
 
-                if app_id in bg_app_ids or app_id.replace("app", "") in bg_app_ids:
-                    self.log(f"Starting background loop for {app_id}")
+            if app_id in bg_app_ids or app_id.replace("app", "") in bg_app_ids_no_suffix:
+                # 背景 App → 開機實例化
+                try:
+                    app_inst = app_class(self)
+                    self.apps[app_id] = app_inst
+                    self._bg_app_ids.add(app_id)
+                    self.log(f"[Eager] Loaded BG: {app_id}")
+
                     task = asyncio.create_task(self._safe_task(app_inst.on_background_loop(), f"BG_{app_id}"))
                     self.bg_tasks.append(task)
-            except Exception as e:
-                self.log(f"Failed to init app {app_class}: {e}")
+                except Exception as e:
+                    self.log(f"Failed to init BG app {app_class}: {e}")
+            else:
+                # UI App → 僅登記類別，延遲實例化
+                self.log(f"[Lazy] Registered UI: {app_id}")
 
     async def _safe_task(self, coro, name):
         """包裝協程以捕獲異常，防止整個系統崩潰"""
@@ -141,8 +170,26 @@ class AppManager:
         except Exception as e:
             print(f"[CRITICAL] Task {name} crashed: {e}")
 
-    async def launch_app(self, app_inst):
-        """切換 App 邏輯"""
+    async def launch_app(self, app_class_or_inst):
+        """切換 App 邂輯：接受類別或實例，按需實例化。"""
+        # 判斷傳入的是類別還是實例
+        if isinstance(app_class_or_inst, type):
+            # 傳入類別 → 檢查是否已有實例，沒有則建立
+            app_class = app_class_or_inst
+            app_id = app_class.__name__.lower().replace("_", "")
+            if app_id not in self.apps:
+                self.log(f"[Lazy] Instantiating: {app_id}")
+                try:
+                    app_inst = app_class(self)
+                    self.apps[app_id] = app_inst
+                except Exception as e:
+                    self.log(f"Failed to instantiate {app_class}: {e}")
+                    return
+            app_inst = self.apps[app_id]
+        else:
+            # 傳入實例（背景 App 已實例化）
+            app_inst = app_class_or_inst
+
         self.log(f"Launching {app_inst.name}...")
         try:
             if self.current_app:
@@ -171,8 +218,18 @@ class AppManager:
     async def exit_to_menu(self):
         self.log("Returning to menu")
         if self.current_app:
-            await self.current_app.stop()
+            exiting_app = self.current_app
+            app_id = exiting_app.__class__.__name__.lower().replace("_", "")
+            await exiting_app.stop()
             self.current_app = None
+
+            # 若從未背景常駐 App 退出，销毁實例以釋放記憶體
+            if app_id not in self._bg_app_ids and app_id in self.apps:
+                self.log(f"[GC] Destroying UI app instance: {app_id}")
+                del self.apps[app_id]
+                gc.collect()
+                self.log(f"[GC] Free mem after collect: {gc.mem_free()} bytes")
+
         self.in_menu = True
 
     async def _dispatch_button_event(self, pin_id, is_long_press):
@@ -206,18 +263,19 @@ class AppManager:
         LONG_PRESS_MS = 3000
         
         # 配置要監控的引腳
-        monitored_pins = {
-            13: self.btn_next,
-            4: self.btn_select
-        }
+        monitored_pins_list = (
+            (13, self.btn_next),
+            (4, self.btn_select)
+        )
         
         # 狀態字典: { pin_id: { "start_time": 0, "active": False, "long_triggered": False } }
-        states = {pid: {"start_time": 0, "active": False, "long_triggered": False} for pid in monitored_pins}
+        states = {pid: {"start_time": 0, "active": False, "long_triggered": False} for pid, _ in monitored_pins_list}
 
         while True:
             now = time.ticks_ms()
             
-            for pid, pin_obj in monitored_pins.items():
+            # 使用固定的 tuple 列表避免每 20ms 產生 dict.items() 與 iterator 垃圾
+            for pid, pin_obj in monitored_pins_list:
                 st = states[pid]
                 is_pressed = (pin_obj.value() == 0)
                 
@@ -263,30 +321,50 @@ class AppManager:
         dm = DisplayManager(self.display) if self.display else None
         app_count = 0
 
+        # 快取變數：避免每 100ms 重複分配字串與 tuple (time.localtime())
+        last_minute = -1
+        cached_time_str = ""
+        last_menu_index = -1
+        last_app_count = -1
+        cached_page_str = ""
+
         while True:
             if self.in_menu and dm:
                 dm.clear()
 
                 # ── 黃色頂欄（row 0-15）：時間 + 連線狀態 ──
-                lt = time.localtime()
-                time_str = f"{lt[3]:02d}:{lt[4]:02d}"
+                # 每分鐘只更新一次字串，減少 GC 壓力
+                current_min = time.time() // 60
+                if current_min != last_minute:
+                    lt = time.localtime()
+                    cached_time_str = f"{lt[3]:02d}:{lt[4]:02d}"
+                    last_minute = current_min
+                    
                 wifi = self.get_app("wifiapp")
                 ws = self.get_app("wsapp")
-                w_con = wifi.is_connected if wifi else False
+                
+                # Wi-Fi 狀態直接問硬體網卡，即使 WifiApp 沒被加載或已銷毀也能正確顯示
+                wlan = network.WLAN(network.STA_IF)
+                w_con = wlan.isconnected()
+                
+                # WebSocket 狀態依賴 App 實例（沒加載 = 物理上不可能連線）
                 s_con = ws.is_connected if ws else False
                 bat_pct = self.read_battery_pct()
 
                 # 連接中動效：App 存在但尚未連線 → 顯示動畫
                 # WS 僅在 WiFi 已就緒後才算「正在嘗試連接」，否則只是靜態等待
+                # 若 WifiApp 沒加載但背景硬體正在連線？（ESP32有Auto-reconnect，但我們不顯示動畫）
                 w_ing = (not w_con) and (wifi is not None)
                 s_ing = (not s_con) and w_con and (ws is not None)
-                dm.draw_status_bar(w_con, s_con, time_str, bat_pct,
+                dm.draw_status_bar(w_con, s_con, cached_time_str, bat_pct,
                                    wifi_connecting=w_ing, ws_connecting=s_ing)
 
                 # ── 藍色主內容區（row 16-63）：選單 ──
                 apps = self.all_apps_list
                 app_count = len(apps)
                 if app_count:
+                    # HACK: all_apps_list 存放的是類別（Class）或實例。
+                    # 類別屬性 name / icon 在兩者上都可直接讀取，不需牽判斷。
                     app = apps[self.menu_index]
 
                     # 圖標：16x16，藍色區頂部置中 (y=18)
@@ -296,9 +374,14 @@ class AppManager:
                     dm.draw_text_centered(app.name, 38)
 
                     # 頁碼與導航箭頭 (y=54，位於藍色區底部)
-                    page_str = f"{self.menu_index + 1}/{app_count}"
+                    # 只有在狀態改變時才重新格式化字串，並避免用 tuple 等物件包裝狀態
+                    if self.menu_index != last_menu_index or app_count != last_app_count:
+                        cached_page_str = f"{self.menu_index + 1}/{app_count}"
+                        last_menu_index = self.menu_index
+                        last_app_count = app_count
+                        
                     dm.draw_text("<", 2, 54)
-                    dm.draw_text_centered(page_str, 54)
+                    dm.draw_text_centered(cached_page_str, 54)
                     dm.draw_text(">", 118, 54)
 
                 dm.commit()
