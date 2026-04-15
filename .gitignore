@@ -1,11 +1,13 @@
+*.bin
+_deprecated/
 個人資料/
-pyrightconfig.json
+# pyrightconfig.json
 docs/dev_logs/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
 *$py.class
-
+backend/media/temp/
 # C extensions
 *.so
 
@@ -17,7 +19,7 @@ dist/
 downloads/
 eggs/
 .eggs/
-lib/
+# lib/
 lib64/
 parts/
 sdist/
@@ -217,3 +219,19 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# AI Context
+.cobridge
+
+# .traerules
+.traerules
+
+# .cursorrules
+.cursorrules
+
+# GitHub Copilot Instructions
+.github/copilot-instructions.md
+
+# nodejs
+node_modules/
+frontend/node_modules/

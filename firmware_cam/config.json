@@ -1,0 +1,29 @@
+{
+  "wifi": {
+    "ssid": "Redmi",
+    "password": "lafeishitian"
+  },
+  "server": {
+    "url": "192.168.65.115",
+    "port": 8080,
+    "timeout": 5
+  },
+  "info": {
+    "type": "camera",
+    "key": "5ec18e7bf862a565e73c126ece02aa70f10ba66207cd77947c12d800d43a2f77"
+  },
+  "camera": {
+    "framesize": "CIF",
+    "fb_count": 2,
+    "fps": 10
+  },
+  "boot": {
+    "debug": true,
+    "background_apps": [
+      "wifi_app",
+      "ws_app",
+      "mjpeg_app",
+      "register_app"
+    ]
+  }
+}

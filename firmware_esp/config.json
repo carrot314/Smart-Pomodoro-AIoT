@@ -1,0 +1,22 @@
+{
+  "wifi": {
+    "ssid": "Redmi",
+    "password": "lafeishitian"
+  },
+  "server": {
+    "url": "192.168.65.115",
+    "port": 8080,
+    "timeout": 5
+  },
+  "info": {
+    "type": "pomodoro",
+    "key": "790d9445725c61fb04cf2ea79d5d3c56f897fb649354dcf64981b6006bebf5a2"
+  },
+  "boot": {
+    "debug": true,
+    "background_apps": [
+      "wifi_app",
+      "ws_app"
+    ]
+  }
+}
