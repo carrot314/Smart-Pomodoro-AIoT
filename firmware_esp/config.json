@@ -1,10 +1,10 @@
 {
   "wifi": {
-    "ssid": "Redmi",
-    "password": "lafeishitian"
+    "ssid": "TD home",
+    "password": "19920204"
   },
   "server": {
-    "url": "192.168.67.149",
+    "url": "192.168.1.105",
     "port": 8080,
     "timeout": 5
   },
