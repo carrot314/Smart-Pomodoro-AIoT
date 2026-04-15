@@ -16,7 +16,9 @@ export function AuthProvider({ children }) {
   const [user, setUser] = useState(readUser);
 
   function persistAuth(data) {
-    if (!data?.token) return;
+    if (!data?.token || !data?.user) {
+      throw new Error("登入回應缺少認證 token 或用戶資訊");
+    }
     localStorage.setItem("smartPomodoroToken", data.token);
     if (data.expiry) localStorage.setItem("smartPomodoroTokenExpiry", data.expiry);
     if (data.user) localStorage.setItem("smartPomodoroUser", JSON.stringify(data.user));

@@ -30,7 +30,7 @@ export default function LoginPage({ initialPanel = "login" }) {
     showMessage("登入中...");
     try {
       await login({
-        username: form.get("username"),
+        id_or_email: form.get("id_or_email"),
         password: form.get("password"),
       });
       showMessage("登入成功，正在前往儀表板。");
@@ -81,7 +81,7 @@ export default function LoginPage({ initialPanel = "login" }) {
             </div>
             <label>
               帳號 或 Email
-              <input type="text" name="username" placeholder="帳號 或 name@example.com" required />
+              <input type="text" name="id_or_email" placeholder="帳號 或 name@example.com" required />
             </label>
             <label>
               密碼
