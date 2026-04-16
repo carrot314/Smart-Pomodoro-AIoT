@@ -4,6 +4,7 @@ import time
 import network
 import ujson
 import urequests
+from common import build_server_url
 
 
 class WLANManager:
@@ -54,16 +55,17 @@ class WLANManager:
         if not self.wlan.isconnected():
             return False
 
-        # 讀取 IP 與 Port (使用 get 預設防呆，若 json 沒寫 port 預設為 8000)
-        ip = self.config["server"].get("url", "")
-        port = self.config["server"].get("port", 80)
-        timeout = self.config["server"].get("timeout", 5)
+        from common import get_server_config
+        
+        # 讀取連線 timeout
+        timeout = self.config["server"].get("timeout", 5) if self.config and "server" in self.config else 5
+        
+        host, _ = get_server_config()
+        if not host:
+             return False
 
-        # 濾掉可能手動輸入的 http://，確保組合時格式正確
-        clean_ip = ip.replace("http://", "").replace("https://", "").strip("/")
-
-        # 組合包含通訊埠的完整網址 (例如 http://192.168.1.100:8000/)
-        full_url = f"http://{clean_ip}:{port}/{endpoint}"
+        # 組合包含通訊埠的完整網址
+        full_url = build_server_url("http", f"/{endpoint}")
 
         try:
             print(f"Testing server: {full_url}")

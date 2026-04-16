@@ -2,6 +2,7 @@ import machine
 import uasyncio as asyncio
 import ujson
 from base_app import BaseApp
+from common import build_server_url
 from display_manager import DisplayManager
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
@@ -246,17 +247,18 @@ class PomodoroApp(BaseApp):
         此方法為 fire-and-forget，失敗時僅記錄日誌，不影響本地運作。
         """
         import urequests
+        from common import get_server_config
 
         try:
             with open("config.json") as f:
                 config = ujson.load(f)
 
-            ip = config["server"].get("url", "")
-            port = config["server"].get("port", 80)
             key = config["info"].get("key", "")
             chip_id = machine.unique_id().hex()
+            
+            host, _ = get_server_config()
 
-            if not ip or not key:
+            if not host or not key:
                 self.log("_upload_record: Missing server IP or Key, skip.")
                 return
 
@@ -269,7 +271,7 @@ class PomodoroApp(BaseApp):
             payload["device"] = chip_id
             payload["is_completed"] = True
 
-            url = f"http://{ip}:{port}/pomodoros/device-upload/"
+            url = build_server_url("http", "/pomodoros/device-upload/")
             headers = {
                 "Content-Type": "application/json",
                 "X-Device-ID": chip_id,

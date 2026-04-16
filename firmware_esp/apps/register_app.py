@@ -6,6 +6,7 @@ import uasyncio as asyncio
 import ujson
 import urequests
 from base_app import BaseApp
+from common import build_server_url
 from display_manager import DisplayManager
 
 # NOTE: 後端 UDP 監聽端口（DevicePairingConsumer 使用）
@@ -92,12 +93,14 @@ class RegisterApp(BaseApp):
             self._is_running = False
             return
 
+        from common import get_server_config
+
         chip_id = binascii.hexlify(machine.unique_id()).decode()
         device_type = config.get("info", {}).get("type", "unknown")
-        server_ip = config.get("server", {}).get("url", "")
-        server_port = config.get("server", {}).get("port", 8080)
+        
+        host, _ = get_server_config()
 
-        if not server_ip:
+        if not host:
             self._status_msg = "No server IP in config"
             self._is_running = False
             return
@@ -109,7 +112,7 @@ class RegisterApp(BaseApp):
         udp_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         udp_sock.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
 
-        api_url = f"http://{server_ip}:{server_port}/devices/check_key/{chip_id}/"
+        api_url = build_server_url("http", f"/devices/check_key/{chip_id}/")
         self.log(f"Starting register for chip: {chip_id}, type: {device_type}")
         self.log(f"Polling: {api_url}")
 
@@ -257,8 +260,8 @@ class RegisterApp(BaseApp):
             button_id (int): 按鍵 ID（13=Next, 4=Select）。
             is_long_press (bool): 是否為長按。
         """
-        # 短按 Select（Pin 4）：啟動或取消配對流程
-        if button_id == 4 and not is_long_press:
+        # 短按 Select（Pin 13）：啟動或取消配對流程
+        if button_id == 13 and not is_long_press:
             if not self._is_running:
                 if self._is_already_registered():
                     self._status_msg = "Already registered"

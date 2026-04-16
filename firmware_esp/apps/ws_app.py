@@ -8,6 +8,7 @@ import uasyncio as asyncio
 import ujson
 from async_websocket_client import AsyncWebsocketClient
 from base_app import BaseApp
+from common import build_server_url, get_server_config
 from display_manager import DisplayManager
 
 
@@ -404,19 +405,16 @@ class WsApp(BaseApp):
         try:
             with open("config.json") as f:
                 config = ujson.load(f)
-            host = config["server"].get("url")
-            # NOTE: port 為可選欄位。若未設定（None / 0 / ""），視為使用協議預設端口，
-            # URL 中不附加 :{port}，例如直接使用 api.arrotpea.icu 作為根路徑。
-            port = config["server"].get("port") or None
             key = config["info"].get("key", "")
             chip_id = machine.unique_id().hex()
+
+            host, port = get_server_config()
 
             if not host or not key:
                 self.log("Missing host or Key.")
                 return False
 
             # NOTE: 先以非同步 HTTP GET /ping/ 確認伺服器存活，
-            # 此方式不僅驗證端口可達，也確認 Django/ASGI 真的在回應。
             probe_port = port if port else 80
             self.log(f"Server ping: {host}:{probe_port}/ping/")
             alive = await self._check_server_alive(host, probe_port, timeout_s=3.0)
@@ -430,10 +428,7 @@ class WsApp(BaseApp):
             ]
 
             # 根據 port 是否存在動態拼接 URL
-            if port:
-                self.server_url = f"ws://{host}:{port}/devices/ws/status/{chip_id}/"
-            else:
-                self.server_url = f"ws://{host}/devices/ws/status/{chip_id}/"
+            self.server_url = build_server_url("ws", f"/devices/ws/status/{chip_id}/")
 
             self.log(f"Connecting to {self.server_url}")
             self.is_connected = await self.ws_client.handshake(

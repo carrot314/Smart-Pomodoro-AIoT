@@ -28,8 +28,9 @@ class BaseApp(ABC):
         self._loop_task = None
 
     def log(self, *args):
-        """封裝 manager 的 log，自動帶上 App 名稱"""
-        self.manager.log(f"[{self.name}]", *args)
+        """封裝 common 的 log，自動帶上 App 名稱"""
+        from common import log as common_log
+        common_log(f"[{self.name}]", *args)
 
     async def on_start(self):
         """當應用程式進入前台時調用。"""
