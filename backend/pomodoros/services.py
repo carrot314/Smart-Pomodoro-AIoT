@@ -73,7 +73,7 @@ async def astart_vision_processing(device_instance) -> dict[str, Any] | None:
     """
     from channels.layers import get_channel_layer
     from django.core.cache import cache
-
+    print(f"DEBUG: 啟動影像解析，設備: {device_instance}")
     cam_id = str(device_instance.id)
     cache_key = f"cam_stream_{cam_id}"
 

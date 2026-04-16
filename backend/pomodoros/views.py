@@ -6,7 +6,12 @@ from rest_framework.views import APIView
 
 from devices.authentication import DeviceKeyAuthentication
 
-from .docs import DeviceUploadPomodoroSchema, PomodoroSchema, PomodoroWsSchema, TagSchema
+from .docs import (
+    DeviceUploadPomodoroSchema,
+    PomodoroSchema,
+    PomodoroWsSchema,
+    TagSchema,
+)
 from .filters import PomodoroFilter
 from .models import Pomodoro, Tag
 from .serializers import (
@@ -134,9 +139,15 @@ class DeviceUploadPomodoroView(APIView):
         # 將 API 收到的 JSON 資料轉換為可變的字典
         data: dict[str, Any] = dict(request.data)  # type: ignore[arg-type]
 
-        # MicroPython 時間戳是從 2000-01-01 開始，而標準 Unix 紀元是從 1970-01-01 開始 
-        # 兩者相差 946684800 秒
-        epoch_offset = 946684800
+        # MicroPython 時間戳是從 2000-01-01 開始，標準 Unix 紀元是 1970-01-01
+        # 因 ESP32 的 RTC 接收了包含當地時區 (Local Time) 的時間同步，
+        # 計算實際的標準 UTC Unix 紀元需要先減去這個時區偏移量。
+        from django.utils.timezone import localtime
+
+        local_now = localtime()
+        utcoffset = local_now.utcoffset()
+        tz_offset = utcoffset.total_seconds() if utcoffset is not None else 0
+        epoch_offset = 946684800 - int(tz_offset)
 
         # 將 start_time 從 MP 紀元轉換為 DRF 支援的 ISO 字串
         if "start_time" in data and isinstance(data["start_time"], (int, float)):
@@ -162,10 +173,7 @@ class DeviceUploadPomodoroView(APIView):
 
         if not serializer.is_valid():
             print(f"DEBUG: DeviceUploadPomodoroView 序列化失敗: {serializer.errors}")
-            return Response(
-                serializer.errors, status=status.HTTP_400_BAD_REQUEST
-            )
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
         serializer.save(user=request.user, device=request.auth)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
-

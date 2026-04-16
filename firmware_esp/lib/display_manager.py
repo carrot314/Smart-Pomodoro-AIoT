@@ -431,7 +431,16 @@ class DisplayManager:
             width (int): 圖標寬度 (預設 16)
             height (int): 圖標高度 (預設 16)
         """
-        fb = framebuf.FrameBuffer(icon_data, width, height, framebuf.MONO_HLSB)
+        # 利用記憶體位置 (id) 作為快取鍵值，避免依賴可變的 bytearray，
+        # 並省去每 100ms 重新分配的 FrameBuffer 物件開銷。
+        if not hasattr(self, "_fb_cache"):
+            self._fb_cache = {}
+        key = id(icon_data)
+        fb = self._fb_cache.get(key)
+        if not fb:
+            fb = framebuf.FrameBuffer(icon_data, width, height, framebuf.MONO_HLSB)
+            self._fb_cache[key] = fb
+            
         self._d.blit(fb, x, y)
 
     # ─────────────────────────────────────────

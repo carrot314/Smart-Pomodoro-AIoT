@@ -6,25 +6,31 @@ import uasyncio as asyncio
 class BaseApp(ABC):
     """
     ESP32 應用程式基類
+
+    子類應定義以下類別屬性（Class Attributes）供選單在未實例化就會接自讀取：
+      - name (str)      : 選單顯示名稱
+      - icon (bytearray): 16x16 MONO_HLSB 位圖圖標
     """
+
+    # 類別屬性預設値（fallback）：子類必須在類別層線覆寫
+    name: str = "Unknown App"
+    icon: bytearray = bytearray(
+        [
+            0xFF, 0xFF, 0x80, 0x01, 0x80, 0x01, 0x8F, 0xF1,
+            0x88, 0x11, 0x88, 0x11, 0x88, 0x11, 0x8F, 0xF1,
+            0x88, 0x11, 0x88, 0x11, 0x88, 0x11, 0x88, 0x11,
+            0x80, 0x01, 0x80, 0x01, 0xFF, 0xFF, 0x00, 0x00,
+        ]
+    )
 
     def __init__(self, manager):
         self.manager = manager
-        self.name = "Unknown App"
-        # ... (icon initialization)
-        self.icon = bytearray(
-            [
-                0xFF, 0xFF, 0x80, 0x01, 0x80, 0x01, 0x8F, 0xF1,
-                0x88, 0x11, 0x88, 0x11, 0x88, 0x11, 0x8F, 0xF1,
-                0x88, 0x11, 0x88, 0x11, 0x88, 0x11, 0x88, 0x11,
-                0x80, 0x01, 0x80, 0x01, 0xFF, 0xFF, 0x00, 0x00,
-            ]
-        )
         self._loop_task = None
 
     def log(self, *args):
-        """封裝 manager 的 log，自動帶上 App 名稱"""
-        self.manager.log(f"[{self.name}]", *args)
+        """封裝 common 的 log，自動帶上 App 名稱"""
+        from common import log as common_log
+        common_log(f"[{self.name}]", *args)
 
     async def on_start(self):
         """當應用程式進入前台時調用。"""

@@ -9,6 +9,7 @@ from typing import Any
 from django.db.models.manager import Manager
 from rest_framework import serializers
 
+from .history_utils import clean_history, compute_stats, reverse_clean_history
 from .models import Pomodoro, Tag
 
 
@@ -31,10 +32,10 @@ class PomodoroHistorySerializer(serializers.Serializer):
         child=serializers.IntegerField(),
         min_length=2,
         max_length=2,
-        help_text="狀態變化 [from, to]",
+        help_text="狀態變化 [from, to]，整數格式",
     )
     msg = serializers.CharField(allow_null=True, required=False, default=None)
-    note = serializers.CharField(max_length=255, allow_null=True, required=False, default=None)
+
 
 
 class TagNameListField(serializers.ListField):
@@ -96,15 +97,75 @@ class PomodoroSerializer(serializers.ModelSerializer):
             "tags",
             "summary",
             "is_completed",
+            "end_reason",
         ]
         read_only_fields = [
             "id",
             "user",
             "start_time",
-            # "end_time",
-            # "history",
-            # "is_completed",
         ]
+
+    def to_internal_value(self, data: dict[str, Any]) -> dict[str, Any]:  # type: ignore[override]
+        """覆寫輸入解析，支援語義化時間段格式與原始格式的 history 輸入。
+
+        前端可直接將 GET 取得的資料原地修改後送回，無需手動轉換格式。
+
+        支援三種輸入格式（自動識別）：
+        1. 新時間段格式（API 輸出格式）：含 ``start_time`` + ``state`` 欄位
+        2. 舊語義格式：含 ``time``（ISO 字串）+ ``change``（字串狀態）
+        3. 原始格式：含 ``time``（float）+ ``change``（整數）→ 直接透傳
+        以上均由 ``reverse_clean_history`` 處理。
+
+        忽略的只讀欄位：``stats``、``duration_s``、``end_time``、``action_name``。
+
+        Args:
+            data (dict[str, Any]): 原始輸入資料。
+
+        Returns:
+            dict[str, Any]: 轉換後的資料。
+        """
+        # 剖除只讀計算欄位（stats），避免驗證失敗
+        data = {k: v for k, v in data.items() if k != "stats"}
+
+        # tags：若前端回傳的是物件列表（含 id/name），提取 name 字串
+        if "tags" in data and isinstance(data["tags"], list) and data["tags"]:
+            first_tag = data["tags"][0]
+            if isinstance(first_tag, dict) and "name" in first_tag:
+                data = {**data, "tags": [t["name"] for t in data["tags"]]}
+
+        # 如果輸入的 history 需要轉換，呼叫 reverse_clean_history
+        if "history" in data and isinstance(data["history"], list) and data["history"]:
+            first = data["history"][0]
+            # 偵測是否為語義化格式：
+            #   新格式 → start_time + state
+            #   舊語義格式 → time 為 ISO 字串，或 change 含字串狀態
+            is_semantic = (
+                "start_time" in first
+                or isinstance(first.get("time"), str)
+                or (first.get("change") and isinstance(first["change"][0], str))
+            )
+            if is_semantic:
+                data = {**data, "history": reverse_clean_history(data["history"])}
+
+        return super().to_internal_value(data)
+
+    def to_representation(self, instance: Pomodoro) -> dict[str, Any]:  # type: ignore[override]
+        """覆寫輸出格式，對 history 進行語義化清洗並附加統計資訊。
+
+        讀取時將 history 的原始格式（整數狀態、Unix 時間戳、msg 字串）
+        轉換為語義化的扁平格式，並附加 stats 統計區塊。
+
+        Args:
+            instance (Pomodoro): 番茄鐘模型實例。
+
+        Returns:
+            dict[str, Any]: 清洗後的序列化資料，包含語義化 history 與 stats 統計。
+        """
+        data = super().to_representation(instance)
+        raw_history: list[dict[str, Any]] = instance.history or []
+        data["history"] = clean_history(raw_history)
+        data["stats"] = compute_stats(raw_history)
+        return data
 
     def update(self, instance: Pomodoro, validated_data: dict[str, Any]) -> Pomodoro:
         """更新番茄鐘紀錄，支援 tags 名稱列表的關聯處理。
@@ -178,6 +239,7 @@ class PomodoroCreateSerializer(serializers.ModelSerializer):
             "tags",
             "summary",
             "is_completed",
+            "end_reason",
         ]
         read_only_fields = ["user"]
 
