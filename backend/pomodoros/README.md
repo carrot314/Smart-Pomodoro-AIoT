@@ -58,7 +58,7 @@ GET 取得時，`history_utils.clean_history()` 將原始格式轉為更直觀�
   "start_time": "2026-04-16T10:00:00+08:00",
   "end_time":   "2026-04-16T10:30:00+08:00",
   "state":      "WORK",
-  "duration_s": 1800.0,
+  "duration":   30.0,
   "action_code": 102,
   "action_name": "用戶主動暫停",
   "note":       "今天很累"
@@ -70,7 +70,7 @@ GET 取得時，`history_utils.clean_history()` 將原始格式轉為更直觀�
 | `start_time` | 進入此狀態的時間（ISO 8601, UTC+8） |
 | `end_time` | 離開此狀態的時間，最後一筆為 `null` |
 | `state` | 此時間段的狀態名稱（`IDLE`/`WORK`/`PAUSE`/`LEARNING`/`REST`） |
-| `duration_s` | 此段持續秒數，最後一筆為 `null` |
+| `duration` | 此段持續分鐘，最後一筆為 `null` |
 | `action_code` | 操作代號（唯讀，見下表），觸發此段結束的原因 |
 | `action_name` | 代號說明（由查表自動生成，**不存入 DB**） |
 | `note` | 用戶自訂備注（可讀寫），從 msg 的 `[code]**note**` 部分提取 |
@@ -103,7 +103,7 @@ GET 取得時，`history_utils.clean_history()` 將原始格式轉為更直觀�
 
 前端可直接將 GET 取得的語義化格式（含 `start_time`/`state`）原地修改後 PATCH 回後端，Serializer 的 `to_internal_value` 會自動呼叫 `reverse_clean_history` 還原為 DB 格式。
 
-- `action_code` 為唯讀，前端不可修改
+- `action_code` / `action_name` / `duration` 為唯讀，前端不可修改
 - `action_name` 為純展示，PATCH 時會忽略
 - `note` 可修改，寫回時嵌入 `msg`
 

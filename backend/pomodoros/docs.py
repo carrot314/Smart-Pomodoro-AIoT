@@ -41,14 +41,14 @@ class PomodoroSchema:
                 choices=["IDLE", "WORK", "PAUSE", "LEARNING", "REST"],
                 help_text="此時間段的狀態名稱",
             ),
-            "duration_s": serializers.FloatField(
+            "duration": serializers.FloatField(
                 allow_null=True,
-                help_text="此段持續秒數，最後一筆為 null",
+                help_text="此段持續分鐘，最後一筆為 null",
             ),
             "action_code": serializers.IntegerField(
                 allow_null=True,
                 help_text="觸發此段結束的操作代號（唯讀）：100=用戶備注, 101=停止, 102=暫停, 103=恢復, "
-                            "201=無人臉, 202=睡著, 203=哈欠, 204=AI恢復，原始狀態為 null",
+                          "201=無人臉, 202=睡著, 203=哈欠, 204=AI恢復",
             ),
             "action_name": serializers.CharField(
                 allow_null=True,
@@ -85,7 +85,7 @@ class PomodoroSchema:
                         "state": serializers.ChoiceField(
                             choices=["IDLE", "WORK", "PAUSE", "LEARNING", "REST"],
                         ),
-                        "duration_s": serializers.FloatField(allow_null=True),
+                        "duration": serializers.FloatField(allow_null=True),
                         "action_code": serializers.IntegerField(allow_null=True),
                         "action_name": serializers.CharField(allow_null=True),
                         "note": serializers.CharField(allow_null=True),
@@ -101,13 +101,16 @@ class PomodoroSchema:
             "is_completed": serializers.BooleanField(),
             "end_reason": serializers.ChoiceField(
                 choices=["IN_PROGRESS", "COMPLETED", "USER_STOP", "DISCONNECTED"],
-                help_text="結束原因：IN_PROGRESS=進行中, COMPLETED=正常完成, USER_STOP=用戶停止, DISCONNECTED=斷線",
+                help_text=(
+                    "結束原因：IN_PROGRESS=進行中, COMPLETED=正常完成, "
+                    "USER_STOP=用戶停止, DISCONNECTED=斷線"
+                ),
             ),
             "stats": inline_serializer(
                 name="PomodoroStats",
                 fields={
-                    "focus_seconds": serializers.FloatField(
-                        help_text="累計專注秒數（WORK 狀態時長）"
+                    "focus_minutes": serializers.FloatField(
+                        help_text="累計專注分鐘（WORK 狀態時長）"
                     ),
                     "ai_pause_count": serializers.IntegerField(
                         help_text="AI 自動暫停次數（代號 201~203）"
@@ -156,7 +159,7 @@ class PomodoroSchema:
                             allow_null=True, required=False,
                             help_text="用戶備注，可修改並寘入 msg",
                         ),
-                        "duration_s": serializers.FloatField(
+                        "duration": serializers.FloatField(
                             allow_null=True, required=False,
                             help_text="唯讀，將被忽略",
                         ),
@@ -165,7 +168,7 @@ class PomodoroSchema:
                 help_text=(
                     "接受前端直接回傳 GET 的語義化格式（start_time + state），"
                     "後端自動還原為 DB 格式。"
-                    "action_code/action_name/duration_s 為唯讀欄位，更新時將被忽略。"
+                    "action_code/action_name/duration 為唯讀欄位，更新時將被忽略。"
                 ),
             ),
             "tags": serializers.ListField(
@@ -259,7 +262,7 @@ class PomodoroSchema:
                 "每筆 history 代表一個完整時間段，欄位包含\n"
                 "- `start_time` / `end_time`：進入與離開此狀態的時間（UTC+8 ISO 8601）\n"
                 "- `state`：狀態名稱（IDLE / WORK / PAUSE / LEARNING / REST）\n"
-                "- `duration_s`：此段持續秒數，最後一筆為 null\n"
+                "- `duration`：此段持續分鐘，最後一筆為 null\n"
                 "- `action_code` / `action_name`：操作代號與說明（唯讀）\n"
                 "- `note`：用戶備注（可 PATCH 修改）\n\n"
                 "### tags 輸出格式\n"
@@ -359,7 +362,7 @@ class PomodoroSchema:
                 "使用 PUT 完整更新指定番茄鐘紀錄。\n\n"
                 "### history 輸入說明\n"
                 "可直接將 GET 取得的語義化 history 原地修改後传回，後端自動識別格式。\n"
-                "- `action_code` / `action_name` / `duration_s` 為唯讀，將被忽略\n"
+                "- `action_code` / `action_name` / `duration` 為唯讀，將被忽略\n"
                 "- `note` 可修改，將寘入 msg 的 [code]note 格式\n\n"
                 "### tags 說明\n"
                 "支援透過 `tags` 名稱列表更新標籤，"
@@ -386,7 +389,7 @@ class PomodoroSchema:
                                 "start_time": "2026-04-16T10:00:00+08:00",
                                 "end_time": "2026-04-16T10:30:00+08:00",
                                 "state": "WORK",
-                                "duration_s": 1800.0,
+                                "duration": 30.0,
                                 "action_code": 102,
                                 "action_name": "用戶主動暫停",
                                 "note": "小改了一下備注",
@@ -395,7 +398,7 @@ class PomodoroSchema:
                                 "start_time": "2026-04-16T10:30:00+08:00",
                                 "end_time": None,
                                 "state": "PAUSE",
-                                "duration_s": None,
+                                "duration": None,
                                 "action_code": None,
                                 "action_name": None,
                                 "note": None,
@@ -682,7 +685,7 @@ class PomodoroWsSchema:
                     "API 輸出的語義化時間段格式。"
                     "每筆代表一個完整時間段，欄位："
                     "start_time（ISO 8601）, end_time（ISO 8601 or null）, "
-                    "state（狀態名稱）, duration_s（float or null）, "
+                    "state（狀態名稱）, duration（float or null）, "
                     "action_code（int or null, 唯讀）, action_name（str or null, 查表生成）, "
                     "note（str or null, 前端可修改）"
                 ),

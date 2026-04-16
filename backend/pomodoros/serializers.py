@@ -116,7 +116,7 @@ class PomodoroSerializer(serializers.ModelSerializer):
         3. 原始格式：含 ``time``（float）+ ``change``（整數）→ 直接透傳
         以上均由 ``reverse_clean_history`` 處理。
 
-        忽略的只讀欄位：``stats``、``duration_s``、``end_time``、``action_name``。
+        忽略的只讀欄位：``stats``、``duration``、``end_time``、``action_name``。
 
         Args:
             data (dict[str, Any]): 原始輸入資料。
