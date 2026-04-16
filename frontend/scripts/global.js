@@ -1,5 +1,15 @@
 // global.js - 處理跨頁面共用的全域狀態邏輯（如：使用者資料持久化、主題切換）
 document.addEventListener('DOMContentLoaded', () => {
+    const token = localStorage.getItem('smartPomodoroToken');
+    if (!token) {
+        localStorage.removeItem('smartPomodoroUser');
+        localStorage.removeItem('smartPomodoroTokenExpiry');
+        localStorage.removeItem('smartPomodoroName');
+        localStorage.removeItem('smartPomodoroAvatar');
+        window.location.replace('/login');
+        return;
+    }
+
     // --- 主題切換邏輯 ---
     function applyTheme(mode) {
         const body = document.body;
@@ -77,8 +87,8 @@ document.addEventListener('DOMContentLoaded', () => {
         }
     }
 
-    const savedName = userData.username || localStorage.getItem('smartPomodoroName');
-    const savedAvatar = userData.profile_picture || localStorage.getItem('smartPomodoroAvatar');
+    const savedName = userData.username || "";
+    const savedAvatar = userData.profile_picture || "";
 
     // 2. 尋找側邊選單的元素
     const sidebarName = document.querySelector('.sidebar .user-name');
@@ -170,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
             applyTheme(themeToSync);
         }
         
-        const keysToSync = ['pomodoroDailyTarget', 'smartPomodoroName', 'smartPomodoroAvatar', 'totalFocusSeconds', 'completedPomodoros'];
+        const keysToSync = ['pomodoroDailyTarget', 'smartPomodoroUser', 'totalFocusSeconds', 'completedPomodoros'];
         if (keysToSync.includes(event.key)) {
             location.reload(); // 儀表板通常涉及多個元素，重新整理是最穩健的同步方式
         }

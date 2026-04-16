@@ -124,6 +124,13 @@ body {
     border-radius: 50%;
     object-fit: cover;
 }
+.avatar-placeholder {
+    display: grid;
+    place-items: center;
+    background: var(--bg-input);
+    color: var(--text-secondary);
+    font-size: 20px;
+}
 
 .user-info p.user-name {
     font-weight: 600;

@@ -1,10 +1,10 @@
 {
   "wifi": {
-    "ssid": "Web406",
-    "password": "1qaz@wsx"
+    "ssid": "TD home",
+    "password": "19920204"
   },
   "server": {
-    "url": "192.168.67.109",
+    "url": "192.168.1.105",
     "port": 8080,
     "timeout": 5
   },

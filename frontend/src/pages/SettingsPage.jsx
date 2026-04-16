@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
-import { apiFetch } from "../services/api.js";
+import { fileApi } from "../services/fileApi.js";
+import { userApi } from "../services/userApi.js";
 import { useAuth } from "../state/AuthContext.jsx";
 
 export default function SettingsPage() {
@@ -8,8 +9,9 @@ export default function SettingsPage() {
   const [profile, setProfile] = useState(() => ({
     username: user?.username || "",
     email: user?.email || "",
-    avatar: user?.profile_picture || "https://i.pravatar.cc/150?img=47",
+    avatar: user?.profile_picture || "",
   }));
+  const [isProfileLoading, setIsProfileLoading] = useState(Boolean(user?.user_id));
   const [avatarFile, setAvatarFile] = useState(null);
   const [message, setMessage] = useState("");
   const [settings, setSettings] = useState(() => ({
@@ -22,18 +24,24 @@ export default function SettingsPage() {
 
   useEffect(() => {
     async function loadProfile() {
-      if (!user?.user_id) return;
+      if (!user?.user_id) {
+        setIsProfileLoading(false);
+        return;
+      }
+      setIsProfileLoading(true);
       try {
-        const data = await apiFetch(`/accounts/users/${user.user_id}/`);
+        const data = await userApi.get(user.user_id);
         setUser(data);
         localStorage.setItem("smartPomodoroUser", JSON.stringify(data));
         setProfile({
           username: data.username || "",
           email: data.email || "",
-          avatar: data.profile_picture || "https://i.pravatar.cc/150?img=47",
+          avatar: data.profile_picture || "",
         });
       } catch (error) {
         setMessage(error.message || "個人資料載入失敗");
+      } finally {
+        setIsProfileLoading(false);
       }
     }
     loadProfile();
@@ -51,13 +59,7 @@ export default function SettingsPage() {
     try {
       let avatarId = null;
       if (avatarFile) {
-        const formData = new FormData();
-        formData.append("files", avatarFile);
-        formData.append("purpose", "USER_PROFILE");
-        const upload = await apiFetch("/filesmanage/images/", {
-          method: "POST",
-          body: formData,
-        });
+        const upload = await fileApi.uploadImages(avatarFile);
         avatarId = upload?.images_pk?.[0] || null;
       }
 
@@ -67,10 +69,7 @@ export default function SettingsPage() {
       };
       if (avatarId) payload.profile_picture_id = avatarId;
 
-      const updated = await apiFetch(`/accounts/users/${user.user_id}/`, {
-        method: "PUT",
-        body: JSON.stringify(payload),
-      });
+      const updated = await userApi.update(user.user_id, payload);
       setUser(updated);
       localStorage.setItem("smartPomodoroUser", JSON.stringify(updated));
       setMessage("個人資料已更新");
@@ -92,7 +91,7 @@ export default function SettingsPage() {
   async function deleteAccount() {
     if (!user?.user_id || !window.confirm("確定要刪除帳號？")) return;
     try {
-      await apiFetch(`/accounts/users/${user.user_id}/`, { method: "DELETE" });
+      await userApi.delete(user.user_id);
       await logout();
       window.location.href = "/login";
     } catch (error) {
@@ -107,27 +106,39 @@ export default function SettingsPage() {
 
       <div className="card settings-card mb-24">
         <h3 className="settings-card-title"><i className="fa-regular fa-user" /> 個人資料</h3>
-        <div className="settings-profile-row">
-          <img src={profile.avatar} alt="User Avatar" className="settings-avatar" />
-          <div className="settings-profile-actions">
-            <label className="settings-btn-outline">
-              更換頭像
-              <input type="file" accept="image/png, image/jpeg" hidden onChange={handleAvatarChange} />
-            </label>
-            <p className="settings-hint">支援 JPG、PNG 格式，建議尺寸 400x400px</p>
-          </div>
-        </div>
-        <div className="settings-form-row">
-          <div className="form-group flex-1">
-            <label>顯示名稱</label>
-            <input className="settings-input" value={profile.username} onChange={(event) => setProfile({ ...profile, username: event.target.value })} />
-          </div>
-          <div className="form-group flex-1">
-            <label>電子郵件</label>
-            <input className="settings-input" type="email" value={profile.email} onChange={(event) => setProfile({ ...profile, email: event.target.value })} />
-          </div>
-        </div>
-        <button className="settings-btn-save" type="button" onClick={saveProfile}>儲存變更</button>
+        {isProfileLoading ? (
+          <p className="settings-hint">個人資料載入中...</p>
+        ) : (
+          <>
+            <div className="settings-profile-row">
+              {profile.avatar ? (
+                <img src={profile.avatar} alt="User Avatar" className="settings-avatar" />
+              ) : (
+                <div className="settings-avatar settings-avatar-placeholder">
+                  <i className="fa-regular fa-user" />
+                </div>
+              )}
+              <div className="settings-profile-actions">
+                <label className="settings-btn-outline">
+                  更換頭像
+                  <input type="file" accept="image/png, image/jpeg" hidden onChange={handleAvatarChange} />
+                </label>
+                <p className="settings-hint">支援 JPG、PNG 格式，建議尺寸 400x400px</p>
+              </div>
+            </div>
+            <div className="settings-form-row">
+              <div className="form-group flex-1">
+                <label>顯示名稱</label>
+                <input className="settings-input" value={profile.username} onChange={(event) => setProfile({ ...profile, username: event.target.value })} />
+              </div>
+              <div className="form-group flex-1">
+                <label>電子郵件</label>
+                <input className="settings-input" type="email" value={profile.email} onChange={(event) => setProfile({ ...profile, email: event.target.value })} />
+              </div>
+            </div>
+            <button className="settings-btn-save" type="button" onClick={saveProfile}>儲存變更</button>
+          </>
+        )}
       </div>
 
       <div className="card settings-card mb-24">

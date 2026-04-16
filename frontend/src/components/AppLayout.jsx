@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../state/AuthContext.jsx";
 
@@ -10,10 +11,42 @@ const navItems = [
   { to: "/settings", icon: "fa-gear", label: "個人設定" },
 ];
 
+function readPomodoroStatus() {
+  try {
+    const status = JSON.parse(localStorage.getItem("pomodoroStatus") || "null");
+    if (status?.text) return status;
+  } catch {
+    localStorage.removeItem("pomodoroStatus");
+  }
+
+  return { text: "待機中", color: "#9ca3af" };
+}
+
 export default function AppLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const avatar = user?.profile_picture || "https://i.pravatar.cc/150?img=47";
+  const [pomodoroStatus, setPomodoroStatus] = useState(readPomodoroStatus);
+
+  useEffect(() => {
+    function syncPomodoroStatus(event) {
+      if (event?.detail?.text) {
+        setPomodoroStatus(event.detail);
+        return;
+      }
+
+      setPomodoroStatus(readPomodoroStatus());
+    }
+
+    window.addEventListener("pomodoro-status-change", syncPomodoroStatus);
+    window.addEventListener("storage", syncPomodoroStatus);
+    window.addEventListener("focus", syncPomodoroStatus);
+
+    return () => {
+      window.removeEventListener("pomodoro-status-change", syncPomodoroStatus);
+      window.removeEventListener("storage", syncPomodoroStatus);
+      window.removeEventListener("focus", syncPomodoroStatus);
+    };
+  }, []);
 
   async function handleLogout() {
     await logout();
@@ -33,10 +66,16 @@ export default function AppLayout() {
 
         <NavLink to="/settings" className="user-profile-link">
           <div className="user-profile">
-            <img src={avatar} alt="User Avatar" className="avatar" />
+            {user?.profile_picture ? (
+              <img src={user.profile_picture} alt="User Avatar" className="avatar" />
+            ) : (
+              <div className="avatar avatar-placeholder">
+                <i className="fa-regular fa-user" />
+              </div>
+            )}
             <div className="user-info">
               <p className="user-name">{user?.username || user?.user_id || "使用者"}</p>
-              <p className="user-status"><span className="status-dot" /> 專注模式中</p>
+              <p className="user-status"><span className="status-dot" style={{ backgroundColor: pomodoroStatus.color }} /> {pomodoroStatus.text}</p>
             </div>
           </div>
         </NavLink>

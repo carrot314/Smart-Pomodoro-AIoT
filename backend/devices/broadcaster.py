@@ -72,8 +72,9 @@ def start_broadcasting() -> None:
 
             if current_time - last_broadcast_time >= BROADCAST_INTERVAL:
                 message = {
-                    "server_name": "RaspberryPi_IoT_Hub",
-                    # TODO: 端口從配置文件讀取
+                    "code": 0,
+                    # TODO: 從配置文件讀取
+                    # "url": "",
                     "port": 8080,
                 }
                 payload = json.dumps(message).encode("utf-8")

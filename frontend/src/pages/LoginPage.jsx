@@ -2,6 +2,51 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../state/AuthContext.jsx";
 
+function stringifyErrorData(data) {
+  if (!data) return "";
+  if (typeof data === "string") return data;
+  if (Array.isArray(data)) return data.map(stringifyErrorData).join(" ");
+  if (typeof data === "object") return Object.values(data).map(stringifyErrorData).join(" ");
+  return String(data);
+}
+
+function getLoginErrorMessage(error) {
+  const source = `${error?.message || ""} ${stringifyErrorData(error?.data)}`.toLowerCase();
+
+  if (
+    source.includes("password") ||
+    source.includes("密碼") ||
+    source.includes("incorrect password") ||
+    source.includes("wrong password")
+  ) {
+    return "帳號密碼輸入錯誤，請確認密碼或使用忘記密碼。";
+  }
+
+  if (
+    source.includes("not found") ||
+    source.includes("does not exist") ||
+    source.includes("not registered") ||
+    source.includes("no active account") ||
+    source.includes("未註冊") ||
+    source.includes("不存在") ||
+    source.includes("找不到")
+  ) {
+    return "您尚未註冊，請先建立帳號。";
+  }
+
+  if (
+    error?.status === 400 ||
+    error?.status === 401 ||
+    source.includes("unable to log in") ||
+    source.includes("provided credentials") ||
+    source.includes("credentials")
+  ) {
+    return "您未註冊或是帳號密碼輸入錯誤。";
+  }
+
+  return error?.message || "登入失敗";
+}
+
 export default function LoginPage({ initialPanel = "login" }) {
   const navigate = useNavigate();
   const { isAuthenticated, login, register } = useAuth();
@@ -15,6 +60,12 @@ export default function LoginPage({ initialPanel = "login" }) {
   }, [initialPanel]);
 
   useEffect(() => {
+    setMessage("");
+    setIsError(false);
+    setLoading(false);
+  }, [panel]);
+
+  useEffect(() => {
     if (isAuthenticated) navigate("/dashboard", { replace: true });
   }, [isAuthenticated, navigate]);
 
@@ -23,10 +74,18 @@ export default function LoginPage({ initialPanel = "login" }) {
     setIsError(error);
   }
 
+  function switchPanel(nextPanel) {
+    setPanel(nextPanel);
+    setMessage("");
+    setIsError(false);
+    setLoading(false);
+  }
+
   async function handleLogin(event) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setLoading(true);
+    setIsError(false);
     showMessage("登入中...");
     try {
       await login({
@@ -36,7 +95,7 @@ export default function LoginPage({ initialPanel = "login" }) {
       showMessage("登入成功，正在前往儀表板。");
       navigate("/dashboard");
     } catch (error) {
-      showMessage(error.message || "登入失敗", true);
+      showMessage(getLoginErrorMessage(error), true);
     } finally {
       setLoading(false);
     }
@@ -46,6 +105,7 @@ export default function LoginPage({ initialPanel = "login" }) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
     setLoading(true);
+    setIsError(false);
     showMessage("建立帳號中...");
     try {
       await register({
@@ -88,10 +148,10 @@ export default function LoginPage({ initialPanel = "login" }) {
               <input type="password" name="password" placeholder="輸入密碼" autoComplete="current-password" required />
             </label>
             <div className="auth-secondary-actions">
-              <button className="auth-text-button" type="button" onClick={() => setPanel("register")}>註冊</button>
-              <button className="auth-text-button" type="button" onClick={() => setPanel("forgot")}>忘記密碼？</button>
+              <button className="auth-text-button" type="button" onClick={() => switchPanel("register")}>註冊</button>
+              <button className="auth-text-button" type="button" onClick={() => switchPanel("forgot")}>忘記密碼？</button>
             </div>
-            <p className={`auth-message${isError ? " is-error" : ""}`} role="status">{message}</p>
+            {message && <p className={`auth-message${isError ? " is-error" : ""}`} role="status">{message}</p>}
             <button className="btn-primary auth-submit" type="submit" disabled={loading}>登入</button>
           </form>
         )}
@@ -108,7 +168,7 @@ export default function LoginPage({ initialPanel = "login" }) {
             </label>
             <label>
               顯示名稱
-              <input type="text" name="username" placeholder="王小明" autoComplete="name" required />
+              <input type="text" name="username" placeholder="請輸入顯示名稱" autoComplete="name" required />
             </label>
             <label>
               Email
@@ -119,9 +179,9 @@ export default function LoginPage({ initialPanel = "login" }) {
               <input type="password" name="password" placeholder="至少 8 個字元" autoComplete="new-password" minLength="8" required />
             </label>
             <div className="auth-secondary-actions">
-              <button className="auth-text-button" type="button" onClick={() => setPanel("login")}>回到登入</button>
+              <button className="auth-text-button" type="button" onClick={() => switchPanel("login")}>回到登入</button>
             </div>
-            <p className={`auth-message${isError ? " is-error" : ""}`} role="status">{message}</p>
+            {message && <p className={`auth-message${isError ? " is-error" : ""}`} role="status">{message}</p>}
             <button className="btn-primary auth-submit" type="submit" disabled={loading}>建立帳號</button>
           </form>
         )}
@@ -129,6 +189,7 @@ export default function LoginPage({ initialPanel = "login" }) {
         {panel === "forgot" && (
           <form className="auth-form auth-login-card" onSubmit={(event) => {
             event.preventDefault();
+            setIsError(false);
             showMessage("後端目前尚未提供忘記密碼 API，暫時無法送出。", true);
           }}>
             <div className="auth-form-header">
@@ -140,9 +201,9 @@ export default function LoginPage({ initialPanel = "login" }) {
               <input type="email" name="email" placeholder="name@example.com" autoComplete="email" required />
             </label>
             <div className="auth-secondary-actions">
-              <button className="auth-text-button" type="button" onClick={() => setPanel("login")}>回到登入</button>
+              <button className="auth-text-button" type="button" onClick={() => switchPanel("login")}>回到登入</button>
             </div>
-            <p className={`auth-message${isError ? " is-error" : ""}`} role="status">{message}</p>
+            {message && <p className={`auth-message${isError ? " is-error" : ""}`} role="status">{message}</p>}
             <button className="btn-primary auth-submit" type="submit">寄送重設連結</button>
           </form>
         )}
