@@ -212,31 +212,30 @@ def reverse_clean_history(cleaned_history: list[dict[str, Any]]) -> list[dict[st
 def compute_stats(raw_history: list[dict[str, Any]]) -> dict[str, Any]:
     """從原始 history 計算儀表板統計指標。
 
-    **時間段模型**：
+    **雙層狀態機架構說明**：
 
-    每筆 history 代表一個「狀態切換事件」，同時定義了一個時間段：
+    番茄鐘使用主狀態機 + 次級狀態機的設計，兩者共用同一個 ``history`` 列表：
 
-    - 時間段起點：``entry[i]["time"]``
-    - 時間段終點：``entry[i+1]["time"]``（最後一筆無終點，時長計 0）
-    - 時間段狀態：``entry[i]["change"][1]``（剛進入的狀態，即 ``to_s``）
+    - **主狀態機** 寫 ``IDLE(0) ↔ WORK(2) ↔ PAUSE(1)`` 的轉換事件。
+      ``to_s == WORK(2)`` 只代表「進入工作大狀態」，其時間段通常極短（接近 0），不計為專注。
+    - **次級狀態機** 在 WORK 期間寫 ``LEARNING(21) ↔ REST(22)`` 的轉換事件。
+      ``to_s == LEARNING(21)`` 才是真正的倒計時專注段。
 
-    以 ``to_s == WORK`` 的時間段累計即為專注時長，
-    ``PAUSE`` / ``IDLE`` 等其餘狀態的時間段自然不計入，無需額外追蹤。
+    範例（change 序列）::
 
-    範例::
-
-        # [0→2] IDLE→WORK  at 1000  → WORK 段，持續到 1060 = 60s
-        # [2→1] WORK→PAUSE at 1060  → PAUSE 段，持續到 1100 = 40s（不算）
-        # [1→2] PAUSE→WORK at 1100  → WORK 段，持續到 1160 = 60s
-        # [2→0] WORK→IDLE  at 1160  → IDLE  段，無下一筆（不算）
-        # focus_seconds = 60 + 60 = 120
+        [0→2]   主機：啟動，進入 WORK（時長接近 0）
+        [2→22]  次機：進入第一段 REST（短休息，不計入）
+        [22→21] 次機：進入 LEARNING（25 min）← 計入專注
+        [21→22] 次機：進入 REST（5 min，不計入）
+        [22→21] 次機：進入 LEARNING（25 min）← 計入專注
+        [21→0]  主機：正常結束
 
     Args:
         raw_history (list[dict[str, Any]]): 原始歷史記錄列表。
 
     Returns:
         dict[str, Any]: 包含以下欄位：
-            - focus_minutes (float): 總專注分鐘（所有 WORK 狀態時間段的累計）
+            - focus_minutes (float): 總專注分鐘（所有 LEARNING(21) 段的累計）
             - ai_pause_count (int): AI 自動暫停次數（代號 201=NOFACE、202=SLEEP）
             - user_pause_count (int): 用戶手動暫停次數（代號 102=USER_PAUSE）
     """
@@ -255,8 +254,12 @@ def compute_stats(raw_history: list[dict[str, Any]]) -> dict[str, Any]:
             else 0.0
         )
 
-        # 本段處於 WORK 狀態：累計專注時間
-        if to_s == PomodoroState.WORK:
+        # 專注段判斷：
+        #   - LEARNING(21)：次級狀態機的專注計時段（雙層模式的正常情況）
+        #   - WORK(2)：主狀態機的工作段（純手動 PAUSE/RESUME 模式下無次機，
+        #              此時 [0→2] 到 [2→1] 之間才是真正的專注段）
+        #   兩者同時計算，雙層模式下 WORK(2) 段通常極短（接近 0），不影響統計
+        if to_s in (PomodoroState.LEARNING, PomodoroState.WORK):
             focus_minutes += segment_duration / 60
 
         # 依操作代號分類事件（暫停類型統計）

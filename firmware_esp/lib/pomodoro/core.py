@@ -96,8 +96,21 @@ class PomodoroTimer:
         """
         # [修改 1]：只有在剛啟動 (IDLE) 時，才需要手動觸發進入 WORK 並初始化 session
         if self.state != PomodoroState.WORK:
+            import time as _time
+            ts = _time.time()
             # 手動觸發從 IDLE 轉換為 WORK 狀態
-            self._transition(PomodoroSignal.START, data)
+            self._transition(PomodoroSignal.START, data, timestamp=ts)
+            # 補寫次級狀態機的初始 LEARNING 條目（與啟動事件同一時間戳）
+            # 這樣 history 才能正確呈現第一輪學習的語義：
+            #   [0→2] WORK 段時長 = 0（啟動瞬間）
+            #   [2→21] LEARNING 段時長 = 第一輪學習的實際倒計時時間
+            add_history(
+                self.context,
+                PomodoroState.WORK,
+                self.session.state,
+                None,
+                ts,
+            )
 
     def update(
         self,

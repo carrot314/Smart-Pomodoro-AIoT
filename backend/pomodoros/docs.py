@@ -440,6 +440,137 @@ class PomodoroSchema:
         ),
     )
 
+    summary_schema = extend_schema(
+        tags=[VIEW_OBJ],
+        summary="取得指定時間區間的統計摘要",
+        description=(
+            "根據 `start_date` 與 `end_date` 查詢區間內的專注時間總計與完成番茄鐘個數。\n\n"
+            "若未傳入日期參數，預設以**今天**為區間。前端可依「日/週/月」自行組合日期範圍。"
+        ),
+        parameters=[
+            OpenApiParameter(
+                "start_date", type=str, location=OpenApiParameter.QUERY,
+                description="起始日期 (YYYY-MM-DD)，預設今天", required=False,
+            ),
+            OpenApiParameter(
+                "end_date", type=str, location=OpenApiParameter.QUERY,
+                description="結束日期 (YYYY-MM-DD)，預設今天", required=False,
+            ),
+        ],
+        responses={
+            status.HTTP_200_OK: inline_serializer(
+                name="PomodoroSummary",
+                fields={
+                    "focus_minutes": serializers.FloatField(
+                        help_text="區間內所有番茄鐘的累計專注分鐘數"
+                    ),
+                    "completed_count": serializers.IntegerField(
+                        help_text="區間內 is_completed=True 的番茄鐘個數"
+                    ),
+                },
+            ),
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=dict, description="日期格式錯誤"
+            ),
+        },
+    )
+
+    streak_schema = extend_schema(
+        tags=[VIEW_OBJ],
+        summary="取得生涯統計（總時長、連續天數、歷史最高）",
+        description=(
+            "直接讀取 `User` 資料表中維護的生涯統計欄位，不需重新掃描全部番茄鐘，速度極快。\n\n"
+            "**current_streak 即時修正**：若上次完成日期已超過昨天，回傳時自動歸零，"
+            "確保前端始終讀到正確的連續天數，而不需要排程。"
+        ),
+        responses={
+            status.HTTP_200_OK: inline_serializer(
+                name="PomodoroStreak",
+                fields={
+                    "total_focus_minutes": serializers.FloatField(
+                        help_text="全部生涯累計專注分鐘數"
+                    ),
+                    "current_streak": serializers.IntegerField(
+                        help_text="目前連續有完成番茄鐘的天數（昨天斷鏈則為 0）"
+                    ),
+                    "longest_streak": serializers.IntegerField(
+                        help_text="歷史連續完成最高紀錄（天數）"
+                    ),
+                },
+            ),
+        },
+    )
+
+    heatmap_schema = extend_schema(
+        tags=[VIEW_OBJ],
+        summary="取得指定月份每日專注時間列表",
+        description=(
+            "回傳指定年月內**每一天**的專注分鐘數列表（單純的數字陣列），"
+            "供前端直接繪製熱力圖或長條圖，無需自行補零。\n\n"
+            "陣列長度即為當月天數，索引 `i` 對應當月 `i+1` 號的專注時間。"
+        ),
+        parameters=[
+            OpenApiParameter(
+                "year", type=int, location=OpenApiParameter.QUERY,
+                description="年份，預設當年", required=False,
+            ),
+            OpenApiParameter(
+                "month", type=int, location=OpenApiParameter.QUERY,
+                description="月份（1~12），預設當月", required=False,
+            ),
+        ],
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                response={"type": "array", "items": {"type": "number", "format": "float"}},
+                description="當月每日專注時間列表（浮點數）",
+                examples=[
+                    OpenApiExample(
+                        name="2026 年 4 月的每日分佈",
+                        value=[55.0, 0.0, 110.5, 0.0, 0.0, 25.0],
+                        response_only=True,
+                    )
+                ],
+            ),
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(
+                response=dict, description="year/month 格式錯誤"
+            ),
+        },
+    )
+
+    rebuild_stats_schema = extend_schema(
+        tags=[VIEW_OBJ],
+        summary="手動重算生涯統計（從過往資料回溯）",
+        description=(
+            "從零掃描該使用者所有 `is_completed=True` 的番茄鐘，\n"
+            "重新計算並寫回 `total_focus_minutes`、`current_streak`、"
+            "`longest_streak` 與 `last_completed_date`。\n\n"
+            "適用於資料更新後手動修正統計偏差的情況，一般使用者不需主動呼叫。"
+        ),
+        request=None,
+        responses={
+            status.HTTP_200_OK: inline_serializer(
+                name="PomodoroRebuildStats",
+                fields={
+                    "total_focus_minutes": serializers.FloatField(
+                        help_text="重算後的總專注分鐘"
+                    ),
+                    "current_streak": serializers.IntegerField(
+                        help_text="目前連續完成天數"
+                    ),
+                    "longest_streak": serializers.IntegerField(
+                        help_text="歷史最高連續天數"
+                    ),
+                    "last_completed_date": serializers.CharField(
+                        allow_null=True,
+                        help_text="最後一筆完成番茄鐘的日期 (YYYY-MM-DD 或 null)",
+                    ),
+                    "rebuilt_count": serializers.IntegerField(
+                        help_text="掃描的已完成番茄鐘筆數"
+                    ),
+                },
+            ),
+        },
+    )
 
 # ──────────────────────────────────────────────
 #  標籤 CRUD 文件
