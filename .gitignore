@@ -235,3 +235,6 @@ __marimo__/
 # nodejs
 node_modules/
 frontend/node_modules/
+
+# Local handbooks or manuals
+firmware_esp/ESP32_mpremote自動偵測COM操作手冊.md

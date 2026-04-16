@@ -14,6 +14,22 @@ function updateSidebarStatus(text, color = "#10b981") {
   window.dispatchEvent(new CustomEvent("pomodoro-status-change", { detail: status }));
 }
 
+function getDeviceTypeLabel(deviceType) {
+  if (deviceType === "camera") return "camera";
+  if (deviceType === "pomodoro") return "pomodoro";
+  return deviceType || "other";
+}
+
+function getDisplayDeviceName(device) {
+  if (!device) return "尚未配對";
+
+  const typeLabel = getDeviceTypeLabel(device.device_type);
+  const suffix = `-${device.id}`;
+  const name = device.device_name || typeLabel;
+
+  return name.endsWith(suffix) ? typeLabel : name;
+}
+
 export default function SessionPage() {
   const [devices, setDevices] = useState([]);
   const [isRunning, setIsRunning] = useState(false);
@@ -90,8 +106,7 @@ export default function SessionPage() {
           </div>
           <div className="setting-content">
             <p className="setting-label">{type === "camera" ? "Camera" : "Pomodoros"} 連線狀態</p>
-            <h3 className="device-status-name">{device?.device_name || "尚未配對"}</h3>
-            <p className="device-status-meta">{device ? `ID: ${device.id}` : "找不到對應裝置"}</p>
+            <h3 className="device-status-name">{getDisplayDeviceName(device)}</h3>
           </div>
           <div className="setting-status">
             <span className={`badge ${online ? "badge-green" : "badge-gray"}`}>{online ? "已連線" : "未連線"}</span>

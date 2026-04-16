@@ -50,6 +50,10 @@
     font-size: 13px;
     color: var(--text-secondary);
 }
+.search-status-badge {
+    display: inline-flex;
+    margin-top: 12px;
+}
 .mt-8 { margin-top: 40px; }
 
 /* Devices Grid */
@@ -144,4 +148,45 @@
     transition: all 0.2s ease;
 }
 .btn-pair:hover { background-color: #2563eb; }
+.btn-pair:disabled {
+    cursor: not-allowed;
+    opacity: 0.7;
+}
 .w-full { width: 100%; }
+
+/* 📱 Responsive Adjustments */
+@media (max-width: 1024px) {
+    .device-stats {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 16px;
+    }
+}
+
+@media (max-width: 768px) {
+    .device-stats {
+        grid-template-columns: 1fr;
+    }
+    
+    .devices-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .device-stat-card {
+        padding: 16px;
+    }
+
+    .stat-info h3 {
+        font-size: 24px;
+    }
+
+    .section-title h3 {
+        font-size: 18px;
+    }
+}
+
+/* 🖥️ Large Display Optimization */
+@media (min-width: 1600px) {
+    .devices-grid {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
