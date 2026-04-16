@@ -116,7 +116,7 @@ class PomodoroSerializer(serializers.ModelSerializer):
         3. 原始格式：含 ``time``（float）+ ``change``（整數）→ 直接透傳
         以上均由 ``reverse_clean_history`` 處理。
 
-        忽略的只讀欄位：``stats``、``duration_s``、``end_time``、``action_name``。
+        忽略的只讀欄位：``stats``、``duration``、``end_time``、``action_name``。
 
         Args:
             data (dict[str, Any]): 原始輸入資料。
@@ -168,7 +168,7 @@ class PomodoroSerializer(serializers.ModelSerializer):
         return data
 
     def update(self, instance: Pomodoro, validated_data: dict[str, Any]) -> Pomodoro:
-        """更新番茄鐘紀錄，支援 tags 名稱列表的關聯處理。
+        """更新番茄鐘紀錄，支援 tags 名稱列表的關聯處理，並在完成狀態切換時觸發統計。
 
         Args:
             instance (Pomodoro): 欲更新的番茄鐘實例。
@@ -177,10 +177,20 @@ class PomodoroSerializer(serializers.ModelSerializer):
         Returns:
             Pomodoro: 更新後的番茄鐘實例。
         """
+        was_completed = instance.is_completed
         tag_names = validated_data.pop("tags", None)  # 使用 None 判斷是否有傳入
         instance = super().update(instance, validated_data)
+        
         if tag_names is not None:
             _process_tags(instance, tag_names)
+            
+        # 若狀態從 False 變更為 True，則累加該番茄鐘生涯統計
+        if instance.is_completed and not was_completed:
+            from .services import update_user_stats
+            stats = compute_stats(instance.history or [])
+            # user_id 是 FK attname，直接回傳字串就是 User PK，不需走關聯查詢
+            update_user_stats(instance.user_id, stats["focus_minutes"])  # type: ignore[attr-defined]
+
         return instance
 
 
@@ -244,7 +254,7 @@ class PomodoroCreateSerializer(serializers.ModelSerializer):
         read_only_fields = ["user"]
 
     def create(self, validated_data: dict[str, Any]) -> Pomodoro:
-        """建立番茄鐘紀錄，並處理 tags 關聯。
+        """建立番茄鐘紀錄，並處理 tags 關聯。若直接建立已完成紀錄，則觸發統計。
 
         Args:
             validated_data (dict[str, Any]): 經驗證後的資料。
@@ -255,6 +265,14 @@ class PomodoroCreateSerializer(serializers.ModelSerializer):
         tag_names = validated_data.pop("tags", [])
         pomodoro = Pomodoro.objects.create(**validated_data)
         _process_tags(pomodoro, tag_names)
+        
+        # 若一建立就是完成狀態（如設備補上傳），直接累加生涯統計
+        if pomodoro.is_completed:
+            from .services import update_user_stats
+            stats = compute_stats(pomodoro.history or [])
+            # user_id 是 FK attname，直接回傳字串就是 User PK，不需走關聯查詢
+            update_user_stats(pomodoro.user_id, stats["focus_minutes"])  # type: ignore[attr-defined]
+
         return pomodoro
 
 

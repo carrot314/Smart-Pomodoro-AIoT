@@ -10,7 +10,7 @@
     - start_time: 進入此狀態的時間（ISO 8601，UTC+8）
     - end_time:   離開此狀態的時間（ISO 8601，UTC+8），最後一筆為 null
     - state:      此段期間的狀態名稱（如 "WORK"、"PAUSE"）
-    - duration_s: 持續秒數（最後一筆為 null）
+    - duration:      持續分鐘（最後一筆為 null）
     - action_code:  觸發本次切換的操作代號（唯讀，來自 msg）
     - action_name:  代號說明（唯讀，從代號查表自動生成）
     - note:          用戶備注（可讀寫，來自 msg 代號後的文字）
@@ -67,7 +67,7 @@ def clean_history(raw_history: list[dict[str, Any]]) -> list[dict[str, Any]]:
     1. ``state``：由 ``change[1]``（to_s）映射為狀態名稱（如 "WORK"）
     2. ``start_time``：本筆的 Unix 時間戳轉為 ISO 8601（UTC+8）
     3. ``end_time``：下一筆的 Unix 時間戳轉為 ISO 8601（最後一筆為 null）
-    4. ``duration_s``：end_time - start_time 的秒數（最後一筆為 null）
+    4. ``duration``：end_time - start_time 的分鐘數（最後一筆為 null）
     5. ``action_code``：從 ``msg`` 的 ``[代號]`` 中提取（唯讀）
     6. ``action_name``：從代號查表自動生成（唯讀，不從 msg 讀取文字）
     7. ``note``：``msg`` 代號後的備注文字（前端可修改）
@@ -80,7 +80,7 @@ def clean_history(raw_history: list[dict[str, Any]]) -> list[dict[str, Any]]:
             - start_time (str): 進入此狀態的 ISO 8601 時間
             - end_time (str | None): 離開此狀態的 ISO 8601 時間，最後一筆為 null
             - state (str): 此段的狀態名稱
-            - duration_s (float | None): 持續秒數，最後一筆為 null
+            - duration (float | None): 持續分鐘，最後一筆為 null
             - action_code (int | None): 觸發切換的操作代號（唯讀）
             - action_name (str | None): 代號說明文字（唯讀，查表生成）
             - note (str | None): 用戶備注（可讀寫）
@@ -101,10 +101,10 @@ def clean_history(raw_history: list[dict[str, Any]]) -> list[dict[str, Any]]:
             next_time = raw_history[i + 1]["time"]
             end_dt = datetime.fromtimestamp(next_time, tz=_TZ_TAIPEI)
             end_time: str | None = end_dt.isoformat()
-            duration_s: float | None = round(next_time - entry["time"], 3)
+            duration: float | None = round((next_time - entry["time"]) / 60, 2)
         else:
             end_time = None
-            duration_s = None
+            duration = None
 
         # 解析 msg：代號查表取 action_name，代號後文字為 note
         # note 只存在 msg 的 [code]note 格式裡，無 action_code 則 note=None
@@ -116,7 +116,7 @@ def clean_history(raw_history: list[dict[str, Any]]) -> list[dict[str, Any]]:
                 "start_time": start_time,
                 "end_time": end_time,
                 "state": state,
-                "duration_s": duration_s,
+                "duration": duration,
                 "action_code": action_code,
                 "action_name": action_name,
                 "note": note,
@@ -212,35 +212,34 @@ def reverse_clean_history(cleaned_history: list[dict[str, Any]]) -> list[dict[st
 def compute_stats(raw_history: list[dict[str, Any]]) -> dict[str, Any]:
     """從原始 history 計算儀表板統計指標。
 
-    **時間段模型**：
+    **雙層狀態機架構說明**：
 
-    每筆 history 代表一個「狀態切換事件」，同時定義了一個時間段：
+    番茄鐘使用主狀態機 + 次級狀態機的設計，兩者共用同一個 ``history`` 列表：
 
-    - 時間段起點：``entry[i]["time"]``
-    - 時間段終點：``entry[i+1]["time"]``（最後一筆無終點，時長計 0）
-    - 時間段狀態：``entry[i]["change"][1]``（剛進入的狀態，即 ``to_s``）
+    - **主狀態機** 寫 ``IDLE(0) ↔ WORK(2) ↔ PAUSE(1)`` 的轉換事件。
+      ``to_s == WORK(2)`` 只代表「進入工作大狀態」，其時間段通常極短（接近 0），不計為專注。
+    - **次級狀態機** 在 WORK 期間寫 ``LEARNING(21) ↔ REST(22)`` 的轉換事件。
+      ``to_s == LEARNING(21)`` 才是真正的倒計時專注段。
 
-    以 ``to_s == WORK`` 的時間段累計即為專注時長，
-    ``PAUSE`` / ``IDLE`` 等其餘狀態的時間段自然不計入，無需額外追蹤。
+    範例（change 序列）::
 
-    範例::
-
-        # [0→2] IDLE→WORK  at 1000  → WORK 段，持續到 1060 = 60s
-        # [2→1] WORK→PAUSE at 1060  → PAUSE 段，持續到 1100 = 40s（不算）
-        # [1→2] PAUSE→WORK at 1100  → WORK 段，持續到 1160 = 60s
-        # [2→0] WORK→IDLE  at 1160  → IDLE  段，無下一筆（不算）
-        # focus_seconds = 60 + 60 = 120
+        [0→2]   主機：啟動，進入 WORK（時長接近 0）
+        [2→22]  次機：進入第一段 REST（短休息，不計入）
+        [22→21] 次機：進入 LEARNING（25 min）← 計入專注
+        [21→22] 次機：進入 REST（5 min，不計入）
+        [22→21] 次機：進入 LEARNING（25 min）← 計入專注
+        [21→0]  主機：正常結束
 
     Args:
         raw_history (list[dict[str, Any]]): 原始歷史記錄列表。
 
     Returns:
         dict[str, Any]: 包含以下欄位：
-            - focus_seconds (float): 總專注秒數（所有 WORK 狀態時間段的累計）
+            - focus_minutes (float): 總專注分鐘（所有 LEARNING(21) 段的累計）
             - ai_pause_count (int): AI 自動暫停次數（代號 201=NOFACE、202=SLEEP）
             - user_pause_count (int): 用戶手動暫停次數（代號 102=USER_PAUSE）
     """
-    focus_seconds = 0.0
+    focus_minutes = 0.0
     ai_pause_count = 0
     user_pause_count = 0
 
@@ -255,9 +254,13 @@ def compute_stats(raw_history: list[dict[str, Any]]) -> dict[str, Any]:
             else 0.0
         )
 
-        # 本段處於 WORK 狀態：累計專注時間
-        if to_s == PomodoroState.WORK:
-            focus_seconds += segment_duration
+        # 專注段判斷：
+        #   - LEARNING(21)：次級狀態機的專注計時段（雙層模式的正常情況）
+        #   - WORK(2)：主狀態機的工作段（純手動 PAUSE/RESUME 模式下無次機，
+        #              此時 [0→2] 到 [2→1] 之間才是真正的專注段）
+        #   兩者同時計算，雙層模式下 WORK(2) 段通常極短（接近 0），不影響統計
+        if to_s in (PomodoroState.LEARNING, PomodoroState.WORK):
+            focus_minutes += segment_duration / 60
 
         # 依操作代號分類事件（暫停類型統計）
         # 只讀取代號數字，不依賴 msg 文字
@@ -270,7 +273,7 @@ def compute_stats(raw_history: list[dict[str, Any]]) -> dict[str, Any]:
                 user_pause_count += 1
 
     return {
-        "focus_seconds": round(focus_seconds, 3),
+        "focus_minutes": round(focus_minutes, 2),
         "ai_pause_count": ai_pause_count,
         "user_pause_count": user_pause_count,
     }

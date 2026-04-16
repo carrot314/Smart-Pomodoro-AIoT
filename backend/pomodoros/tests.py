@@ -453,12 +453,16 @@ class CleanHistoryTest(_AuthenticatedTestBase):
         ]
 
     def test_clean_history_basic_structure(self) -> None:
-        """清洗後每筆應包含 start_time、end_time、state、duration_s、action_code、action_name、note。"""
+        """清洗後每筆應包含 start_time、end_time、state、duration 以及 action 等欄位。"""
         from pomodoros.history_utils import clean_history
         result = clean_history(self.raw_history)
         self.assertEqual(len(result), 4)
         for entry in result:
-            for key in ("start_time", "end_time", "state", "duration_s", "action_code", "action_name", "note"):
+            required_keys = (
+                "start_time", "end_time", "state", "duration",
+                "action_code", "action_name", "note"
+            )
+            for key in required_keys:
                 self.assertIn(key, entry, f"缺少欄位: {key}")
 
     def test_clean_history_state_is_string(self) -> None:
@@ -474,14 +478,14 @@ class CleanHistoryTest(_AuthenticatedTestBase):
         self.assertIn("+08:00", result[0]["start_time"])
 
     def test_clean_history_end_time_and_duration(self) -> None:
-        """前三筆 end_time 不為 None 且 duration_s > 0，最後一筆均為 None。"""
+        """前三筆 end_time 不為 None 且 duration > 0，最後一筆均為 None。"""
         from pomodoros.history_utils import clean_history
         result = clean_history(self.raw_history)
         for entry in result[:-1]:
             self.assertIsNotNone(entry["end_time"])
-            self.assertGreater(entry["duration_s"], 0)
+            self.assertGreater(entry["duration"], 0)
         self.assertIsNone(result[-1]["end_time"])
-        self.assertIsNone(result[-1]["duration_s"])
+        self.assertIsNone(result[-1]["duration"])
 
     def test_clean_history_action_code_from_table(self) -> None:
         """第二筆 [102]，action_code=102，action_name 應從查表生成而非讀 msg。"""
@@ -513,8 +517,8 @@ class CleanHistoryTest(_AuthenticatedTestBase):
 class ComputeStatsTest(_AuthenticatedTestBase):
     """測試 compute_stats 統計指標計算函式"""
 
-    def test_focus_seconds(self) -> None:
-        """focus_seconds 應累計兩段 WORK 狀態共 120 秒。"""
+    def test_focus_minutes(self) -> None:
+        """focus_minutes 應累計兩段 WORK 狀態共 2 分鐘。"""
         from pomodoros.history_utils import compute_stats
         raw = [
             {"time": 1000.0, "change": [0, 2], "msg": None},
@@ -522,7 +526,7 @@ class ComputeStatsTest(_AuthenticatedTestBase):
             {"time": 1100.0, "change": [1, 2], "msg": "[204]AI偵測使用者回來自動恢復"},
             {"time": 1160.0, "change": [2, 0], "msg": "[101]用戶主動停止"},
         ]
-        self.assertAlmostEqual(compute_stats(raw)["focus_seconds"], 120.0, places=2)
+        self.assertAlmostEqual(compute_stats(raw)["focus_minutes"], 2.0, places=2)
 
     def test_ai_pause_count(self) -> None:
         """NOFACE(201) 與 SLEEP(202) 各一次，ai_pause_count 應為 2。"""
@@ -552,7 +556,7 @@ class ComputeStatsTest(_AuthenticatedTestBase):
         """空 history 應回傳全零統計。"""
         from pomodoros.history_utils import compute_stats
         stats = compute_stats([])
-        self.assertEqual(stats["focus_seconds"], 0.0)
+        self.assertEqual(stats["focus_minutes"], 0.0)
         self.assertEqual(stats["ai_pause_count"], 0)
         self.assertEqual(stats["user_pause_count"], 0)
 
@@ -602,7 +606,7 @@ class PomodoroSerializerRepresentationTest(_AuthenticatedTestBase):
         """API 回傳應含 stats 區塊。"""
         data = self._detail()
         self.assertIn("stats", data)
-        for key in ("focus_seconds", "ai_pause_count", "user_pause_count"):
+        for key in ("focus_minutes", "ai_pause_count", "user_pause_count"):
             self.assertIn(key, data["stats"])
 
     def test_action_code_parsed(self) -> None:
@@ -622,9 +626,9 @@ class PomodoroSerializerRepresentationTest(_AuthenticatedTestBase):
         self.assertEqual(data["end_reason"], "IN_PROGRESS")
 
     def test_last_duration_is_null(self) -> None:
-        """history 最後一筆的 duration_s 應為 null。"""
+        """history 最後一筆的 duration 應為 null。"""
         data = self._detail()
-        self.assertIsNone(data["history"][-1]["duration_s"])
+        self.assertIsNone(data["history"][-1]["duration"])
 
     def test_end_reason_default_on_create(self) -> None:
         """新建 Pomodoro 的 end_reason 預設應為 'IN_PROGRESS'。"""
