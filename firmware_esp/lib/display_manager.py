@@ -443,6 +443,52 @@ class DisplayManager:
             
         self._d.blit(fb, x, y)
 
+    def draw_round_rect(self, x, y, w, h, r, c=1):
+        """繪製圓角矩形 (不填滿)"""
+        if r <= 0:
+            self._d.rect(x, y, w, h, c)
+            return
+        self._d.hline(x + r, y, w - 2 * r, c)
+        self._d.hline(x + r, y + h - 1, w - 2 * r, c)
+        self._d.vline(x, y + r, h - 2 * r, c)
+        self._d.vline(x + w - 1, y + r, h - 2 * r, c)
+        self._draw_circle_helper(x + r, y + r, r, 1, c)
+        self._draw_circle_helper(x + w - r - 1, y + r, r, 2, c)
+        self._draw_circle_helper(x + w - r - 1, y + h - r - 1, r, 4, c)
+        self._draw_circle_helper(x + r, y + h - r - 1, r, 8, c)
+
+    def draw_fill_round_rect(self, x, y, w, h, r, c=1):
+        """繪製填滿的圓角矩形 (遮罩用)"""
+        self._d.fill_rect(x + r, y, w - 2 * r, h, c)
+        self._fill_circle_helper(x + r, y + r, r, 1, h - 2 * r - 1, c)
+        self._fill_circle_helper(x + w - r - 1, y + r, r, 2, h - 2 * r - 1, c)
+
+    def _draw_circle_helper(self, x0, y0, r, corner, c):
+        f, ddF_x, ddF_y, x, y = 1 - r, 1, -2 * r, 0, r
+        while x < y:
+            if f >= 0: y, ddF_y, f = y - 1, ddF_y + 2, f + ddF_y + 2
+            x, ddF_x, f = x + 1, ddF_x + 2, f + ddF_x
+            if corner & 0x1:
+                self._d.pixel(x0 - y, y0 - x, c); self._d.pixel(x0 - x, y0 - y, c)
+            if corner & 0x2:
+                self._d.pixel(x0 + x, y0 - y, c); self._d.pixel(x0 + y, y0 - x, c)
+            if corner & 0x4:
+                self._d.pixel(x0 + x, y0 + y, c); self._d.pixel(x0 + y, y0 + x, c)
+            if corner & 0x8:
+                self._d.pixel(x0 - x, y0 + y, c); self._d.pixel(x0 - y, y0 + x, c)
+
+    def _fill_circle_helper(self, x0, y0, r, corner, delta, c):
+        f, ddF_x, ddF_y, x, y = 1 - r, 1, -2 * r, 0, r
+        while x < y:
+            if f >= 0: y, ddF_y, f = y - 1, ddF_y + 2, f + ddF_y + 2
+            x, ddF_x, f = x + 1, ddF_x + 2, f + ddF_x
+            if corner & 0x1:
+                self._d.vline(x0 - x, y0 - y, 2 * y + 1 + delta, c)
+                self._d.vline(x0 - y, y0 - x, 2 * x + 1 + delta, c)
+            if corner & 0x2:
+                self._d.vline(x0 + x, y0 - y, 2 * y + 1 + delta, c)
+                self._d.vline(x0 + y, y0 - x, 2 * x + 1 + delta, c)
+
     # ─────────────────────────────────────────
     #  進度條
     # ─────────────────────────────────────────

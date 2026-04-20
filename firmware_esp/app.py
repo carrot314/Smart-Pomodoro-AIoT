@@ -366,30 +366,41 @@ class AppManager:
                 dm.draw_status_bar(w_con, s_con, cached_time_str, bat_pct,
                                    wifi_connecting=w_ing, ws_connecting=s_ing)
 
-                # ── 藍色主內容區（row 16-63）：選單 ──
+                # ── 藍色主內容區（row 16-63）：卡片式選單 ──
                 apps = self.all_apps_list
                 app_count = len(apps)
                 if app_count:
-                    # HACK: all_apps_list 存放的是類別（Class）或實例。
-                    # 類別屬性 name / icon 在兩者上都可直接讀取，不需牽判斷。
-                    app = apps[self.menu_index]
+                    # 1. 計算索引
+                    curr_idx = self.menu_index
+                    prev_idx = (curr_idx - 1) % app_count
+                    next_idx = (curr_idx + 1) % app_count
+                    
+                    curr_app = apps[curr_idx]
+                    prev_app = apps[prev_idx]
+                    next_app = apps[next_idx]
 
-                    # 圖標：16x16，藍色區頂部置中 (y=18)
-                    dm.draw_icon(app.icon, 56, 18)
+                    # 2. 繪製兩側縮小圖標 (16x16)
+                    # 左側露出約 1/2，位置偏中
+                    dm.draw_icon(prev_app.icon_small if hasattr(prev_app, "icon_small") else prev_app.icon, 14, 28)
+                    # 右側露出約 1/2
+                    dm.draw_icon(next_app.icon_small if hasattr(next_app, "icon_small") else next_app.icon, 98, 28)
 
-                    # App 名稱：置中，圖標下方 (y=38)
-                    dm.draw_text_centered(app.name, 38)
+                    # 3. 繪製中央卡片遮罩與邊框 (36x36 圓角框)
+                    card_x, card_y, card_size = 46, 18, 36
+                    # 黑色填滿圓角矩形，產生「擋住」後層的效果
+                    dm.draw_fill_round_rect(card_x, card_y, card_size, card_size, 4, 0)
+                    # 白色圓角邊框
+                    dm.draw_round_rect(card_x, card_y, card_size, card_size, 4, 1)
 
-                    # 頁碼與導航箭頭 (y=54，位於藍色區底部)
-                    # 只有在狀態改變時才重新格式化字串，並避免用 tuple 等物件包裝狀態
-                    if self.menu_index != last_menu_index or app_count != last_app_count:
-                        cached_page_str = f"{self.menu_index + 1}/{app_count}"
-                        last_menu_index = self.menu_index
-                        last_app_count = app_count
-                        
-                    dm.draw_text("<", 2, 54)
-                    dm.draw_text_centered(cached_page_str, 54)
-                    dm.draw_text(">", 118, 54)
+                    # 4. 繪製中央主圖標 (24x24)
+                    # 若 App 尚未升級 24x24，則暫時繪製 16x16 並居中
+                    if hasattr(curr_app, "icon") and len(curr_app.icon) > 32:
+                        dm.draw_icon(curr_app.icon, 52, 24, 24, 24)
+                    else:
+                        dm.draw_icon(curr_app.icon, 56, 28, 16, 16)
+
+                    # 5. 繪製 App 名稱 (取代原先的 n/m)
+                    dm.draw_text_centered(curr_app.name, 56)
 
                 dm.commit()
             
