@@ -5,7 +5,7 @@ import DashboardPage from "./pages/DashboardPage.jsx";
 import DevicesPage from "./pages/DevicesPage.jsx";
 import HistoryPage from "./pages/HistoryPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
-import ReportPage from "./pages/ReportPage.jsx";
+
 import SessionPage from "./pages/SessionPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 
@@ -22,7 +22,7 @@ export default function App() {
           <Route path="/devices" element={<DevicesPage />} />
           <Route path="/pairing" element={<DevicesPage />} />
           <Route path="/history" element={<HistoryPage />} />
-          <Route path="/report" element={<ReportPage />} />
+
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
