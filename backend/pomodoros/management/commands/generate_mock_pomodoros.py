@@ -40,6 +40,93 @@ class Command(BaseCommand):
             help="在生成前清除該使用者的所有現有番茄鐘資料",
         )
 
+    def _generate_cycle_history(self, start_time: datetime):
+        """驅動 PomodoroTimer 核心套件，以事件驅動模式產生仿真歷史紀錄。
+
+        採用「跳時間」而非「逐分輪詢」：
+        - 每段從 context["trigger_time"] 直接取得自然結束點
+        - 學習段以低機率（約 25%）在隨機時間點插入單次 AI / 手動暫停事件
+        - 休息段通常不中斷，確保資料密度接近真實使用者行為
+
+        Args:
+            start_time (datetime): 番茄鐘模擬的起始時間（含時區）。
+
+        Returns:
+            tuple[list[dict], datetime]: (history 列表, 結束時間)
+        """
+        from unittest.mock import patch
+
+        from pomodoro import PomodoroState, PomodoroSignal, PomodoroTimer
+
+        target_count = random.randint(1, 4)
+        mock_ts = {"ts": start_time.timestamp()}
+
+        def mock_time() -> float:
+            return mock_ts["ts"]
+
+        with patch("time.time", mock_time):
+            timer = PomodoroTimer(context={
+                "target_count": target_count,
+                "learning_t": 25,
+                "short_rest_t": 5,
+                "long_rest_t": 15,
+                "long_rest_interval": 4,
+            })
+            timer.start()
+
+            while timer.state != PomodoroState.IDLE:
+                trigger_time = timer.context.get("trigger_time")
+                segment_end = trigger_time if trigger_time else mock_ts["ts"] + 60
+
+                is_learning = (
+                    timer.state == PomodoroState.WORK
+                    and timer.session.state == PomodoroState.LEARNING
+                )
+
+                # 學習段才可能插入中斷（約 25% 機率、每段最多 1 次）
+                if is_learning and random.random() < 0.25:
+                    segment_len = segment_end - mock_ts["ts"]
+                    # 中斷時間點落在段內的 10%~80% 處，確保前後都有足夠時間
+                    pause_at = mock_ts["ts"] + segment_len * random.uniform(0.1, 0.8)
+
+                    # 跳到中斷點
+                    mock_ts["ts"] = pause_at
+                    pause_reasons = [
+                        (201, "AI偵測不到人臉自動暫停"),
+                        (202, "AI偵測閉眼睡覺自動暫停"),
+                        (102, "按下暫停按鈕"),
+                    ]
+                    code, msg = random.choice(pause_reasons)
+                    timer.update(
+                        signal=PomodoroSignal.INTERRUPT,
+                        msg=f"[{code}]{msg}",
+                        timestamp=mock_ts["ts"],
+                    )
+
+                    # 暫停持續 1~10 分鐘
+                    pause_duration = random.randint(60, 600)
+                    mock_ts["ts"] += pause_duration
+
+                    if code in (201, 202):
+                        resume_msg = "[204]AI偵測人員回來自動恢復"
+                    else:
+                        resume_msg = "[103]按下繼續按鈕"
+                    timer.update(
+                        signal=PomodoroSignal.START,
+                        msg=resume_msg,
+                        timestamp=mock_ts["ts"],
+                    )
+                    # 更新結束點（暫停後 trigger_time 不變，但我們需要等到當前 trigger_time）
+                    trigger_time = timer.context.get("trigger_time")
+                    segment_end = trigger_time if trigger_time else mock_ts["ts"] + 60
+
+                # 跳到此段自然結束點，觸發 timer 內部的 NEXT 轉換
+                mock_ts["ts"] = segment_end
+                timer.update(timestamp=mock_ts["ts"])
+
+        return timer.context["history"], datetime.fromtimestamp(mock_ts["ts"], tz=start_time.tzinfo)
+
+
     def handle(self, *args, **options):
         user_identifier = options["user"]
         days_back = options["days"]
@@ -82,18 +169,8 @@ class Command(BaseCommand):
                 
                 start_time = current_time
                 
-                # 模擬番茄鐘執行: 25 分鐘
-                focus_minutes = 25
-                end_time = start_time + timedelta(minutes=focus_minutes)
-                
-                # 構建假歷史
-                # 此處模擬正常的雙層狀態機會產生的歷史紀錄
-                raw_history = [
-                    {"time": start_time.timestamp(), "change": [0, 2], "msg": None}, # IDLE -> WORK
-                    {"time": start_time.timestamp(), "change": [2, 21], "msg": None}, # WORK -> LEARNING
-                    {"time": end_time.timestamp(), "change": [21, 22], "msg": None}, # LEARNING -> REST
-                    {"time": end_time.timestamp(), "change": [22, 0], "msg": "[104]已完成目標循環次數"}, # REST -> IDLE (或正常結束)
-                ]
+                # 取得真實循環產生的假歷史
+                raw_history, end_time = self._generate_cycle_history(start_time)
                 
                 p = Pomodoro.objects.create(
                     user=user,
@@ -108,7 +185,7 @@ class Command(BaseCommand):
                 )
                 
                 # 自動更新指針
-                current_time = end_time + timedelta(minutes=5) # 加上休息時間
+                current_time = end_time + timedelta(minutes=random.randint(5, 30)) # 加上額外休息閒置時間
                 created_count += 1
                 
         self.stdout.write(self.style.SUCCESS(f"成功產生 {created_count} 筆假番茄鐘。"))
