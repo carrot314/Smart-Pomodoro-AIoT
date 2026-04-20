@@ -88,17 +88,17 @@ class WsApp(BaseApp):
             self._local_bg_task = None  # 放棄所有權，任務繼續运行
 
     def handle_input(self, button_id: int, is_long_press: bool = False) -> None:
-        """Pin 13 短按切換連線狀態。
+        """Pin 17 短按切換連線狀態。
 
         IDLE       → 開始連線 (STATE_CONNECTING)
         CONNECTING → 取消連線 (STATE_IDLE)
         CONNECTED  → 斷開連線 (STATE_IDLE)
 
         Args:
-            button_id (int): 按鍵 ID　13=Next, 4=Select
+            button_id (int): 按鍵 ID　16=Left, 17=Right
             is_long_press (bool): 是否為長按
         """
-        if button_id != 13 or is_long_press:
+        if button_id != 17 or is_long_press:
             return
         
         if self._state == self.STATE_IDLE:
@@ -444,9 +444,9 @@ class WsApp(BaseApp):
         """前台 UI 渲染循環（三態顯示）
 
         狀態即畫面：
-          STATE_IDLE       → 提示使用者按 [N] 開始連線
-          STATE_CONNECTING → 顯示正在嘗試中，[N] 可取消
-          STATE_CONNECTED  → 顯示已連線，[N] 可斷開
+          STATE_IDLE       → 提示使用者按 [R] 開始連線
+          STATE_CONNECTING → 顯示正在嘗試中，[R] 可取消
+          STATE_CONNECTED  → 顯示已連線，[R] 可斷開
 
         雙色 OLED 佈局：
           - 黃色區 (0-15) : 標題 "WebSocket"
@@ -462,20 +462,20 @@ class WsApp(BaseApp):
             if state == self.STATE_IDLE:
                 # 等待確認畫面
                 dm.draw_text_centered("- OFFLINE -", 22)
-                dm.draw_text_centered("Press [N] to", 36)
+                dm.draw_text_centered("Press [R] to", 36)
                 dm.draw_text_centered("connect", 46)
 
             elif state == self.STATE_CONNECTING:
                 # 連線中畫面
                 dm.draw_text_centered("Connecting...", 22)
                 dm.draw_text_centered(self.server_url[-10:] if self.server_url else "", 36)
-                dm.draw_text_centered("[N] Cancel", 54)
+                dm.draw_text_centered("[R] Cancel", 54)
 
             else:  # STATE_CONNECTED
                 # 已連線畫面
                 dm.draw_banner("  ONLINE  ", 20)
                 dm.draw_text_centered(f"Sync: {self.last_sync_time}", 38)
-                dm.draw_text_centered("[N] Disconnect", 54)
+                dm.draw_text_centered("[R] Disconnect", 54)
 
             dm.commit()
             await asyncio.sleep(1)

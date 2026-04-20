@@ -137,6 +137,6 @@ class WifiApp(BaseApp):
             await asyncio.sleep(1)
 
     def handle_input(self, button_id, is_long_press=False):
-        if button_id == 4 and not is_long_press:
+        if button_id == 17 and not is_long_press:
             self.log("Manual Reset Triggered")
             self.wlan.disconnect()

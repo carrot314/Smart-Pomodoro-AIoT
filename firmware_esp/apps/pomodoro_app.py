@@ -156,11 +156,11 @@ class PomodoroApp(BaseApp):
         """處理按鍵事件
 
         Args:
-            button_id (int): 按鍵 ID（13=Next, 4=Select）
+            button_id (int): 按鍵 ID（16=Left, 17=Right）
             is_long_press (bool): 是否為長按
         """
         if is_long_press:
-            if button_id == 13:
+            if button_id == 17:
                 self.log("Resetting Pomodoro timer.")
                 # 如果從運行中重置，需要通知後端停止 AI
                 if self.timer.state != PomodoroState.IDLE:
@@ -170,7 +170,7 @@ class PomodoroApp(BaseApp):
 
         self.log(f"Input received: Pin {button_id}")
 
-        if button_id == 4:  # Select: 切換 暫停/開始
+        if button_id == 17:  # Right 短按: 切換 暫停/開始
             if self.timer.state == PomodoroState.PAUSE:
                 self.log("Resuming session.")
                 self.timer.update(signal=PomodoroSignal.START, msg="用戶繼續番茄鐘")
@@ -181,7 +181,7 @@ class PomodoroApp(BaseApp):
                 self.timer.start()
                 self._notify_pomo_state("start")  # 從硬體啟動番茄鐘，通知後端啟用 AI
 
-        elif button_id == 13:  # Next: 跳過當前階段
+        elif button_id == 17:  # Next: 跳過當前階段
             if self.timer.state == PomodoroState.WORK:
                 snap = self.timer.now()
                 if snap.get("sub_state") == PomodoroState.REST:

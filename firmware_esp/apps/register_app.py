@@ -243,12 +243,12 @@ class RegisterApp(BaseApp):
                     # 訊息截斷（最多 16 字對應 128px）
                     msg = self._status_msg[:16]
                     dm.draw_text_centered(msg, 36)
-                    dm.draw_text_centered("[SEL] Cancel", 54)
+                    dm.draw_text_centered("[R] Cancel", 54)
                 else:
                     # 閒置：狀態訊息 + 啟動提示
                     msg = self._status_msg[:16]
                     dm.draw_text_centered(msg, 26)
-                    dm.draw_text_centered("[SEL] Start", 46)
+                    dm.draw_text_centered("[R] Start", 46)
 
                 dm.commit()
             await asyncio.sleep_ms(300)
@@ -257,11 +257,11 @@ class RegisterApp(BaseApp):
         """處理按鍵事件
 
         Args:
-            button_id (int): 按鍵 ID（13=Next, 4=Select）。
+            button_id (int): 按鍵 ID（16=Left, 17=Right）。
             is_long_press (bool): 是否為長按。
         """
-        # 短按 Select（Pin 13）：啟動或取消配對流程
-        if button_id == 13 and not is_long_press:
+        # 短按 Right（Pin 17）：啟動或取消配對流程
+        if button_id == 17 and not is_long_press:
             if not self._is_running:
                 if self._is_already_registered():
                     self._status_msg = "Already registered"

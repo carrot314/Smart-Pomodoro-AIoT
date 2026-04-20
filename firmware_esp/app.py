@@ -36,8 +36,8 @@ class AppManager:
             print("[SYS] Display init failed:", e)
             self.display = None
 
-        self.btn_next = machine.Pin(13, machine.Pin.IN, machine.Pin.PULL_UP)
-        self.btn_select = machine.Pin(4, machine.Pin.IN, machine.Pin.PULL_UP)
+        self.btn_left = machine.Pin(16, machine.Pin.IN, machine.Pin.PULL_UP)
+        self.btn_right = machine.Pin(17, machine.Pin.IN, machine.Pin.PULL_UP)
 
         # LOLIN D32 電量 ADC：GPIO 35，板載 100k/100k 分壓器
         # 電池電壓 ÷ 2 後輸入 ADC，需 ATTN_11DB 以支援最高 ~3.3V 輸入範圍
@@ -239,19 +239,23 @@ class AppManager:
         """統一分發按鍵事件"""
         self.log(f"Event: Pin {pin_id}, Long: {is_long_press}")
         
-        # 1. 系統級攔截：腳位 4 長按退出 App
-        if pin_id == 4 and is_long_press and not self.in_menu:
+        # 1. 系統級攔截：腳位 16 (左按鈕) 長按退出 App
+        if pin_id == 16 and is_long_press and not self.in_menu:
             self.log("System: Exit App triggered")
             await self.exit_to_menu()
             return
 
         # 2. 菜單模式邏輯
         if self.in_menu:
-            if not is_long_press:  # 菜單目前僅響應短按
-                if pin_id == 13:   # Next
+            if not is_long_press:  # 菜單短按
+                if pin_id == 16:   # Left (向左選擇)
+                    if self.all_apps_list:
+                        self.menu_index = (self.menu_index - 1) % len(self.all_apps_list)
+                elif pin_id == 17:  # Right (向右選擇)
                     if self.all_apps_list:
                         self.menu_index = (self.menu_index + 1) % len(self.all_apps_list)
-                elif pin_id == 4:  # Select
+            else:  # 菜單長按
+                if pin_id == 17:   # Right (長按進入)
                     if self.all_apps_list:
                         await self.launch_app(self.all_apps_list[self.menu_index])
             return
@@ -263,12 +267,12 @@ class AppManager:
     async def input_monitor(self):
         """精確的按鍵監控 (支持多引腳長短按偵測)"""
         DEBOUNCE_MS = 50
-        LONG_PRESS_MS = 3000
+        LONG_PRESS_MS = 1000
         
         # 配置要監控的引腳
         monitored_pins_list = (
-            (13, self.btn_next),
-            (4, self.btn_select)
+            (16, self.btn_left),
+            (17, self.btn_right)
         )
         
         # 狀態字典: { pin_id: { "start_time": 0, "active": False, "long_triggered": False } }
