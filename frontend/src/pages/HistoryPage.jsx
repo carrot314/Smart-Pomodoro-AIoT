@@ -67,17 +67,45 @@ export default function HistoryPage() {
 
       <section className="chart-section card">
         <div className="chart-header">
-          <h3>Session 紀錄</h3>
-          <p>資料來源：後端 `/pomodoros/`</p>
+          <h3>歷史紀錄</h3>
         </div>
         <div className="react-session-list">
           {sessions.length === 0 && <p className="react-empty-state">目前沒有番茄鐘紀錄</p>}
-          {sessions.map((session) => (
-            <div className="react-session-item" key={session.id}>
-              <strong>{session.summary || "番茄鐘紀錄"}</strong>
-              <span>{session.start_time ? new Date(session.start_time).toLocaleString() : `#${session.id}`}</span>
-            </div>
-          ))}
+          {sessions.map((session) => {
+            const durationArr = sessionDurationSeconds(session);
+            const hours = Math.floor(durationArr / 3600);
+            const minutes = Math.floor((durationArr % 3600) / 60);
+            const seconds = durationArr % 60;
+            
+            return (
+              <div className="react-session-item" key={session.id}>
+                <div className="session-main-info">
+                  <span className={`status-badge ${session.is_completed ? "completed" : "interrupted"}`}>
+                    {session.is_completed ? "已完成" : "未完成"}
+                  </span>
+                  <strong>{session.summary || "番茄鐘專注"}</strong>
+                  <div className="session-tags">
+                    {session.tags && session.tags.map(tag => (
+                      <span key={tag.id} className="tag-pill">{tag.name}</span>
+                    ))}
+                  </div>
+                </div>
+                <div className="session-time-info">
+                  <div className="session-duration">
+                    {hours > 0 && `${hours}h `}{minutes}m {seconds}s
+                  </div>
+                  <div className="session-timestamp">
+                    {session.start_time ? new Date(session.start_time).toLocaleString("zh-TW", {
+                      month: "short",
+                      day: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit"
+                    }) : "未知時間"}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       </section>
     </>

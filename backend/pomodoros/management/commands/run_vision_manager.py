@@ -72,7 +72,9 @@ class Command(BaseCommand):
             if current_task and not current_task.done():
                 current_task.cancel()
 
-        loop.add_signal_handler(signal.SIGTERM, _handle_sigterm)
+        # Windows 不支援在 asyncio loop 中監聽 SIGTERM
+        if hasattr(signal, "SIGTERM") and os.name != "nt":
+            loop.add_signal_handler(signal.SIGTERM, _handle_sigterm)
 
         manager_channel_name = await channel_layer.new_channel()
         await channel_layer.group_add("vision_manager_events", manager_channel_name)
