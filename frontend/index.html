@@ -1,81 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-TW">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Smart Pomodoro - 登入 / 註冊</title>
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Font Awesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="./styles/index.css">
-    <link rel="stylesheet" href="./styles/auth.css">
-</head>
-<body>
-    <main class="auth-page">
-        <section class="auth-intro">
-            <div class="logo-icon auth-logo"><i class="fa-solid fa-stopwatch"></i></div>
-            <p class="auth-kicker">Smart Pomodoro AIoT</p>
-            <h1>開始今天的專注節奏</h1>
-            <p>登入後同步番茄鐘、IoT 裝置與專注紀錄。</p>
-            <a class="auth-link-button" href="dashboard.html">
-                <i class="fa-solid fa-border-all"></i>
-                前往儀表板
-            </a>
-        </section>
-
-        <section class="auth-forms" aria-label="登入、註冊與忘記密碼">
-            <form class="auth-form" id="login" action="dashboard.html">
-                <div class="auth-form-header">
-                    <h2>登入</h2>
-                    <p>使用既有帳號回到工作台。</p>
-                </div>
-                <label>
-                    Email
-                    <input type="email" name="email" placeholder="name@example.com" autocomplete="email" required>
-                </label>
-                <label>
-                    密碼
-                    <input type="password" name="password" placeholder="輸入密碼" autocomplete="current-password" required>
-                </label>
-                <a class="forgot-password-link" href="#forgot-password">忘記密碼？</a>
-                <button class="btn-primary auth-submit" type="submit">登入</button>
-            </form>
-
-            <form class="auth-form" id="register" action="dashboard.html">
-                <div class="auth-form-header">
-                    <h2>註冊</h2>
-                    <p>建立帳號後開始管理專注資料。</p>
-                </div>
-                <label>
-                    使用者名稱
-                    <input type="text" name="name" placeholder="王小明" autocomplete="name" required>
-                </label>
-                <label>
-                    Email
-                    <input type="email" name="email" placeholder="name@example.com" autocomplete="email" required>
-                </label>
-                <label>
-                    密碼
-                    <input type="password" name="password" placeholder="至少 8 個字元" autocomplete="new-password" minlength="8" required>
-                </label>
-                <button class="btn-primary auth-submit" type="submit">建立帳號</button>
-            </form>
-
-            <form class="auth-form auth-form-wide" id="forgot-password" action="index.html">
-                <div class="auth-form-header">
-                    <h2>忘記密碼</h2>
-                    <p>輸入註冊 Email，系統會寄送重設密碼連結。</p>
-                </div>
-                <label>
-                    Email
-                    <input type="email" name="reset-email" placeholder="name@example.com" autocomplete="email" required>
-                </label>
-                <button class="btn-primary auth-submit" type="submit">寄送重設連結</button>
-            </form>
-        </section>
-    </main>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Smart Pomodoro AIoT</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
 </html>

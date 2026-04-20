@@ -1,0 +1,22 @@
+{
+  "wifi": {
+    "ssid": "Web 406",
+    "password": "1qaz@wsx"
+  },
+  "server": {
+    "url": "192.168.50.51",
+    "port": 8080,
+    "timeout": 5
+  },
+  "info": {
+    "type": "pomodoro",
+    "key": ""
+  },
+  "boot": {
+    "debug": true,
+    "background_apps": [
+      "wifi_app",
+      "ws_app"
+    ]
+  }
+}

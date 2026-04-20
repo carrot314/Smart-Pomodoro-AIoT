@@ -1,6 +1,10 @@
-document.addEventListener('DOMContentLoaded', () => {
+/**
+ * history.js - 處理歷史紀錄統計與圖表
+ * 已對接後端 API: /pomodoros/
+ */
 
-    // 0) Top Stats（依今日/本週/本月，00:00 / 週一 / 1號 歸零後重算）
+document.addEventListener('DOMContentLoaded', async () => {
+
     const totalFocusEl = document.getElementById('history-total-focus');
     const totalPomodorosEl = document.getElementById('history-total-pomodoros');
     const averageFocusEl = document.getElementById('history-average-focus');
@@ -10,27 +14,50 @@ document.addEventListener('DOMContentLoaded', () => {
     const btnWeek = document.getElementById('history-range-week');
     const btnMonth = document.getElementById('history-range-month');
 
+    let sessions = [];
+    let statsByDate = {}; // { "toDateString": { seconds, count } }
+
     const RANGE_KEYS = {
         today: 'today',
         week: 'week',
         month: 'month'
     };
 
+    // 1. 獲取資料
+    async function fetchData() {
+        if (!window.apiFetch) return;
+        try {
+            const data = await window.apiFetch('/pomodoros/');
+            sessions = data.results || data || [];
+            
+            // 重置統計
+            statsByDate = {};
+            sessions.forEach(s => {
+                const date = new Date(s.start_time || s.created_at).toDateString();
+                const duration = s.duration || 0;
+                if (!statsByDate[date]) statsByDate[date] = { seconds: 0, count: 0 };
+                statsByDate[date].seconds += duration;
+                statsByDate[date].count += 1; // 假設每筆紀錄為一個番茄鐘
+            });
+        } catch (e) {
+            console.error("獲取歷史紀錄失敗", e);
+        }
+    }
+
     function setActiveRange(range) {
         const map = { today: btnToday, week: btnWeek, month: btnMonth };
         Object.keys(map).forEach((k) => {
             const el = map[k];
             if (!el) return;
-            if (k === range) el.classList.add('active');
-            else el.classList.remove('active');
+            el.classList.toggle('active', k === range);
         });
     }
 
     function getWeekStart(date) {
         const d = new Date(date);
         d.setHours(0, 0, 0, 0);
-        const day = d.getDay(); // 0=週日,1=週一,...,6=週六
-        const diff = (day === 0 ? -6 : 1 - day); // 回推到週一
+        const day = d.getDay();
+        const diff = (day === 0 ? -6 : 1 - day);
         d.setDate(d.getDate() + diff);
         return d;
     }
@@ -38,11 +65,12 @@ document.addEventListener('DOMContentLoaded', () => {
     function getRangeDates(range) {
         const now = new Date();
         const end = new Date(now);
-        end.setHours(0, 0, 0, 0);
+        end.setHours(23, 59, 59, 999);
 
         let start;
         if (range === RANGE_KEYS.today) {
-            start = new Date(end);
+            start = new Date(now);
+            start.setHours(0, 0, 0, 0);
         } else if (range === RANGE_KEYS.week) {
             start = getWeekStart(now);
         } else {
@@ -52,27 +80,15 @@ document.addEventListener('DOMContentLoaded', () => {
 
         const dates = [];
         for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-            // push 一個新物件，避免引用同一個 Date 造成問題
             dates.push(new Date(d));
         }
         return dates;
     }
 
     function formatHM(seconds) {
-        const s = Math.max(0, Math.floor(seconds));
-        const h = Math.floor(s / 3600);
-        const m = Math.floor((s % 3600) / 60);
+        const h = Math.floor(seconds / 3600);
+        const m = Math.floor((seconds % 3600) / 60);
         return `${h}h ${m}m`;
-    }
-
-    function formatAverageSeconds(totalSeconds, usedDays) {
-        if (!usedDays || usedDays <= 0) return '0h/天';
-        const avgSeconds = totalSeconds / usedDays;
-        const avgHours = avgSeconds / 3600;
-        if (avgHours >= 1) return `${avgHours.toFixed(1)}h/天`;
-        // 小於 1 小時，改用分鐘展示
-        const avgMinutes = Math.round(avgHours * 60);
-        return `${avgMinutes}m/天`;
     }
 
     function renderTopStats(range) {
@@ -83,219 +99,121 @@ document.addEventListener('DOMContentLoaded', () => {
         let usedDays = 0;
 
         const daySnapshots = dates.map((d) => {
-            const dayKey = d.toDateString(); // 對應 timer.js 使用的字串格式
-            const focusSeconds = parseInt(localStorage.getItem('focus_history_' + dayKey) || '0');
-            const pomodoroCount = parseInt(localStorage.getItem('pomodoroCompleteHistory_' + dayKey) || '0');
+            const dayKey = d.toDateString();
+            const stat = statsByDate[dayKey] || {
+                seconds: parseInt(localStorage.getItem('focus_history_' + dayKey) || '0'),
+                count: parseInt(localStorage.getItem('pomodoroCompleteHistory_' + dayKey) || '0')
+            };
 
-            if (focusSeconds > 0) usedDays++;
-            totalSeconds += focusSeconds;
-            totalPomodoros += pomodoroCount;
+            if (stat.seconds > 0) usedDays++;
+            totalSeconds += stat.seconds;
+            totalPomodoros += stat.count;
 
-            return { dayKey, focusSeconds };
+            return { dayKey, seconds: stat.seconds };
         });
 
-        // 連續天數：從今天往前數（遇到第一個未使用的天數就停止），並限制在所選範圍內
+        // 連續天數 (從最末端往前找)
         let streak = 0;
-        for (let i = daySnapshots.length - 1; i >= 0; i--) {
-            if (daySnapshots[i].focusSeconds > 0) streak++;
-            else break;
+        const allDates = Object.keys(statsByDate).sort((a, b) => new Date(b) - new Date(a));
+        const todayStr = new Date().toDateString();
+        const yesterdayStr = new Date(Date.now() - 86400000).toDateString();
+        
+        let checkDate = (statsByDate[todayStr]?.seconds > 0) ? new Date() : (statsByDate[yesterdayStr]?.seconds > 0 ? new Date(Date.now() - 86400000) : null);
+        
+        if (checkDate) {
+            while (statsByDate[checkDate.toDateString()]?.seconds > 0) {
+                streak++;
+                checkDate.setDate(checkDate.getDate() - 1);
+            }
         }
 
         if (totalFocusEl) totalFocusEl.textContent = formatHM(totalSeconds);
         if (totalPomodorosEl) totalPomodorosEl.textContent = `${totalPomodoros} 個`;
-        if (averageFocusEl) averageFocusEl.textContent = formatAverageSeconds(totalSeconds, usedDays);
+        if (averageFocusEl) {
+            const avg = usedDays > 0 ? totalSeconds / usedDays : 0;
+            averageFocusEl.textContent = formatHM(avg) + '/天';
+        }
         if (streakDaysEl) streakDaysEl.innerHTML = `<span class="text-green">${streak} 天</span> 🔥`;
     }
 
-    let currentRange = localStorage.getItem('historyRange') || RANGE_KEYS.month;
+    // 2. 熱力圖與圖表
+    function renderCharts() {
+        // 熱力圖
+        const heatmapContainer = document.getElementById('heatmapContainer');
+        if (heatmapContainer) {
+            heatmapContainer.innerHTML = '';
+            const weeks = 40;
+            const colors = ['#ebedf0', '#c6e48b', '#7bc96f', '#239a3b', '#196127'];
+
+            for (let w = 0; w < weeks; w++) {
+                const col = document.createElement('div');
+                col.className = 'heatmap-col';
+                for (let d = 0; d < 7; d++) {
+                    const cell = document.createElement('div');
+                    cell.className = 'heatmap-cell';
+                    const targetDate = new Date();
+                    targetDate.setDate(targetDate.getDate() - ((weeks - w - 1) * 7 + (6 - d)));
+                    const dayKey = targetDate.toDateString();
+                    const stat = statsByDate[dayKey] || { seconds: 0 };
+                    const minutes = Math.floor(stat.seconds / 60);
+
+                    let intensity = 0;
+                    if (minutes > 120) intensity = 4;
+                    else if (minutes > 60) intensity = 3;
+                    else if (minutes > 30) intensity = 2;
+                    else if (minutes > 0) intensity = 1;
+
+                    cell.style.backgroundColor = colors[intensity];
+                    cell.title = `${targetDate.toLocaleDateString()}: ${minutes}m`;
+                    col.appendChild(cell);
+                }
+                heatmapContainer.appendChild(col);
+            }
+        }
+
+        // 時段分佈
+        const barCtx = document.getElementById('timeDistributionChart');
+        if (barCtx) {
+            const hourlyStats = new Array(7).fill(0); // 00-06, 06-09, 09-12, 12-14, 14-18, 18-21, 21-24
+            sessions.forEach(s => {
+                const hour = new Date(s.start_time || s.created_at).getHours();
+                const dur = Math.round((s.duration || 0) / 60);
+                if (hour < 6) hourlyStats[0] += dur;
+                else if (hour < 9) hourlyStats[1] += dur;
+                else if (hour < 12) hourlyStats[2] += dur;
+                else if (hour < 14) hourlyStats[3] += dur;
+                else if (hour < 18) hourlyStats[4] += dur;
+                else if (hour < 21) hourlyStats[5] += dur;
+                else hourlyStats[6] += dur;
+            });
+
+            new Chart(barCtx, {
+                type: 'bar',
+                data: {
+                    labels: ['00-06', '06-09', '09-12', '12-14', '14-18', '18-21', '21-24'],
+                    datasets: [{ label: '分鐘', data: hourlyStats, backgroundColor: '#10b981' }]
+                },
+                options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+            });
+        }
+    }
+
+    // 啟動
+    await fetchData();
+    const currentRange = localStorage.getItem('historyRange') || RANGE_KEYS.month;
     setActiveRange(currentRange);
     renderTopStats(currentRange);
+    renderCharts();
 
-    if (btnToday) {
-        btnToday.addEventListener('click', () => {
-            currentRange = RANGE_KEYS.today;
-            localStorage.setItem('historyRange', currentRange);
-            setActiveRange(RANGE_KEYS.today);
-            renderTopStats(currentRange);
-        });
-    }
-    if (btnWeek) {
-        btnWeek.addEventListener('click', () => {
-            currentRange = RANGE_KEYS.week;
-            localStorage.setItem('historyRange', currentRange);
-            setActiveRange(RANGE_KEYS.week);
-            renderTopStats(currentRange);
-        });
-    }
-    if (btnMonth) {
-        btnMonth.addEventListener('click', () => {
-            currentRange = RANGE_KEYS.month;
-            localStorage.setItem('historyRange', currentRange);
-            setActiveRange(RANGE_KEYS.month);
-            renderTopStats(currentRange);
-        });
-    }
-
-    // 若你在另一個分頁（console.html）完成番茄鐘，這裡會收到 localStorage 的事件並即時重算
-    window.addEventListener('storage', (event) => {
-        if (!event || !event.key) return;
-        if (event.key.startsWith('pomodoroCompleteHistory_')) {
-            renderTopStats(currentRange);
+    // 事件監聽
+    [btnToday, btnWeek, btnMonth].forEach(btn => {
+        if (btn) {
+            btn.addEventListener('click', (e) => {
+                const range = e.currentTarget.id.replace('history-range-', '');
+                localStorage.setItem('historyRange', range);
+                setActiveRange(range);
+                renderTopStats(range);
+            });
         }
     });
-
-    // 1. 生成熱力圖 (Heatmap)
-    const heatmapContainer = document.getElementById('heatmapContainer');
-    if (heatmapContainer) {
-        const weeks = 40; // 模擬足夠多的週數以填滿版面
-        const days = 7;
-        // GitHub 風格漸層色
-        const colors = ['#ebedf0', '#c6e48b', '#7bc96f', '#239a3b', '#196127'];
-
-        for (let w = 0; w < weeks; w++) {
-            const col = document.createElement('div');
-            col.className = 'heatmap-col';
-            
-            for (let d = 0; d < days; d++) {
-                const cell = document.createElement('div');
-                cell.className = 'heatmap-cell';
-                
-                // --- 修改這裡：從讀取隨機值改為讀取真實 localStorage 資料 ---
-                const fakeDate = new Date();
-                fakeDate.setDate(fakeDate.getDate() - ((weeks - w - 1) * 7 + (7 - d)));
-                const dateKey = fakeDate.toDateString(); // 與 timer.js 存檔格式一致
-                const isoDate = fakeDate.toISOString().split('T')[0];
-                
-                const focusSeconds = parseInt(localStorage.getItem('focus_history_' + dateKey) || '0');
-                const focusMinutes = Math.floor(focusSeconds / 60);
-
-                // 根據專注分鐘數決定顏色深度 (每 30 分鐘一級，最高 4 級)
-                let intensity = 0;
-                if (focusMinutes > 120) intensity = 4;
-                else if (focusMinutes > 90) intensity = 3;
-                else if (focusMinutes > 60) intensity = 2;
-                else if (focusMinutes > 0) intensity = 1;
-
-                cell.style.backgroundColor = colors[intensity];
-                cell.title = `${isoDate} : 專注 ${focusMinutes} 分鐘`;
-                
-                col.appendChild(cell);
-            }
-            heatmapContainer.appendChild(col);
-        }
-    }
-
-    // 2. 本週專注時段分佈 (Bar Chart)
-    const barCtx = document.getElementById('timeDistributionChart');
-    if (barCtx) {
-        new Chart(barCtx.getContext('2d'), {
-            type: 'bar',
-            data: {
-                labels: ['00-06', '06-09', '09-12', '12-14', '14-18', '18-21', '21-24'],
-                datasets: [{
-                    label: '專注時間 (分鐘)',
-                    data: [0, 0, 0, 0, 0, 0, 0],
-                    backgroundColor: '#10b981', // 官方綠色
-                    borderRadius: 4, 
-                    barThickness: 65 // 卡片中寬厚的長條設定
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#1f2937',
-                        padding: 12,
-                        titleFont: { family: "'Inter', sans-serif" },
-                        bodyFont: { family: "'Inter', sans-serif" },
-                        displayColors: false,
-                    }
-                },
-                scales: {
-                    y: {
-                        beginAtZero: true,
-                        max: 200,
-                        ticks: {
-                            stepSize: 50,
-                            color: '#9ca3af',
-                            font: { family: "'Inter', sans-serif", size: 13 }
-                        },
-                        border: { display: false },
-                        grid: {
-                            color: '#e5e7eb',
-                            drawBorder: false,
-                            borderDash: [5, 5] // 若您喜歡虛線也可以，此處用極淡實線
-                        }
-                    },
-                    x: {
-                        ticks: {
-                            color: '#9ca3af',
-                            font: { family: "'Inter', sans-serif", size: 13 }
-                        },
-                        border: { display: false },
-                        grid: { display: false }
-                    }
-                }
-            }
-        });
-    }
-
-    // 3. 每週專注力分析 (Radar Chart)
-    const radarCtx = document.getElementById('efficiencyRadarChart');
-    if (radarCtx) {
-        new Chart(radarCtx.getContext('2d'), {
-            type: 'radar',
-            data: {
-                labels: ['週一', '週二', '週三', '週四', '週五', '週六', '週日'],
-                datasets: [{
-                    label: '效率評分',
-                    data: [0, 0, 0, 0, 0, 0, 0],
-                    backgroundColor: 'rgba(16, 185, 129, 0.5)',
-                    borderColor: '#059669',
-                    borderWidth: 2,
-                    pointBackgroundColor: '#10b981',
-                    pointBorderColor: '#fff',
-                    pointHoverBackgroundColor: '#fff',
-                    pointHoverBorderColor: '#10b981',
-                    pointRadius: 3
-                }]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        backgroundColor: '#1f2937',
-                        bodyFont: { family: "'Inter', sans-serif" },
-                        displayColors: false
-                    }
-                },
-                scales: {
-                    r: {
-                        min: 0,
-                        max: 100,
-                        ticks: {
-                            stepSize: 25,
-                            color: '#9ca3af',
-                            backdropColor: 'transparent',
-                            font: { family: "'Inter', sans-serif", size: 10 }
-                        },
-                        grid: {
-                            color: '#e5e7eb'
-                        },
-                        angleLines: {
-                            color: '#e5e7eb'
-                        },
-                        pointLabels: {
-                            color: '#6b7280',
-                            font: { family: "'Inter', sans-serif", size: 13, weight: '500' }
-                        }
-                    }
-                }
-            }
-        });
-    }
 });

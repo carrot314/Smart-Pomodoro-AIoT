@@ -19,6 +19,37 @@ document.addEventListener('DOMContentLoaded', () => {
         updateTimerUI();
     }
 
+    async function updateDeviceStatuses() {
+        if (!window.apiFetch) return;
+
+        try {
+            const devices = await window.apiFetch('/devices/');
+            const camera = (devices.results || devices).find(d => d.device_type === 'camera');
+            const pomodoro = (devices.results || devices).find(d => d.device_type === 'pomodoro');
+
+            const updateUI = (type, device) => {
+                const badge = document.getElementById(`${type}-online-status`);
+                const detail = document.getElementById(`${type}-online-detail`);
+                if (badge && detail) {
+                    if (device && (device.is_online ?? device.is_active)) {
+                        badge.textContent = '已連線';
+                        badge.className = 'badge badge-green';
+                        detail.textContent = `${device.device_name} (ID: ${device.id})`;
+                    } else {
+                        badge.textContent = '未連線';
+                        badge.className = 'badge badge-gray';
+                        detail.textContent = device ? `${device.device_name} (離線)` : '找不到對應裝置';
+                    }
+                }
+            };
+
+            updateUI('camera', camera);
+            updateUI('pomodoros', pomodoro);
+        } catch (e) {
+            console.warn("無法獲取裝置連線狀態", e);
+        }
+    }
+
     function updateTimerUI() {
         const infoText = document.getElementById('timer-info-text');
         if (infoText) {
@@ -32,6 +63,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     loadDurationsFromSettings();
+    updateDeviceStatuses();
+    setInterval(updateDeviceStatuses, 10000); 
 
     let isRunning = false;
     let timerInterval = null;
