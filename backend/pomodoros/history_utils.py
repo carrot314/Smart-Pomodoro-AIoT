@@ -96,7 +96,7 @@ def clean_history(raw_history: list[dict[str, Any]]) -> list[dict[str, Any]]:
         start_dt = datetime.fromtimestamp(entry["time"], tz=_TZ_TAIPEI)
         start_time = start_dt.isoformat()
 
-        # end_time / duration_s：來自下一筆（最後一筆為 null）
+        # end_time / duration：來自下一筆（最後一筆為 null）
         if i + 1 < len(raw_history):
             next_time = raw_history[i + 1]["time"]
             end_dt = datetime.fromtimestamp(next_time, tz=_TZ_TAIPEI)
