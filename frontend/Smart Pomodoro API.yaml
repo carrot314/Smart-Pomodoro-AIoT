@@ -1,0 +1,1153 @@
+openapi: 3.0.3
+info:
+  title: Smart Pomodoro API
+  version: 0.1.0
+paths:
+  /accounts/login/:
+    post:
+      operationId: accounts_login_create
+      description: 使用用戶名與密碼登入，返回認證 token 與用戶資訊。
+      summary: 用戶登入
+      tags:
+      - 賬號
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AuthTokenRequest'
+            examples:
+              有效登入請求:
+                value:
+                  username: admin2
+                  password: '123456'
+                summary: 使用正確帳號密碼登入
+                description: 用戶登入
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/AuthTokenRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/AuthTokenRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/登入成功回應'
+          description: 登入成功，返回 token、過期時間與用戶資訊
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                登入失敗回應:
+                  value:
+                    non_field_errors:
+                    - Unable to log in with provided credentials.
+                  summary: 認證失敗
+                  description: 用戶名或密碼錯誤時返回
+                無效的使用者:
+                  value:
+                    error: 無效的使用者
+                  summary: 無效的使用者
+                  description: 提供的帳號資訊在系統中為無效狀態（例如註銷）
+                重試次數過多:
+                  value:
+                    error: 登入失敗，請重試
+                  summary: 登入失敗
+                  description: 當系統自動重試清理 token 後仍無法登入時返回
+          description: 請求資料格式錯誤或認證失敗
+  /accounts/logout/:
+    post:
+      operationId: accounts_logout_create
+      description: 登出當前用戶，並使當前 token 失效。
+      summary: 登出
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      responses:
+        '204':
+          description: 登出成功
+        '401':
+          description: 未授權，或 token 無效
+  /accounts/register/:
+    post:
+      operationId: accounts_register_create
+      description: 創建新的賬號
+      summary: 創建賬號
+      tags:
+      - 賬號
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/註冊成功回應'
+          description: 校驗數據無誤後將賬號存儲到資料庫中，返回賬號信息
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                創建失敗:
+                  value:
+                    錯誤字段:
+                    - 錯誤原因
+                  summary: 創建信息未通過
+                  description: 填寫的信息存在錯誤內容
+          description: 數據有問題時回傳錯誤原因
+  /accounts/users/:
+    get:
+      operationId: accounts_users_retrieve
+      description: 支持通過傳參進行過濾查詢，並支援分頁與排序
+      summary: 查詢賬號列表
+      parameters:
+      - in: query
+        name: email
+        schema:
+          type: string
+        description: 依 email 過濾
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: 頁碼，處於第一頁時不顯示
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: 每頁顯示筆數
+      - in: query
+        name: user_id
+        schema:
+          type: string
+        description: 依 user_id 過濾
+      - in: query
+        name: username
+        schema:
+          type: string
+        description: 依 username 過濾
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/賬號列表'
+          description: 分頁列表回應
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                查詢失敗:
+                  value:
+                    detail: 無效的頁面。
+                  summary: 查詢失敗範例
+                  description: 給出的 page 值不合法
+          description: 頁數不合要求
+  /accounts/users/{user_id}/:
+    get:
+      operationId: accounts_users_retrieve_2
+      description: 傳入一個 賬號 的 ID，獲得其公開信息
+      summary: 獲得特定 賬號 的信息
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+        description: 賬號 的 ID
+        required: true
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: 傳入的 賬號 ID 存在則回傳該 賬號 數據
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                查詢失敗:
+                  value:
+                    detail: Not found.
+                  summary: 傳入的 賬號 ID 不存在
+          description: 傳入的 賬號 ID 不存在或已刪除
+    put:
+      operationId: accounts_users_update
+      description: 更新已有賬號
+      summary: 更新賬號
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+        description: 傳入的賬號 ID
+        required: true
+      tags:
+      - 賬號
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: 校驗數據無誤後將賬號存儲到資料庫中，返回賬號信息
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                更新失敗:
+                  value:
+                    錯誤字段:
+                    - 錯誤原因
+                  summary: 更新信息未通過
+                  description: 填寫的信息存在錯誤內容
+          description: 數據有問題時回傳錯誤原因
+        '403':
+          description: 無權限用戶試圖操作時拒絕本次行為
+    delete:
+      operationId: accounts_users_destroy
+      description: 用戶可註銷/刪除自己的賬號。後端實現部分為軟刪除
+      summary: 註銷/刪除賬號
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+        description: 要操作的賬號 ID
+        required: true
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          description: 驗證為本人操作後將賬號進行軟刪除隱藏，狀態碼200
+        '403':
+          description: 若非傳遞註銷/刪除操作的非用戶本人，則拒絕操作，狀態碼403
+  /accounts/users/check/{user_id_or_email}/:
+    get:
+      operationId: accounts_users_check_retrieve
+      description: 透過 user_id 或 email 查詢使用者是否啟用
+      summary: 檢查賬號是否啟用
+      parameters:
+      - in: path
+        name: user_id_or_email
+        schema:
+          type: string
+        description: 檢查 user_id 或 email是否存在
+        required: true
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          description: 賬號可使用
+        '403':
+          description: 賬號未啟用
+        '404':
+          description: 賬號不存在
+  /devices/:
+    get:
+      operationId: devices_list
+      description: 取得當前登入使用者擁有的所有裝置，支援分頁與過濾。
+      summary: 查詢設備列表
+      parameters:
+      - in: query
+        name: device_id
+        schema:
+          type: string
+      - in: query
+        name: device_name
+        schema:
+          type: string
+      - in: query
+        name: device_type
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: string
+      - in: query
+        name: owner
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - 設備
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDeviceList'
+          description: 回傳當前使用者的裝置列表
+    post:
+      operationId: devices_create
+      description: 新增一個裝置，owner 會自動綁定為當前登入的使用者，key 由後端自動產生。
+      summary: 新增設備
+      tags:
+      - 設備
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+            examples:
+              新增番茄鐘:
+                value:
+                  id: <芯片id>
+                  device_name: 我的番茄鐘
+                  device_type: pomodoro
+              新增攝影機:
+                value:
+                  id: <芯片id>
+                  device_name: 客廳攝影機
+                  device_type: camera
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceRegister'
+          description: 裝置建立成功
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                建立失敗:
+                  value:
+                    device_name:
+                    - 此欄位為必填。
+          description: 資料驗證失敗
+  /devices/{id}/:
+    get:
+      operationId: devices_retrieve
+      description: 依 ID 取得特定裝置的詳細資訊。
+      summary: 取得特定設備詳情
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          description: 裝置芯片ID
+        required: true
+      tags:
+      - 設備
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: 回傳裝置詳細資訊
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                查詢失敗:
+                  value:
+                    detail: Not found.
+          description: 裝置不存在
+    put:
+      operationId: devices_update
+      description: 使用 PUT 完整更新指定裝置的所有可寫欄位。
+      summary: 完整更新設備
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          description: 裝置芯片ID
+        required: true
+      tags:
+      - 設備
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: 更新成功，回傳更新後的裝置資訊
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 資料驗證失敗
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 裝置不存在
+    patch:
+      operationId: devices_partial_update
+      description: 使用 PATCH 只更新指定欄位，不需要傳入所有欄位。
+      summary: 部分更新設備
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          description: 裝置芯片ID
+        required: true
+      tags:
+      - 設備
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+            examples:
+              只改裝置名稱:
+                value:
+                  device_name: 臥室番茄鐘
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: 部分更新成功
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 資料驗證失敗
+    delete:
+      operationId: devices_destroy
+      description: 刪除指定的裝置（硬刪除）。
+      summary: 刪除設備
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          description: 裝置芯片ID
+        required: true
+      tags:
+      - 設備
+      security:
+      - knoxApiToken: []
+      responses:
+        '204':
+          description: 刪除成功，無回傳內容
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 裝置不存在
+  /devices/broadcast/:
+    get:
+      operationId: devices_broadcast_retrieve
+      description: 查詢 UDP 廣播腳本是否正在執行中。
+      summary: 查詢廣播狀態
+      tags:
+      - 廣播控制
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/廣播狀態回應'
+          description: 回傳當前廣播是否執行中
+    post:
+      operationId: devices_broadcast_create
+      description: '傳入 `{"action": "start"}` 或 `{"action": "stop"}` 來啟動或停止 UDP 廣播。'
+      summary: 控制廣播開關
+      tags:
+      - 廣播控制
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/廣播控制請求Request'
+            examples:
+              啟動廣播:
+                value:
+                  action: start
+              停止廣播:
+                value:
+                  action: stop
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/廣播控制請求Request'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/廣播控制請求Request'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/廣播操作回應'
+          description: 操作成功
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                廣播已在執行:
+                  value:
+                    status: 廣播已經在執行中
+                無效指令:
+                  value:
+                    error: 無效的指令
+          description: 操作失敗或無效指令
+  /devices/ws/pairing/docs/:
+    get:
+      operationId: devices_ws_pairing_docs_retrieve
+      description: "\n## ⚠️ 此端點為 WebSocket，非 HTTP 請求\n\n> 連線網址：`ws://{{host}}/devices/ws/pairing/`\n\n---\n\n##
+        連線流程\n\n| 步驟 | 方向 | 說明 |\n|:---:|:---:|:---|\n| 1 | Client → Server | 建立 WebSocket
+        連線 |\n| 2 | Server | 自動開始監聽 UDP Port `50005` 等待設備廣播 |\n| 3 | Server → Client
+        | 每當偵測到新設備，立即推送 **Text Frame (JSON)** |\n| 4 | Client → Server | 斷開連線後，Server
+        自動釋放 UDP Socket |\n\n---\n\n## 伺服器推送格式 (Server → Client)\n\n當區域網路內有設備（ESP32）透過
+        UDP 廣播發現自己時，\n伺服器會將封包內容加上 `ip` 欄位後，以 **JSON 字串**推送給前端。\n\n範例 payload：\n```json\n{\n
+        \ \"ip\": \"192.168.1.105\",\n  \"chip_id\": \"abc123ef\",\n  \"device_type\":
+        \"pomodoro\",\n}\n```\n\n---\n\n## 注意事項\n- 同一時間只允許一個 WebSocket 連線監聽（唯一的 UDP
+        Socket 綁定在 Port 50005）\n- 斷線後 UDP Socket 會自動釋放，無需手動清理\n        "
+      summary: 【WS】設備配對 - 監聽 UDP 廣播
+      tags:
+      - 設備配對
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/設備配對推送訊息'
+              examples:
+                發現一個番茄鐘:
+                  value:
+                    ip: 192.168.1.105
+                    chip_id: abc123ef
+                    device_type: pomodoro
+                發現一個攝影機:
+                  value:
+                    ip: 192.168.1.200
+                    chip_id: deadbeef
+                    device_type: camera
+          description: 伺服器推送的設備發現訊息
+  /filesmanage/images/:
+    get:
+      operationId: filesmanage_images_list
+      description: 獲得所有已上傳的圖片清單（不含分頁）
+      summary: 查詢圖片列表
+      tags:
+      - 圖片
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImageFile'
+          description: ''
+    post:
+      operationId: filesmanage_images_create
+      description: 創建新的圖片
+      summary: 創建圖片
+      tags:
+      - 圖片
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/收到圖片Request'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/回傳圖片信息'
+          description: 校驗數據無誤後將圖片存儲到資料庫中，返回圖片信息
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                創建失敗:
+                  value:
+                    錯誤字段:
+                    - 錯誤原因
+                  summary: 創建信息未通過
+                  description: 填寫的信息存在錯誤內容
+          description: 數據有問題時回傳錯誤原因
+        '403':
+          description: 無權限用戶試圖操作時拒絕本次行為
+    delete:
+      operationId: filesmanage_images_destroy
+      description: 透過 URL 參數傳入要刪除的圖片 ID，使用逗號分隔
+      summary: 刪除多張圖片
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: string
+        description: '要刪除的圖片 ID，以逗號分隔 (例如: 1,2,3)'
+        required: true
+      tags:
+      - 圖片
+      security:
+      - knoxApiToken: []
+      responses:
+        '204':
+          description: 刪除成功
+        '400':
+          description: 參數格式錯誤
+components:
+  schemas:
+    ActionEnum:
+      enum:
+      - start
+      - stop
+      type: string
+      description: |-
+        * `start` - start
+        * `stop` - stop
+    AuthTokenRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          writeOnly: true
+          minLength: 1
+          title: 使用者名稱
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          title: 密碼
+      required:
+      - password
+      - username
+    Device:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: 裝置芯片ID
+        device_name:
+          type: string
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        owner:
+          type: string
+          description: 裝置所屬用戶
+          readOnly: true
+        is_active:
+          type: boolean
+          description: 是否啟用
+      required:
+      - device_name
+      - id
+      - owner
+    DeviceRegister:
+      type: object
+      properties:
+        id:
+          type: string
+          description: 裝置芯片ID
+          maxLength: 16
+        device_name:
+          type: string
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        owner:
+          type: string
+          description: 裝置所屬用戶
+          readOnly: true
+        key:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          description: 是否啟用
+      required:
+      - device_name
+      - id
+      - key
+      - owner
+    DeviceRegisterRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: 裝置芯片ID
+          maxLength: 16
+        device_name:
+          type: string
+          minLength: 1
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        is_active:
+          type: boolean
+          description: 是否啟用
+      required:
+      - device_name
+      - id
+    DeviceRequest:
+      type: object
+      properties:
+        device_name:
+          type: string
+          minLength: 1
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        is_active:
+          type: boolean
+          description: 是否啟用
+      required:
+      - device_name
+    DeviceTypeEnum:
+      enum:
+      - pomodoro
+      - camera
+      - other
+      type: string
+      description: |-
+        * `pomodoro` - 番茄鐘
+        * `camera` - 攝影機
+        * `other` - 其他
+    ImageFile:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        file:
+          type: string
+          format: uri
+      required:
+      - file
+      - id
+    PaginatedDeviceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+    PatchedDeviceRequest:
+      type: object
+      properties:
+        device_name:
+          type: string
+          minLength: 1
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        is_active:
+          type: boolean
+          description: 是否啟用
+    User:
+      type: object
+      properties:
+        username:
+          type: string
+          title: 使用者名稱
+          description: 必填。長度為150個字或以下，僅限字母、數字和 @/./+/-/_。
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: 電子郵件
+          maxLength: 254
+        user_id:
+          type: string
+          description: 限制20字符，只能使用英文字母和數字
+          pattern: ^[a-zA-Z0-9]+$
+          maxLength: 20
+        profile_picture:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        is_staff:
+          type: boolean
+          readOnly: true
+          title: 工作人員狀態
+          description: 指定用戶是否可以登入此管理網站。
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          title: 有效
+          description: 指定是否將此用戶視為活躍用戶。取消選擇此選項而不是刪除帳戶。
+      required:
+      - is_staff
+      - permissions
+      - profile_picture
+      - user_id
+      - username
+    UserRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          title: 使用者名稱
+          description: 必填。長度為150個字或以下，僅限字母、數字和 @/./+/-/_。
+          pattern: ^[\w.@+-]+$
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: 電子郵件
+          maxLength: 254
+        user_id:
+          type: string
+          minLength: 1
+          description: 限制20字符，只能使用英文字母和數字
+          pattern: ^[a-zA-Z0-9]+$
+          maxLength: 20
+        profile_picture_id:
+          type: integer
+          writeOnly: true
+          nullable: true
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          title: 密碼
+          maxLength: 128
+        is_active:
+          type: boolean
+          title: 有效
+          description: 指定是否將此用戶視為活躍用戶。取消選擇此選項而不是刪除帳戶。
+      required:
+      - password
+      - user_id
+      - username
+    回傳圖片信息:
+      type: object
+      properties:
+        images_urls:
+          type: array
+          items:
+            type: string
+            format: uri
+          description: 成功保存的圖片的url列表
+        images_pk:
+          type: array
+          items:
+            type: integer
+          description: 成功保存的圖片的主鍵列表
+        errors:
+          type: array
+          items:
+            type: string
+          description: 失敗時的錯誤信息
+      required:
+      - images_pk
+      - images_urls
+    廣播控制請求Request:
+      type: object
+      properties:
+        action:
+          allOf:
+          - $ref: '#/components/schemas/ActionEnum'
+          description: |-
+            操作類型：start 啟動廣播 / stop 停止廣播
+
+            * `start` - start
+            * `stop` - stop
+      required:
+      - action
+    廣播操作回應:
+      type: object
+      properties:
+        status:
+          type: string
+        pid:
+          type: integer
+      required:
+      - status
+    廣播狀態回應:
+      type: object
+      properties:
+        is_broadcasting:
+          type: boolean
+      required:
+      - is_broadcasting
+    收到圖片Request:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            type: string
+            format: binary
+          description: 要上傳的圖片，可以多張
+        purpose:
+          type: string
+          minLength: 1
+          description: 上傳圖片的用途。可選值：'USER_PROFILE', 'BLOG_HERO'
+      required:
+      - files
+      - purpose
+    登入成功回應:
+      type: object
+      properties:
+        expiry:
+          type: string
+          format: date-time
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - expiry
+      - token
+      - user
+    設備配對推送訊息:
+      type: object
+      properties:
+        ip:
+          type: string
+          description: 設備的區域網路 IP，由伺服器從 UDP 封包來源解析注入
+        chip_id:
+          type: string
+          description: 設備唯一識別碼（通常為 ESP32 的 MAC 或芯片 ID）
+        device_type:
+          type: string
+          description: 設備類型，如 "pomodoro"、"camera"、"other"
+        device_name:
+          type: string
+          description: 設備自報名稱（選填）
+      required:
+      - chip_id
+      - device_type
+      - ip
+    註冊成功回應:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+      required:
+      - token
+      - user
+    賬號列表:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - count
+      - results
+  securitySchemes:
+    knoxApiToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Token-based authentication with required prefix "Token"
