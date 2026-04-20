@@ -10,6 +10,7 @@ requires-python = ">=3.12"
 dependencies = [
     # 如果這裡會用到 OpenCV 或 numpy，建議寫在這裡
     # "opencv-python>=4.8.0",
+    "mediapipe==0.10.18",
 ]
 
 [build-system]
