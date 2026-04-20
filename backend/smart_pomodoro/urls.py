@@ -18,7 +18,6 @@ Including another URLconf
 from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
-from django.http import HttpResponse
 from django.urls import include, path
 from django.views.generic import TemplateView
 from drf_spectacular.views import (
@@ -27,23 +26,11 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
-
-def ping_view(request):
-    """輕量健康檢查端點，供 ESP32 等設備在連線前確認伺服器存活狀態。
-
-    不走 DRF，無需任何認證，保持最低延遲。
-    回傳 200 OK 即代表 Django/ASGI 伺服器正常服務中。
-    """
-    return HttpResponse("OK", content_type="text/plain")
-
 urlpatterns = [
-    # NOTE: /ping/ 無需認證，供嵌入式設備（ESP32）建立 WS 前的健康確認
-    path("ping/", ping_view, name="ping"),
     path("admin/", admin.site.urls),
     path("accounts/", include("accounts.urls")),
     path("filesmanage/", include("filesmanage.urls")),
     path("devices/", include("devices.urls")),
-    path("pomodoros/", include("pomodoros.urls")),
 ]
 
 

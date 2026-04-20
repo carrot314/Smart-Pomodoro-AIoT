@@ -73,7 +73,6 @@ INSTALLED_APPS = [
     "filesmanage",
     "accounts",
     "devices",
-    "pomodoros",
     # 第三方套件
     "django_cleanup",
 ]
@@ -232,8 +231,7 @@ SPECTACULAR_SETTINGS = {
 if DEBUG:
     # 偵錯模式：允許攜帶憑證 (Credentials) 並允許來自本地端的所有請求
     CORS_ALLOW_CREDENTIALS = True
-    CORS_ALLOW_ALL_ORIGINS = True
-    # CORS_ALLOWED_ORIGIN_REGEXES = [r"^http://localhost:\d+$"]
+    CORS_ALLOWED_ORIGIN_REGEXES = [r"^http://localhost:\d+$"]
 else:
     # 正式環境：關閉允許所有來源，改由讀取環境變數配置白名單陣列
     CORS_ALLOW_ALL_ORIGINS = False
@@ -243,18 +241,3 @@ else:
 # Default primary key field type
 # 全域預設的自動主鍵 (Auto-increment Primary Key) 型態配置為 BigAutoField (64位元整數)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
-
-CHANNEL_LAYERS = {
-    "default": {
-        # 使用標準的 Redis 頻道層
-        # "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "BACKEND":"channels.layers.InMemoryChannelLayer",
-        "CONFIG": {
-            # 指定 Redis 伺服器的位址與 Port
-            # 如果 Redis 與 Django 在同一台機器，通常是 127.0.0.1 或 localhost
-            # "hosts": [("127.0.0.1", 6379)],
-            # (選用) 如果您的 Redis 有設定密碼：
-            # "hosts": ["redis://:your_password@127.0.0.1:6379/0"],
-        },
-    },
-}

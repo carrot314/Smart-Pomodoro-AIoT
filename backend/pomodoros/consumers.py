@@ -14,7 +14,7 @@ from django.core.exceptions import ValidationError
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
 
 from .models import Pomodoro
-from .services import acreate_pomodoro, astop_vision_processing, aupdate_pomodoro
+from .services import acreate_pomodoro, aupdate_pomodoro
 
 logger = logging.getLogger(__name__)
 
@@ -51,7 +51,6 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
     timer: PomodoroTimer | None
     _update_task: asyncio.Task[None] | None
     pomodoro: Pomodoro | None
-    _active_camera_id: str | None  # 當前番茄鐘綁定的相機 ID
 
     async def connect(self) -> None:
         """處理 WebSocket 連線建立
@@ -61,7 +60,6 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         self.timer = None
         self._update_task = None
         self.pomodoro = None
-        self._active_camera_id = None
 
         await self.accept()
 
@@ -88,9 +86,6 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         if self.timer is not None and self.timer.state != PomodoroState.IDLE:
             self.timer.update(signal=PomodoroSignal.STOP, msg="WebSocket 連線斷開")
             await self._save_pomodoro_record(is_completed=False)
-
-        # 番茄鐘因任何原因結束，停止對應的 Vision Worker
-        await self._stop_vision_if_active()
 
         if hasattr(self, "user_group_name"):
             await self.channel_layer.group_discard(
@@ -172,8 +167,6 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
                 camera_device = await Device.objects.aget(id=camera_id)
                 task_data = await astart_vision_processing(camera_device)
                 if task_data:
-                    # 成功啟動後，記錄 camera_id 以便後續生命週期管理
-                    self._active_camera_id = camera_id
                     logger.info("已發送相機解析註冊請求給 Vision Manager")
                 else:
                     logger.warning("攝影機未送出串流資訊或未連線")
@@ -219,8 +212,6 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
         if action == "stop":
             await self._stop_update_loop()
             await self._save_pomodoro_record(is_completed=False)
-            # 番茄鐘手動停止，停止對應的 Vision Worker
-            await self._stop_vision_if_active()
             await self.send_json(
                 {
                     "type": "stopped",
@@ -376,8 +367,6 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
                 # 檢查是否自然結束（目標次數達成）
                 if self.timer.state == PomodoroState.IDLE:
                     await self._save_pomodoro_record(is_completed=True)
-                    # 番茄鐘正常完成，停止對應的 Vision Worker
-                    await self._stop_vision_if_active()
                     await self.send_json(
                         {
                             "type": "completed",
@@ -410,17 +399,6 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
             except asyncio.CancelledError:
                 pass
             self._update_task = None
-
-    async def _stop_vision_if_active(self) -> None:
-        """若當前番茄鐘有綁定 Vision Worker，通知 Manager 停止分析。
-
-        此方法為冪等操作：呼叫後會清除 _active_camera_id，
-        重複呼叫不會發送多餘的 unregister 事件。
-        """
-        if self._active_camera_id is not None:
-            cam_id = self._active_camera_id
-            self._active_camera_id = None  # 先清除，防止 disconnect 時重複觸發
-            await astop_vision_processing(cam_id)
 
     # ── 資料庫操作 ────────────────────────────────────────────────
 
