@@ -63,12 +63,34 @@ class PomodoroApp(BaseApp):
     def __init__(self, manager):
         super().__init__(manager)
         # 使用同步版狀態機
-        self.timer = PomodoroTimer(context=self.DEFAULT_CONFIG.copy())
+        self.timer = PomodoroTimer(context=self._get_config_context())
+
+    def _get_config_context(self) -> dict:
+        """從 config.json 讀取計時器參數，若失敗則回退預設值。"""
+        context = self.DEFAULT_CONFIG.copy()
+        try:
+            with open("config.json") as f:
+                cfg = ujson.load(f)
+            pomo_cfg = cfg.get("pomodoro", {})
+            for k in context.keys():
+                if k in pomo_cfg:
+                    context[k] = pomo_cfg[k]
+        except:
+            pass
+        return context
 
     async def on_start(self) -> None:
         """進入前台時呼叫"""
         self.log("on_start called.")
         self.log("[POMO] Sync timer started/resumed.")
+        asyncio.create_task(self._flush_queue_bg())
+
+    async def _flush_queue_bg(self) -> None:
+        import network
+        if not network.WLAN(network.STA_IF).isconnected():
+            return
+        await asyncio.sleep(1) # 等待 UI 渲染一下
+        await self.flush_queue()
 
     async def on_loop(self) -> None:
         """前台主渲染循環
@@ -175,7 +197,7 @@ class PomodoroApp(BaseApp):
                 # 如果從運行中重置，需要通知後端停止 AI
                 if self.timer.state != PomodoroState.IDLE:
                     self._notify_pomo_state("stop")
-                self.timer = PomodoroTimer(context=self.DEFAULT_CONFIG.copy())
+                self.timer = PomodoroTimer(context=self._get_config_context())
             return
 
         self.log(f"Input received: Pin {button_id}")
@@ -191,7 +213,7 @@ class PomodoroApp(BaseApp):
                 self.timer.start()
                 self._notify_pomo_state("start")  # 從硬體啟動番茄鐘，通知後端啟用 AI
 
-        elif button_id == 17:  # Next: 跳過當前階段
+        elif button_id == 16:  # Next: 跳過當前階段
             if self.timer.state == PomodoroState.WORK:
                 snap = self.timer.now()
                 if snap.get("sub_state") == PomodoroState.REST:
@@ -249,37 +271,31 @@ class PomodoroApp(BaseApp):
 
     async def _upload_record(self) -> None:
         """將已完成的番茄鐘記錄上傳至後端 API。
-
-        從 config.json 讀取伺服器位址與設備 Key，
-        將 timer.now() 的快照過濾後，附上 device ID 與 is_completed 欄位，
-        透過 HTTP POST 送至 /pomodoros/device-upload/。
-
-        此方法為 fire-and-forget，失敗時僅記錄日誌，不影響本地運作。
+        失敗則存入本地 JSON 佇列。
         """
         import urequests
         from common import get_server_config
+
+        snap = self.timer.now()
+        payload = {
+            k: v for k, v in snap.items()
+            if k not in self._UPLOAD_EXCLUDE_KEYS
+        }
+        chip_id = machine.unique_id().hex()
+        payload["device"] = chip_id
+        payload["is_completed"] = True
 
         try:
             with open("config.json") as f:
                 config = ujson.load(f)
 
             key = config["info"].get("key", "")
-            chip_id = machine.unique_id().hex()
-            
             host, _ = get_server_config()
 
             if not host or not key:
-                self.log("_upload_record: Missing server IP or Key, skip.")
+                self.log("_upload_record: Missing server IP or Key, save to queue.")
+                self._save_to_queue(payload)
                 return
-
-            # 組裝上傳資料：timer.now() 去掉即時欄位，加上 device 與 is_completed
-            snap = self.timer.now()
-            payload = {
-                k: v for k, v in snap.items()
-                if k not in self._UPLOAD_EXCLUDE_KEYS
-            }
-            payload["device"] = chip_id
-            payload["is_completed"] = True
 
             url = build_server_url("http", "/pomodoros/device-upload/")
             headers = {
@@ -288,12 +304,114 @@ class PomodoroApp(BaseApp):
                 "X-Device-Key": key,
             }
 
-            self.log(f"Uploading record to {url}:{payload}")
-            resp = urequests.post(url, data=ujson.dumps(payload), headers=headers)
-            self.log(f"Upload response: {resp.status_code}")
-            if resp.status_code not in (200, 201):
+            self.log(f"Uploading record to {url}")
+            resp = urequests.post(url, data=ujson.dumps(payload), headers=headers, timeout=5)
+            status = resp.status_code
+            self.log(f"Upload response: {status}")
+            if status not in (200, 201):
                 self.log(f"Upload response text: {resp.text}")
+                self._save_to_queue(payload)
             resp.close()
 
         except Exception as e:
             self.log(f"_upload_record error: {e}")
+            self._save_to_queue(payload)
+
+    def _save_to_queue(self, payload: dict) -> None:
+        queue_file = "pomo_queue.json"
+        try:
+            with open("config.json") as f:
+                cfg = ujson.load(f)
+            max_size = cfg.get("pomodoro", {}).get("max_offline_records", 30)
+        except:
+            max_size = 30
+
+        queue = []
+        try:
+            with open(queue_file) as f:
+                queue = ujson.load(f)
+        except:
+            pass
+
+        queue.append(payload)
+        if len(queue) > max_size:
+            queue = queue[-max_size:]
+
+        try:
+            with open(queue_file, "w") as f:
+                ujson.dump(queue, f)
+            self.log(f"Saved to queue. Total pending: {len(queue)}")
+        except Exception as e:
+            self.log(f"Failed to write queue: {e}")
+
+    async def flush_queue(self, dm=None) -> int:
+        """嘗試上傳所有積壓的紀錄。"""
+        import network
+        import urequests
+        from common import get_server_config
+        
+        if not network.WLAN(network.STA_IF).isconnected():
+            return 0
+
+        queue_file = "pomo_queue.json"
+        try:
+            with open(queue_file) as f:
+                queue = ujson.load(f)
+        except:
+            return 0
+
+        if not queue:
+            return 0
+
+        try:
+            with open("config.json") as f:
+                config = ujson.load(f)
+            key = config["info"].get("key", "")
+            host, _ = get_server_config()
+            if not host or not key:
+                return 0
+        except:
+            return 0
+
+        url = build_server_url("http", "/pomodoros/device-upload/")
+        headers = {
+            "Content-Type": "application/json",
+            "X-Device-ID": machine.unique_id().hex(),
+            "X-Device-Key": key,
+        }
+
+        success_count = 0
+        remaining = []
+
+        for i, record in enumerate(queue):
+            if dm:
+                dm.clear()
+                dm.draw_header_centered("Cloud Sync")
+                dm.draw_text_centered(f"Uploading {i+1}/{len(queue)}", 36)
+                dm.commit()
+                
+            try:
+                resp = urequests.post(url, data=ujson.dumps(record), headers=headers, timeout=5)
+                status = resp.status_code
+                resp.close()
+                if status in (200, 201):
+                    success_count += 1
+                else:
+                    self.log(f"Flush failed at record {i+1}, status {status}")
+                    remaining.append(record)
+                    remaining.extend(queue[i+1:])
+                    break
+            except Exception as e:
+                self.log(f"Flush exception at record {i+1}: {e}")
+                remaining.append(record)
+                remaining.extend(queue[i+1:])
+                break
+
+        if success_count > 0 or not remaining:
+            try:
+                with open(queue_file, "w") as f:
+                    ujson.dump(remaining, f)
+            except:
+                pass
+                
+        return success_count

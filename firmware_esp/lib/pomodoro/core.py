@@ -18,8 +18,8 @@ def get_precise_time() -> float:
     """獲取高精度的浮點數秒 (兼容 CPython 與 MicroPython)"""
 
     # 針對 MicroPython 版本
-    if hasattr(time, "ticks_ms"):
-        return time.ticks_ms() / 1000.0
+    # if hasattr(time, "ticks_ms"):
+    #     return time.time() + (time.ticks_ms() % 1000) / 1000.0
 
     # CPython 的 time.time() 本身就是浮點數
     return time.time()

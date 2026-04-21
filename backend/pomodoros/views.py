@@ -16,7 +16,7 @@ from .docs import (
     TagSchema,
 )
 from .filters import PomodoroFilter
-from .models import Pomodoro, Tag
+from .models import EndReason, Pomodoro, Tag
 from .serializers import (
     PomodoroCreateSerializer,
     PomodoroListSerializer,
@@ -179,7 +179,7 @@ class DeviceUploadPomodoroView(APIView):
             print(f"DEBUG: DeviceUploadPomodoroView 序列化失敗: {serializer.errors}")
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
-        serializer.save(user=request.user, device=request.auth)
+        serializer.save(user=request.user, device=request.auth,end_reason=EndReason.COMPLETED)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
 
 

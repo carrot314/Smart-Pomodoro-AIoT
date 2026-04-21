@@ -18,5 +18,13 @@
       "wifiapp",
       "wsapp"
     ]
+  },
+  "pomodoro": {
+    "learning_t": 1,
+    "short_rest_t": 1,
+    "long_rest_t": 1,
+    "long_rest_interval": 2,
+    "target_count": 4,
+    "max_offline_records": 30
   }
 }
