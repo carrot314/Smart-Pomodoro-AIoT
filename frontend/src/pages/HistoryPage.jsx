@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import PageHeader from "../components/PageHeader.jsx";
 import { normalizeList } from "../services/api.js";
 import { pomodoroApi } from "../services/pomodoroApi.js";
@@ -102,6 +103,9 @@ export default function HistoryPage() {
                       minute: "2-digit"
                     }) : "未知時間"}
                   </div>
+                  <Link to={`/report/${session.id}`} className="report-link-btn">
+                    <i className="fa-solid fa-robot" /> AI 報告
+                  </Link>
                 </div>
               </div>
             );

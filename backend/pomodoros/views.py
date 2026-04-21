@@ -1,4 +1,7 @@
+import json
+import requests
 from rest_framework import viewsets
+from rest_framework.decorators import action
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
 from rest_framework.request import Request
 from rest_framework.response import Response
@@ -52,6 +55,70 @@ class PomodoroView(viewsets.ModelViewSet):
             None
         """
         serializer.save(user=self.request.user)
+
+    @action(detail=True, methods=["get"], url_path="ai-report")
+    def ai_report(self, request: Request, pk: str | None = None) -> Response:
+        """生成當次番茄鐘的 AI 分析報告 (使用本地 Ollama LLM)"""
+        pomodoro = self.get_object()
+        history = pomodoro.history or []
+
+        # 1. 基礎統計數據
+        sleeping_count = sum(1 for e in history if "睡覺" in e.get("msg", ""))
+        yawning_count = sum(1 for e in history if "哈欠" in e.get("msg", ""))
+        no_face_count = sum(1 for e in history if "無人臉" in e.get("msg", ""))
+        
+        # 計算初步分數
+        deduction = (sleeping_count * 10) + (yawning_count * 5) + (no_face_count * 2)
+        focus_score = max(0, 100 - deduction)
+
+        # 2. 構建 LLM Prompt
+        prompt = (
+            f"你是一位專業的 AI 效率管理教練。請根據以下番茄鐘專注數據，寫一段繁體中文的專業分析與建議（約 100 字）。\n"
+            f"數據內容：\n"
+            f"- 專注分數：{focus_score}/100\n"
+            f"- 偵測到睡覺次數：{sleeping_count}\n"
+            f"- 打哈欠次數：{yawning_count}\n"
+            f"- 離座/人臉失蹤次數：{no_face_count}\n\n"
+            f"請直接給出建議，不要說『好的』或『根據數據...』等廢話。"
+        )
+
+        recommendation = ""
+        try:
+            # 3. 呼叫本地 Ollama API (預設使用 llama3 模型)
+            # 注意：這裡使用了同步 requests，在生產環境建議改用異步或背景任務
+            ollama_url = "http://localhost:11434/api/generate"
+            payload = {
+                "model": "llama3", 
+                "prompt": prompt,
+                "stream": False,
+                "options": {
+                    "num_predict": 200,
+                    "temperature": 0.7
+                }
+            }
+            response = requests.post(ollama_url, json=payload, timeout=10)
+            if response.status_code == 200:
+                recommendation = response.json().get("response", "").strip()
+        except Exception as e:
+            recommendation = f"【系統提示：本地端 LLM (Ollama) 未啟動，改由簡易規則生成建議】\n"
+            if focus_score >= 80:
+                recommendation += "表現不錯，繼續維持！"
+            else:
+                recommendation += "偵測到明顯疲勞，建議喝杯水並休息 5 分鐘。"
+
+        return Response({
+            "pomodoro_id": pomodoro.id,
+            "focus_score": focus_score,
+            "stats": {
+                "sleeping": sleeping_count,
+                "yawning": yawning_count,
+                "no_face": no_face_count,
+            },
+            "recommendation": recommendation,
+            "llm_mode": True,
+            "start_time": pomodoro.start_time,
+            "end_time": pomodoro.end_time,
+        })
 
 
 @TagSchema.tag_viewset_schema

@@ -37,6 +37,10 @@ export const pomodoroApi = {
     });
   },
 
+  async getAiReport(id) {
+    return await apiFetch(`/pomodoros/${id}/ai-report/`);
+  },
+
   async listTags(params = {}) {
     const query = new URLSearchParams(params).toString();
     return await apiFetch(`/pomodoros/tags/${query ? `?${query}` : ""}`);
