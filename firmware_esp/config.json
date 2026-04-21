@@ -15,8 +15,7 @@
   "boot": {
     "debug": true,
     "background_apps": [
-      "wifiapp",
-      "wsapp"
+      "wifiapp"
     ]
   },
   "pomodoro": {
@@ -25,6 +24,6 @@
     "long_rest_t": 1,
     "long_rest_interval": 2,
     "target_count": 4,
-    "max_offline_records": 30
+    "max_offline_records": 10
   }
 }

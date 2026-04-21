@@ -1,4 +1,8 @@
+import time
+
+import machine
 import network
+import ntptime
 import uasyncio as asyncio
 import ujson
 from base_app import BaseApp
@@ -13,30 +17,14 @@ class WifiApp(BaseApp):
     name = "Wi-Fi"
     icon = bytearray(
         [
-            0x00, 0x00, 0x00, # Row 0
-            0x00, 0x7E, 0x00, # Row 1 (Outer Arc)
-            0x03, 0xFF, 0xC0, # Row 2
-            0x0F, 0x81, 0xF0, # Row 3
-            0x1E, 0x00, 0x78, # Row 4
-            0x38, 0x00, 0x1C, # Row 5
-            0x70, 0x00, 0x0E, # Row 6
-            0x00, 0x00, 0x00, # Row 7
-            0x00, 0x00, 0x00, # Row 8
-            0x00, 0xFF, 0x00, # Row 9 (Middle Arc)
-            0x07, 0xFF, 0xE0, # Row 10
-            0x0E, 0x00, 0x70, # Row 11
-            0x1C, 0x00, 0x38, # Row 12
-            0x00, 0x00, 0x00, # Row 13
-            0x00, 0x00, 0x00, # Row 14
-            0x00, 0x7E, 0x00, # Row 15 (Inner Arc)
-            0x01, 0xFF, 0x80, # Row 16
-            0x03, 0x81, 0xC0, # Row 17
-            0x00, 0x00, 0x00, # Row 18
-            0x00, 0x00, 0x00, # Row 19
-            0x00, 0x18, 0x00, # Row 20 (Center Dot)
-            0x00, 0x3C, 0x00, # Row 21
-            0x00, 0x3C, 0x00, # Row 22
-            0x00, 0x18, 0x00, # Row 23
+            0x00, 0x00, 0x00, 0x00, 0xFF, 0x00, 0x03, 0xFF, 0xC0, 
+            0x0F, 0xFF, 0xF0, 0x1E, 0x00, 0x78, 0x3C, 0x00, 0x1C, 
+            0x78, 0x00, 0x0E, 0xE0, 0xFF, 0x07, 0x03, 0xFF, 0xC0, 
+            0x07, 0x01, 0xE0, 0x0E, 0x00, 0xF0, 0x1C, 0x00, 0x38, 
+            0x00, 0x7E, 0x00, 0x00, 0xFF, 0x00, 0x01, 0x81, 0x80, 
+            0x03, 0x00, 0xC0, 0x00, 0x00, 0x00, 0x00, 0x18, 0x00, 
+            0x00, 0x3C, 0x00, 0x00, 0x7E, 0x00, 0x00, 0x3C, 0x00, 
+            0x00, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00
         ]
     )
     icon_small = bytearray(
@@ -56,6 +44,43 @@ class WifiApp(BaseApp):
         self.ssid = ""
         self.is_connected = False
         self._local_bg_task = None
+        self.ntp_done = False
+
+    def _sync_ntp_time(self):
+        if self.ntp_done:
+            return  # 如果對過了就直接跳出
+
+        ntptime.host = "tw.pool.ntp.org"
+        
+        try:
+            self.log("正在從 NTP 獲取時間...")
+            # 1. 取得 NTP 伺服器的 UTC 時間戳 (這不會改變 ESP32 的時鐘)
+            # ntptime.time() 回傳的是從 2000-01-01 開始的 UTC 秒數
+            t = ntptime.time() 
+            
+            # 2. 加上台灣時區偏移量 (UTC+8 = 28800 秒)
+            UTC_OFFSET = 8 * 60 * 60
+            local_time_sec = t + UTC_OFFSET
+            
+            # 3. 將秒數轉換為 tuple 格式：(年, 月, 日, 時, 分, 秒, 星期, 一年中的第幾天)
+            tm = time.localtime(local_time_sec)
+            
+            # 4. 手動設定 ESP32 的 RTC 時鐘
+            # RTC.datetime() 需要的格式是：(年, 月, 日, 星期(0-6), 時, 分, 秒, 毫秒)
+            # 注意 time.localtime 的星期是 0-6 (週一到週日)
+            # 但 RTC.datetime 需要的星期格式其實不太會影響 time() 的計算，我們照填
+            machine.RTC().datetime((tm[0], tm[1], tm[2], tm[6], tm[3], tm[4], tm[5], 0))
+            
+            self.ntp_done = True
+            self.log("NTP 同步完成 (已儲存為 UTC+8)！")
+            
+            # 測試印出目前 ESP32 內部時間
+            current_time = time.localtime()
+            formatted_time = f"{current_time[0]:04d}-{current_time[1]:02d}-{current_time[2]:02d} {current_time[3]:02d}:{current_time[4]:02d}:{current_time[5]:02d}"
+            self.log(f"系統時間已設為: {formatted_time}")
+            
+        except Exception as e:
+            self.log(f"NTP 同步失敗: {e}，下次重試。")
 
     async def on_start(self):
         """當 App 進入前台時調用"""
@@ -101,9 +126,17 @@ class WifiApp(BaseApp):
                     self.is_connected = True
                     self.ip = self.wlan.ifconfig()[0]
                     self.log(f"Wi-Fi Connected: {self.ip}")
+                    self._sync_ntp_time()
             else:
                 if not self.is_connected:
                     self.log("Wi-Fi Connected.")
+                    self.is_connected = True
+                    self.ip = self.wlan.ifconfig()[0]
+                    # ↓↓↓ 補上這行，處理斷線後自動恢復連線的情況 ↓↓↓
+                    self._sync_ntp_time() 
+                
+                # 下面這兩行如果是已經連線狀態，其實不需要一直重複賦值，
+                # 但保留著也不會影響程式運作。
                 self.is_connected = True
                 self.ip = self.wlan.ifconfig()[0]
 
