@@ -5,6 +5,7 @@
 """
 
 import ujson
+from machine import PWM, Pin
 
 # ---------------------------------------------------------------------------
 # 日誌 (Logging)
@@ -89,6 +90,7 @@ def build_server_url(protocol: str, path: str = "") -> str:
 # 全域配置讀寫 (Settings/Config)
 # ---------------------------------------------------------------------------
 
+
 def load_config() -> dict:
     """讀取並回傳系統配置 (config.json)
 
@@ -115,6 +117,7 @@ def load_config() -> dict:
             },
         }
 
+
 def save_config(new_data: dict) -> bool:
     """更新並儲存系統配置 (config.json)
 
@@ -140,7 +143,9 @@ def save_config(new_data: dict) -> bool:
         if "srv_port" in new_data:
             try:
                 if new_data["srv_port"]:
-                    current_config.setdefault("server", {})["port"] = int(new_data["srv_port"])
+                    current_config.setdefault("server", {})["port"] = int(
+                        new_data["srv_port"]
+                    )
                 else:
                     current_config.setdefault("server", {})["port"] = None
             except Exception:
@@ -148,10 +153,12 @@ def save_config(new_data: dict) -> bool:
 
         if "inf_type" in new_data:
             current_config.setdefault("info", {})["type"] = new_data["inf_type"]
-            
+
         if "boot_dbg" in new_data:
-            current_config.setdefault("boot", {})["debug"] = True if new_data["boot_dbg"] == "on" else False
-        elif new_data: 
+            current_config.setdefault("boot", {})["debug"] = (
+                True if new_data["boot_dbg"] == "on" else False
+            )
+        elif new_data:
             # If form was submitted but checkbox wasn't checked, it might be off.
             # Only do this if we are certain it's a full form save.
             current_config.setdefault("boot", {})["debug"] = False
@@ -174,3 +181,46 @@ def save_config(new_data: dict) -> bool:
     except Exception as e:
         log(f"Save Config Error: {e}")
         return False
+
+
+# 建立調色類別
+class RGBLed:
+    """提供 RGB LED 的硬體控制介面。"""
+
+    def __init__(self, pins=(25, 26, 27), freq=1000) -> None:
+        """初始化 PWM 引腳並設定頻率。
+        
+        Args:
+            pins (tuple): RGB LED 的腳位設定 (預設為 (25, 26, 27))
+            freq (int): PWM 控制頻率 (預設 1000Hz)
+        """
+        self.pin_r = PWM(Pin(pins[0]))
+        self.pin_g = PWM(Pin(pins[1]))
+        self.pin_b = PWM(Pin(pins[2]))
+
+        self.pin_r.freq(freq)
+        self.pin_g.freq(freq)
+        self.pin_b.freq(freq)
+        self.set_color(0, 0, 0)
+
+    def set_color(self, r: int, g: int, b: int) -> None:
+        """設定 RGB LED 顏色。
+
+        Args:
+            r (int): 紅色值 (0~255)
+            g (int): 綠色值 (0~255)
+            b (int): 藍色值 (0~255)
+        """
+        duty_r = int((r / 255) * 65535)
+        duty_g = int((g / 255) * 65535)
+        duty_b = int((b / 255) * 65535)
+
+        self.pin_r.duty_u16(duty_r)
+        self.pin_g.duty_u16(duty_g)
+        self.pin_b.duty_u16(duty_b)
+
+    def deinit(self) -> None:
+        """釋放 PWM 硬體資源。"""
+        self.pin_r.deinit()
+        self.pin_g.deinit()
+        self.pin_b.deinit()

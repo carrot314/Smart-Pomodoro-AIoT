@@ -15,7 +15,8 @@
   "boot": {
     "debug": true,
     "background_apps": [
-      "wifiapp"
+      "wifiapp",
+      "wsapp"
     ]
   },
   "pomodoro": {

@@ -2,7 +2,7 @@ import machine
 import uasyncio as asyncio
 import ujson
 from base_app import BaseApp
-from common import build_server_url
+from common import RGBLed, build_server_url
 from display_manager import DisplayManager
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
@@ -64,6 +64,9 @@ class PomodoroApp(BaseApp):
         super().__init__(manager)
         # 使用同步版狀態機
         self.timer = PomodoroTimer(context=self._get_config_context())
+        self.led = None
+        self._visual_state = None
+        self._led_anim_task = None
 
     def _get_config_context(self) -> dict:
         """從 config.json 讀取計時器參數，若失敗則回退預設值。"""
@@ -83,7 +86,103 @@ class PomodoroApp(BaseApp):
         """進入前台時呼叫"""
         self.log("on_start called.")
         self.log("[POMO] Sync timer started/resumed.")
+        
+        try:
+            self.led = RGBLed(pins=(25, 26, 27))
+        except Exception as e:
+            self.log(f"LED Init failed: {e}")
+            self.led = None
+            
+        self._visual_state = None  # Reset visual state detection
+        
         asyncio.create_task(self._flush_queue_bg())
+
+    async def on_stop(self) -> None:
+        """退出前台時呼叫"""
+        self._cancel_anim()
+        if self.led:
+            self.led.set_color(0, 0, 0)
+            self.led.deinit()
+            self.led = None
+        self.log("on_stop called.")
+
+    def _cancel_anim(self) -> None:
+        if hasattr(self, '_led_anim_task') and self._led_anim_task:
+            self._led_anim_task.cancel()
+            self._led_anim_task = None
+
+    async def _flash_task(self, r: int, g: int, b: int) -> None:
+        try:
+            # 閃爍 2 次
+            for _ in range(2):
+                if self.led:
+                    self.led.set_color(r, g, b)
+                await asyncio.sleep_ms(150)
+                if self.led:
+                    self.led.set_color(0, 0, 0)
+                await asyncio.sleep_ms(150)
+            # 最後固定顏色
+            if self.led:
+                self.led.set_color(r, g, b)
+        except asyncio.CancelledError:
+            pass
+
+    async def _breathe_task(self, r: int, g: int, b: int) -> None:
+        import math
+        try:
+            # 進入呼吸前始終先閃爍 2 次作為提示
+            for _ in range(2):
+                if self.led:
+                    self.led.set_color(r, g, b)
+                await asyncio.sleep_ms(150)
+                if self.led:
+                    self.led.set_color(0, 0, 0)
+                await asyncio.sleep_ms(150)
+
+            steps = 100
+            delay_ms = 40  # 一個完整週期: 100 * 40ms = 4秒鐘
+            while True:
+                for i in range(steps):
+                    if not self.led:
+                        return
+                    # Sine curve smoothing (0 -> pi) squared for perfect eye perception
+                    base_ratio = math.sin((i / steps) * math.pi) ** 2
+                    
+                    # 讓最暗的時候保持 10% 的亮度，不要完全熄滅
+                    min_ratio = 0.1
+                    ratio = min_ratio + (1.0 - min_ratio) * base_ratio
+                    
+                    curr_r = int(r * ratio)
+                    curr_g = int(g * ratio)
+                    curr_b = int(b * ratio)
+                    
+                    self.led.set_color(curr_r, curr_g, curr_b)
+                    await asyncio.sleep_ms(delay_ms)
+        except asyncio.CancelledError:
+            pass
+
+    def _trigger_led_by_state(self, visual_state: str) -> None:
+        self._cancel_anim()
+        
+        color_map = {
+            "LEARNING": (255, 50, 0),
+            "SHORT_REST": (0, 255, 50),
+            "LONG_REST": (0, 50, 255),
+            "PAUSED": (30, 30, 0),  # 微弱橘黃警戒
+            "IDLE": (10, 10, 10),   # 微弱白光待機
+        }
+        color = color_map.get(visual_state, (0, 0, 0))
+        
+        if visual_state == "LONG_REST":
+            # 長休息: 閃爍後呼吸
+            self._led_anim_task = asyncio.create_task(self._breathe_task(*color))
+        elif visual_state in ("LEARNING", "SHORT_REST"):
+            # 工作或短休息: 閃爍後常亮
+            self._led_anim_task = asyncio.create_task(self._flash_task(*color))
+        else:
+            # 待機或暫停：直接切入靜態常亮，沒有動畫
+            if self.led: 
+                self.led.set_color(*color)
 
     async def _flush_queue_bg(self) -> None:
         import network
@@ -102,7 +201,8 @@ class PomodoroApp(BaseApp):
         """
         self.log("Foreground loop entered.")
         dm = DisplayManager(self.manager.display)
-        prev_state = self.timer.state  # IDEA: 用於偵測狀態自然轉換（如自然結束）
+        prev_state = self.timer.state  
+        # NOTE: 用於偵測狀態自然轉換（如自然結束）
 
         while True:
             # 1. 驅動狀態機 (步進時間)
@@ -117,18 +217,27 @@ class PomodoroApp(BaseApp):
             current_round = snap.get("current_count", 1)
             target_round = snap.get("target_count", 4)
 
-            # 3. 組合顯示字串
+            # 3. 組合顯示字串與 LED 狀態
             if state == PomodoroState.WORK:
                 if sub_state == PomodoroState.LEARNING:
                     title = "FOCUSING"
+                    v_state = "LEARNING"
                 else:
                     title = "L.REST" if rest_type == PomodoroState.LONG_REST else "S.REST"
+                    v_state = "LONG_REST" if rest_type == PomodoroState.LONG_REST else "SHORT_REST"
             elif state == PomodoroState.PAUSE:
                 title = "PAUSED"
+                v_state = "PAUSED"
             else:
                 title = "IDLE"
+                v_state = "IDLE"
 
             progress_str = f"{current_round}/{target_round}"
+
+            # 控制 LED 切換與特效
+            if self._visual_state != v_state:
+                self._visual_state = v_state
+                self._trigger_led_by_state(v_state)
 
             # 4. 渲染
             dm.clear()
