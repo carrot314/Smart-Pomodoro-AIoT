@@ -4393,3 +4393,13 @@ index 11e49cc..4847c34 100644
 </details>
 
 ---
+
+## 📅 2026-04-22 23:41:43 +0800
+- **訊息**: feat: reorganize project structure into feature-based folders, update demo UI with AI camera support, and initialize automated tracking tools
+- **Commit ID**: `2833c06`
+<details>
+<summary>📂 查看變動目錄結構 (點擊展開內容)</summary>
+
+</details>
+
+---
