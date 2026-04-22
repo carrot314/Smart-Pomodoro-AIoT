@@ -13,10 +13,10 @@ class HashedUploadPath:
 
     def __call__(self, instance, filename):
         # 取得副檔名 (例如 .jpg, .png)
-        ext = filename.split('.')[-1].lower()
-        
+        ext = filename.split(".")[-1].lower()
+
         # 確保 instance 有 file_hash 屬性，防呆機制
-        if hasattr(instance, 'file_hash') and instance.file_hash:
+        if hasattr(instance, "file_hash") and instance.file_hash:
             short_hash = instance.file_hash[:12]
         else:
             short_hash = "unhashed_file"
@@ -29,7 +29,7 @@ class HashedUploadPath:
 class ImageFile(models.Model):
     file = models.ImageField(
         # ✨ 這裡直接呼叫並傳入資料夾名稱！未來有 VideoFile 就傳入 "videos"
-        upload_to=HashedUploadPath("images"), 
+        upload_to=HashedUploadPath("images"),
         verbose_name="圖片文件",
         help_text="圖片文件",
     )

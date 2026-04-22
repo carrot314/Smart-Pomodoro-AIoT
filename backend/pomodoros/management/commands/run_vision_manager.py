@@ -6,6 +6,7 @@ import signal
 from pathlib import Path
 from typing import Any
 
+import redis.exceptions
 import yaml
 from channels.layers import get_channel_layer
 from django.core.management.base import BaseCommand
@@ -27,7 +28,10 @@ class Command(BaseCommand):
     動態傾聽 vision_manager_events 群組以啟動相應的疲勞分析器 (FatigueDetector)。
     """
 
-    help = "Starts the Vision Worker Manager to dynamically spawn OpenCV processes via Django Channels."
+    help = (
+        "Starts the Vision Worker Manager to dynamically spawn OpenCV processes "
+        "via Django Channels."
+    )
 
     def handle(self, *args: Any, **options: Any) -> None:
         """進入點：啟動異步主迴圈。
@@ -48,6 +52,10 @@ class Command(BaseCommand):
         except (KeyboardInterrupt, asyncio.CancelledError):
             self.stdout.write(
                 self.style.WARNING("\nManager correctly shut down via Graceful Exit.")
+            )
+        except redis.exceptions.ConnectionError as e:
+            self.stdout.write(
+                self.style.WARNING(f"\nManager shut down (Redis connection closed: {e}).")
             )
 
     async def run_async(self) -> None:
@@ -72,9 +80,7 @@ class Command(BaseCommand):
             if current_task and not current_task.done():
                 current_task.cancel()
 
-        # Windows 不支援在 asyncio loop 中監聽 SIGTERM
-        if hasattr(signal, "SIGTERM") and os.name != "nt":
-            loop.add_signal_handler(signal.SIGTERM, _handle_sigterm)
+        loop.add_signal_handler(signal.SIGTERM, _handle_sigterm)
 
         manager_channel_name = await channel_layer.new_channel()
         await channel_layer.group_add("vision_manager_events", manager_channel_name)

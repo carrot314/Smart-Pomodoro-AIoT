@@ -1,13 +1,20 @@
-import json
-import requests
-from rest_framework import viewsets
-from rest_framework.decorators import action
-from rest_framework.permissions import IsAuthenticatedOrReadOnly
+import calendar
+from datetime import date, datetime
+
+from rest_framework import status, viewsets
+from rest_framework.permissions import IsAuthenticated, IsAuthenticatedOrReadOnly
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .docs import PomodoroSchema, PomodoroWsSchema, TagSchema
+from devices.authentication import DeviceKeyAuthentication
+
+from .docs import (
+    DeviceUploadPomodoroSchema,
+    PomodoroSchema,
+    PomodoroWsSchema,
+    TagSchema,
+)
 from .filters import PomodoroFilter
 from .models import Pomodoro, Tag
 from .serializers import (
@@ -16,6 +23,7 @@ from .serializers import (
     PomodoroSerializer,
     TagSerializer,
 )
+from .services import rebuild_user_stats
 
 
 @PomodoroSchema.pomodoro_viewset_schema
@@ -56,70 +64,6 @@ class PomodoroView(viewsets.ModelViewSet):
         """
         serializer.save(user=self.request.user)
 
-    @action(detail=True, methods=["get"], url_path="ai-report")
-    def ai_report(self, request: Request, pk: str | None = None) -> Response:
-        """生成當次番茄鐘的 AI 分析報告 (使用本地 Ollama LLM)"""
-        pomodoro = self.get_object()
-        history = pomodoro.history or []
-
-        # 1. 基礎統計數據
-        sleeping_count = sum(1 for e in history if "睡覺" in e.get("msg", ""))
-        yawning_count = sum(1 for e in history if "哈欠" in e.get("msg", ""))
-        no_face_count = sum(1 for e in history if "無人臉" in e.get("msg", ""))
-        
-        # 計算初步分數
-        deduction = (sleeping_count * 10) + (yawning_count * 5) + (no_face_count * 2)
-        focus_score = max(0, 100 - deduction)
-
-        # 2. 構建 LLM Prompt
-        prompt = (
-            f"你是一位專業的 AI 效率管理教練。請根據以下番茄鐘專注數據，寫一段繁體中文的專業分析與建議（約 100 字）。\n"
-            f"數據內容：\n"
-            f"- 專注分數：{focus_score}/100\n"
-            f"- 偵測到睡覺次數：{sleeping_count}\n"
-            f"- 打哈欠次數：{yawning_count}\n"
-            f"- 離座/人臉失蹤次數：{no_face_count}\n\n"
-            f"請直接給出建議，不要說『好的』或『根據數據...』等廢話。"
-        )
-
-        recommendation = ""
-        try:
-            # 3. 呼叫本地 Ollama API (預設使用 llama3 模型)
-            # 注意：這裡使用了同步 requests，在生產環境建議改用異步或背景任務
-            ollama_url = "http://localhost:11434/api/generate"
-            payload = {
-                "model": "llama3", 
-                "prompt": prompt,
-                "stream": False,
-                "options": {
-                    "num_predict": 200,
-                    "temperature": 0.7
-                }
-            }
-            response = requests.post(ollama_url, json=payload, timeout=10)
-            if response.status_code == 200:
-                recommendation = response.json().get("response", "").strip()
-        except Exception as e:
-            recommendation = f"【系統提示：本地端 LLM (Ollama) 未啟動，改由簡易規則生成建議】\n"
-            if focus_score >= 80:
-                recommendation += "表現不錯，繼續維持！"
-            else:
-                recommendation += "偵測到明顯疲勞，建議喝杯水並休息 5 分鐘。"
-
-        return Response({
-            "pomodoro_id": pomodoro.id,
-            "focus_score": focus_score,
-            "stats": {
-                "sleeping": sleeping_count,
-                "yawning": yawning_count,
-                "no_face": no_face_count,
-            },
-            "recommendation": recommendation,
-            "llm_mode": True,
-            "start_time": pomodoro.start_time,
-            "end_time": pomodoro.end_time,
-        })
-
 
 @TagSchema.tag_viewset_schema
 class TagView(viewsets.ModelViewSet):
@@ -152,3 +96,253 @@ class PomodoroTimerWsDoc(APIView):
             Response: 空的 Response 物件。
         """
         return Response()
+
+
+@DeviceUploadPomodoroSchema.device_upload_schema
+class DeviceUploadPomodoroView(APIView):
+    """ESP32 設備專用的番茄鐘記錄上傳 API。
+
+    透過 ``X-Device-ID`` 與 ``X-Device-Key`` Header 進行設備認證，
+    認證成功後 ``request.user`` 為設備擁有者，``request.auth`` 為 Device 實例。
+
+    沿用 ``PomodoroCreateSerializer`` 進行資料驗證與建立，
+    ``user`` 與 ``device`` 欄位由 View 自動填入，ESP32 無需提供。
+
+    Request Body（JSON）範例::
+
+        {
+            "start_time": "2026-04-14T10:00:00+08:00",
+            "end_time": "2026-04-14T10:25:00+08:00",
+            "is_completed": true,
+            "history": [
+                {"time": 1744596000.0, "change": [0, 1], "msg": "開始專注"},
+                {"time": 1744597500.0, "change": [1, 0], "msg": "自然結束"}
+            ],
+            "tags": ["專注", "學習"]
+        }
+    """
+
+    authentication_classes = [DeviceKeyAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        """接收 ESP32 上傳的番茄鐘完整記錄。
+
+        Args:
+            request (Request): DRF 請求物件。
+                - ``request.user``: 設備擁有者 (User)。
+                - ``request.auth``: 設備實例 (Device)。
+
+        Returns:
+            Response: 建立成功回傳 201 與記錄資料；
+                驗證失敗回傳 400 與錯誤訊息。
+        """
+        from datetime import UTC, datetime
+        from typing import Any
+
+        # 將 API 收到的 JSON 資料轉換為可變的字典
+        data: dict[str, Any] = dict(request.data)  # type: ignore[arg-type]
+
+        # MicroPython 時間戳是從 2000-01-01 開始，標準 Unix 紀元是 1970-01-01
+        # 因 ESP32 的 RTC 接收了包含當地時區 (Local Time) 的時間同步，
+        # 計算實際的標準 UTC Unix 紀元需要先減去這個時區偏移量。
+        from django.utils.timezone import localtime
+
+        local_now = localtime()
+        utcoffset = local_now.utcoffset()
+        tz_offset = utcoffset.total_seconds() if utcoffset is not None else 0
+        epoch_offset = 946684800 - int(tz_offset)
+
+        # 將 start_time 從 MP 紀元轉換為 DRF 支援的 ISO 字串
+        if "start_time" in data and isinstance(data["start_time"], (int, float)):
+            unix_time = data["start_time"] + epoch_offset
+            dt = datetime.fromtimestamp(unix_time, tz=UTC)
+            data["start_time"] = dt.isoformat()
+
+        # history 內的時間戳轉換為標準 Unix 紀元
+        if "history" in data and isinstance(data["history"], list):
+            for item in data["history"]:
+                if "time" in item and isinstance(item["time"], (int, float)):
+                    item["time"] += epoch_offset
+
+        # 如果連線當下是結束，通常以最後一個歷史紀錄當作 end_time
+        if "end_time" not in data and "history" in data and data["history"]:
+            last_history_time = data["history"][-1].get("time")
+            if last_history_time:
+                # 這裡已經被轉換過，直接使用
+                dt_end = datetime.fromtimestamp(last_history_time, tz=UTC)
+                data["end_time"] = dt_end.isoformat()
+
+        serializer = PomodoroCreateSerializer(data=data)
+
+        if not serializer.is_valid():
+            print(f"DEBUG: DeviceUploadPomodoroView 序列化失敗: {serializer.errors}")
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        serializer.save(user=request.user, device=request.auth)
+        return Response(serializer.data, status=status.HTTP_201_CREATED)
+
+
+# ── 儀表板統計 API ──────────────────────────────────────────────────
+
+
+class PomodoroSummaryView(APIView):
+    """番茄鐘時間區間統計摘要。
+
+    回傳指定起訖日期內的總專注分鐘數與完成番茄鐘個數。
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @PomodoroSchema.summary_schema
+    def get(self, request: Request) -> Response:
+        """取得指定時間區間內的專注分鐘總計與完成番茄鐘個數。
+
+        Query Params:
+            start_date (str): 起始日期 (YYYY-MM-DD)，選填，預設為今天。
+            end_date (str): 結束日期 (YYYY-MM-DD)，選填，預設為今天。
+
+        Returns:
+            Response: { focus_minutes, completed_count }
+        """
+        from .history_utils import compute_stats
+
+        today = date.today()
+        try:
+            start_date = (
+                datetime.strptime(request.query_params["start_date"], "%Y-%m-%d").date()
+                if "start_date" in request.query_params
+                else today
+            )
+            end_date = (
+                datetime.strptime(request.query_params["end_date"], "%Y-%m-%d").date()
+                if "end_date" in request.query_params
+                else today
+            )
+        except ValueError:
+            return Response(
+                {"detail": "日期格式錯誤，請使用 YYYY-MM-DD"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        pomodoros = Pomodoro.objects.filter(
+            user=request.user,
+            start_time__date__gte=start_date,
+            start_time__date__lte=end_date,
+        )
+
+        total_focus = 0.0
+        completed_count = 0
+        for p in pomodoros:
+            stats = compute_stats(p.history or [])
+            total_focus += stats["focus_minutes"]
+            if p.is_completed:
+                completed_count += 1
+
+        return Response({
+            "focus_minutes": round(total_focus, 2),
+            "completed_count": completed_count,
+        })
+
+
+class PomodoroStreakView(APIView):
+    """番茄鐘生涯統計（連續天數 / 歷史最高 / 總時長）。
+
+    直接讀取 User 資料表中維護的統計欄位，不重新掃描所有番茄鐘。
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @PomodoroSchema.streak_schema
+    def get(self, request: Request) -> Response:
+        """取得當前使用者的生涯統計欄位。
+
+        Returns:
+            Response: { total_focus_minutes, current_streak, longest_streak }
+        """
+        user = request.user
+        today = date.today()
+        last = user.last_completed_date  # type: ignore[union-attr]
+        # 若上次完成日期已超過昨天，則即時歸零（不需排程）
+        if last is not None and (today - last).days > 1:
+            user.current_streak = 0  # type: ignore[union-attr]
+
+        return Response({
+            "total_focus_minutes": user.total_focus_minutes,  # type: ignore[union-attr]
+            "current_streak": user.current_streak,  # type: ignore[union-attr]
+            "longest_streak": user.longest_streak,  # type: ignore[union-attr]
+        })
+
+
+class PomodoroHeatmapView(APIView):
+    """番茄鐘指定月份每日專注時間列表。
+
+    回傳整個月每天的專注分鐘數（浮點數陣列），
+    當天無紀錄則以 0.0 補位，供前端直接渲染熱力圖或長條圖。
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @PomodoroSchema.heatmap_schema
+    def get(self, request: Request) -> Response:
+        """取得指定月份每一天的專注分鐘數。
+
+        Query Params:
+            year (int): 年份，選填，預設為當年。
+            month (int): 月份（1~12），選填，預設為當月。
+
+        Returns:
+            Response: list[float]
+        """
+        from .history_utils import compute_stats
+
+        today = date.today()
+        try:
+            year = int(request.query_params.get("year", today.year))
+            month = int(request.query_params.get("month", today.month))
+            if not (1 <= month <= 12):
+                raise ValueError
+        except ValueError:
+            return Response(
+                {"detail": "year/month 格式錯誤，month 需為 1~12 的整數"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        pomodoros = Pomodoro.objects.filter(
+            user=request.user,
+            start_time__year=year,
+            start_time__month=month,
+        )
+
+        daily: dict[date, float] = {}
+        for p in pomodoros:
+            day = p.start_time.astimezone().date()
+            stats = compute_stats(p.history or [])
+            daily[day] = round(daily.get(day, 0.0) + stats["focus_minutes"], 2)
+
+        days_in_month = calendar.monthrange(year, month)[1]
+        result = [
+            daily.get(date(year, month, d), 0.0)
+            for d in range(1, days_in_month + 1)
+        ]
+        return Response(result)
+
+
+class PomodoroRebuildStatsView(APIView):
+    """手動觸發生涯統計重算。
+
+    POST 時去操所有 ``is_completed=True`` 的番茄鐘將統計欄位從零重算并寫回，
+    適用於資料更新後手動修正絵計偏差的情況。
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @PomodoroSchema.rebuild_stats_schema
+    def post(self, request: Request) -> Response:
+        """從過往番茄鐘歷史重算生涯統計。
+
+        Returns:
+            Response: 重算後的統計結果與掃描的番茄鐘數量。
+        """
+        result = rebuild_user_stats(request.user.pk)
+        return Response(result, status=status.HTTP_200_OK)

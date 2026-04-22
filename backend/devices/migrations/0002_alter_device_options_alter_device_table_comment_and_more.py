@@ -4,23 +4,27 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     dependencies = [
-        ('devices', '0001_initial'),
+        ("devices", "0001_initial"),
     ]
 
     operations = [
         migrations.AlterModelOptions(
-            name='device',
-            options={'ordering': ['id'], 'verbose_name': '裝置', 'verbose_name_plural': '裝置列表'},
+            name="device",
+            options={"ordering": ["id"], "verbose_name": "裝置", "verbose_name_plural": "裝置列表"},
         ),
         migrations.AlterModelTableComment(
-            name='device',
-            table_comment='裝置',
+            name="device",
+            table_comment="裝置",
         ),
         migrations.AlterField(
-            model_name='device',
-            name='device_type',
-            field=models.CharField(choices=[('pomodoro', '番茄鐘'), ('camera', '攝影機'), ('other', '其他')], default='other', help_text='裝置類型', max_length=50),
+            model_name="device",
+            name="device_type",
+            field=models.CharField(
+                choices=[("pomodoro", "番茄鐘"), ("camera", "攝影機"), ("other", "其他")],
+                default="other",
+                help_text="裝置類型",
+                max_length=50,
+            ),
         ),
     ]
