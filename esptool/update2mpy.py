@@ -10,8 +10,8 @@ IGNORE_PATTERNS = [".git", "__pycache__", ".vscode", ".DS_Store"]
 
 # ⚠️ 保持為純文字 .py 的檔案與資料夾 (不上傳 .mpy)
 DO_NOT_COMPILE_FILES = ["boot.py", "main.py"]
-# DO_NOT_COMPILE_DIRS = ["async_websocket_client"]
-DO_NOT_COMPILE_DIRS = []
+DO_NOT_COMPILE_DIRS = ["async_websocket_client"]
+# DO_NOT_COMPILE_DIRS = []
 # --------------
 
 

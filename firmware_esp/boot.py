@@ -5,6 +5,23 @@
 #webrepl.start()
 import os
 
+import network
+
+
+def reset_network_interfaces():
+    # 強制重置網路介面，確保無殘留連線或 AP 模式
+    try:
+        sta = network.WLAN(network.STA_IF)
+        if sta.active():
+            sta.disconnect()
+            sta.active(False)
+            
+        ap = network.WLAN(network.AP_IF)
+        if ap.active():
+            ap.active(False)
+    except Exception as e:
+        print("[boot] Reset network error:", e)
+
 
 def check_config():
     files = os.listdir()
@@ -30,5 +47,6 @@ def check_config():
     else:
         print("[boot] Config found, proceeding to boot.")
 
-# 執行檢查
+# 執行檢查與重置
+reset_network_interfaces()
 check_config()

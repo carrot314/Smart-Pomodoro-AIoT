@@ -1,10 +1,7 @@
-import socket
 
 import machine
-import network
-import uasyncio as asyncio
 from lib.base_app import BaseApp
-from lib.common import load_config, save_config
+from lib.common import load_config
 
 
 class WebApp(BaseApp):
@@ -159,181 +156,34 @@ class WebApp(BaseApp):
 
     async def on_start(self) -> None:
         """應用程式進入點。
-
-        啟動 WLAN AP 熱點與 Socket 連線監聽。
+        
+        寫入 `web_config.flag` 檔案並重啟設備。
+        下次開機時 `main.py` 會攔截此 flag 並進入無干擾的獨立 `standalone_web` 環境。
         """
+        import time
+
         from lib.display_manager import DisplayManager
+        
         dm = DisplayManager(self.manager.display)
         dm.clear()
         dm.draw_header_centered("Web Config")
-        dm.draw_text_centered("Loading AP...", 36)
+        dm.draw_text_centered("Rebooting...", 36)
         dm.commit()
 
-        # 啟動 AP (熱點)
-        ap = network.WLAN(network.AP_IF)
-        ap.active(True)
-        ap.config(essid="Pomodoro-Config")
-        self.ap_active = True
-        
-        # 開啟 Server Socket
-        self.server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        self.server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.server_socket.bind(("", 80))
-        self.server_socket.listen(1)
-        # 設定為非阻塞，以免卡死事件循環
-        self.server_socket.setblocking(False)
+        try:
+            with open("web_config.flag", "w") as f:
+                f.write("1")
+        except Exception as e:
+            self.log(f"無法寫入 Flag: {e}")
 
-        ip = ap.ifconfig()[0]
-        self.log("AP started. IP:", ip)
-        
-        # 更新顯示
-        dm.clear()
-        dm.draw_header_centered("Web Config")
-        dm.draw_text_centered(f"{ip}", 30)
-        dm.draw_text_centered("Connect AP", 45)
-        dm.commit()
+        # 給畫面一點時間顯示
+        time.sleep(0.5)
+        machine.reset()
 
     async def on_stop(self) -> None:
-        """應用程式結束點。
+        pass
+        
+    async def on_loop(self) -> None:
+        pass
 
-        安全關閉 Socket 連線與 AP，釋放硬體資源。
-        """
-        self.log("Stopping WebApp...")
-        if self.server_socket:
-            try:
-                self.server_socket.close()
-            except Exception:
-                pass
-            self.server_socket = None
-        if self.ap_active:
-            ap = network.WLAN(network.AP_IF)
-            ap.active(False)
-            self.ap_active = False
 
-    async def async_sendall(self, conn, data: bytes) -> bool:
-        """於非阻塞模式下分塊發送數據。
-
-        防止因單一 Socket 緩衝區滿溢而阻塞整個系統的協程事件調度。
-
-        Args:
-            conn (socket): 對外連接的 Socket 實例。
-            data (bytes): 欲送出的字節資料陣列。
-
-        Returns:
-            bool: 是否成功傳送全數資料。
-        """
-        conn.setblocking(False)
-        total_sent = 0
-        timeout = 50  # 最大等待 5.0 秒
-        while total_sent < len(data) and timeout > 0:
-            try:
-                # 視系統底層 buffersize，一次可能送出數百至上千 bytes
-                sent = conn.send(data[total_sent:])
-                if sent > 0:
-                    total_sent += sent
-            except OSError as e:
-                if e.args[0] == 11:  # EAGAIN
-                    pass
-                else:
-                    raise
-            
-            if total_sent < len(data):
-                await asyncio.sleep_ms(100)
-                timeout -= 1
-        return total_sent == len(data)
-
-    async def handle_conn(self, conn, addr) -> None:
-        """非同步處理個別客戶端的 HTTP 請求連線。
-
-        Args:
-            conn (socket): 接收到的客戶端對象。
-            addr (tuple): 客戶端的網路位址資訊。
-        """
-        try:
-            conn.setblocking(False)
-            timeout = 20  # 最大等待 2.0 秒
-            request_bytes = b""
-            
-            # 非同步等待客戶端發送資料
-            while timeout > 0:
-                try:
-                    chunk = conn.recv(2048)
-                    if chunk == b"":
-                        break  # 連線已關閉
-                    request_bytes += chunk
-                    # 只要收到資料即中斷 (簡單的 HTTP 請求處理)
-                    if len(request_bytes) > 0:
-                        break
-                except OSError as e:
-                    # 11: EAGAIN
-                    if e.args[0] == 11:
-                        pass
-                    else:
-                        raise
-                
-                await asyncio.sleep_ms(100)
-                timeout -= 1
-                
-            if not request_bytes:
-                return
-
-            try:
-                request = request_bytes.decode("utf-8")
-            except Exception:
-                # 預防解碼失敗
-                request = ""
-
-            # 不使用 setblocking(True)，改用非同步的 async_sendall
-            conn.setblocking(False)
-
-            if "POST /set" in request:
-                parts = request.split("\r\n\r\n")
-                if len(parts) > 1:
-                    body = parts[1]
-                    raw_params = {
-                        pair.split("=")[0]: pair.split("=")[1]
-                        for pair in body.split("&")
-                        if "=" in pair
-                    }
-                    decoded_params = {k: self._url_decode(v) for k, v in raw_params.items()}
-
-                    if save_config(decoded_params):
-                        response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
-                        response += "<h2>設定成功！</h2><p>系統重啟中...</p>"
-                        await self.async_sendall(conn, response.encode("utf-8"))
-                        conn.close()
-                        await asyncio.sleep(2)
-                        machine.reset()
-            elif "GET /" in request:
-                response = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
-                response += self._get_html()
-                await self.async_sendall(conn, response.encode("utf-8"))
-                
-        except Exception as e:
-            self.log(f"Handle conn error {addr}: {e}")
-        finally:
-            try:
-                conn.close()
-            except Exception:
-                pass
-
-    async def on_loop(self):
-        """WebApp 在前台的持續主循環。
-
-        負責每隔 50ms 檢查是否有新的 TCP Socket 請求，一旦有連線，
-        即刻將其外包派遞給 `handle_conn` 非同步處理。
-        """
-        while True:
-            if not self.server_socket:
-                await asyncio.sleep_ms(100)
-                continue
-                
-            try:
-                conn, addr = self.server_socket.accept()
-                # 收到連線後，立刻丟進協程背景處理，不要阻塞主迴圈
-                asyncio.create_task(self.handle_conn(conn, addr))
-            except OSError:
-                # 沒有新連線時會發出 OSError (EAGAIN)
-                pass
-                
-            await asyncio.sleep_ms(50)
