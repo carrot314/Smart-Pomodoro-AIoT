@@ -2,7 +2,7 @@ import machine
 import uasyncio as asyncio
 import ujson
 from base_app import BaseApp
-from common import RGBLed, build_server_url
+from common import Display, RGBLed, build_server_url
 from display_manager import DisplayManager
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
@@ -43,20 +43,114 @@ class PomodoroApp(BaseApp):
     name = "Pomodoro"
     icon = bytearray(
         [
-            0x00, 0x0F, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x1F, 0x00, 0x00, 0x1F, 0x00,
-            0x00, 0x1E, 0x00, 0x07, 0xDE, 0xE0, 0x0F, 0xFF, 0xF0, 0x1F, 0xFF, 0xF8,
-            0x3F, 0xFF, 0xFC, 0x7F, 0xFF, 0xFE, 0x7F, 0xFF, 0xFE, 0x7F, 0xFF, 0xFE,
-            0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF,
-            0x7F, 0xFF, 0xFE, 0x7F, 0xFF, 0xFE, 0x3F, 0xFF, 0xFC, 0x1F, 0xFF, 0xF8,
-            0x0F, 0xFF, 0xF0, 0x07, 0xFF, 0xE0, 0x03, 0xFF, 0xC0, 0x00, 0x7E, 0x00,
+            0x00,
+            0x0F,
+            0x00,
+            0x00,
+            0x1F,
+            0x00,
+            0x00,
+            0x1F,
+            0x00,
+            0x00,
+            0x1F,
+            0x00,
+            0x00,
+            0x1E,
+            0x00,
+            0x07,
+            0xDE,
+            0xE0,
+            0x0F,
+            0xFF,
+            0xF0,
+            0x1F,
+            0xFF,
+            0xF8,
+            0x3F,
+            0xFF,
+            0xFC,
+            0x7F,
+            0xFF,
+            0xFE,
+            0x7F,
+            0xFF,
+            0xFE,
+            0x7F,
+            0xFF,
+            0xFE,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0xFF,
+            0x7F,
+            0xFF,
+            0xFE,
+            0x7F,
+            0xFF,
+            0xFE,
+            0x3F,
+            0xFF,
+            0xFC,
+            0x1F,
+            0xFF,
+            0xF8,
+            0x0F,
+            0xFF,
+            0xF0,
+            0x07,
+            0xFF,
+            0xE0,
+            0x03,
+            0xFF,
+            0xC0,
+            0x00,
+            0x7E,
+            0x00,
         ]
     )
     icon_small = bytearray(
         [
-            0x00, 0x00, 0x01, 0x80, 0x03, 0xC0, 0x03, 0xC0,
-            0x1F, 0xF8, 0x3F, 0xFC, 0x7F, 0xFE, 0x7F, 0xFE,
-            0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE, 0x7F, 0xFE,
-            0x3F, 0xFC, 0x1F, 0xF8, 0x07, 0xE0, 0x00, 0x00,
+            0x00,
+            0x00,
+            0x01,
+            0x80,
+            0x03,
+            0xC0,
+            0x03,
+            0xC0,
+            0x1F,
+            0xF8,
+            0x3F,
+            0xFC,
+            0x7F,
+            0xFE,
+            0x7F,
+            0xFE,
+            0x7F,
+            0xFE,
+            0x7F,
+            0xFE,
+            0x7F,
+            0xFE,
+            0x7F,
+            0xFE,
+            0x3F,
+            0xFC,
+            0x1F,
+            0xF8,
+            0x07,
+            0xE0,
+            0x00,
+            0x00,
         ]
     )
 
@@ -86,15 +180,20 @@ class PomodoroApp(BaseApp):
         """進入前台時呼叫"""
         self.log("on_start called.")
         self.log("[POMO] Sync timer started/resumed.")
-        
+
         try:
             self.led = RGBLed(pins=(25, 26, 27))
         except Exception as e:
             self.log(f"LED Init failed: {e}")
             self.led = None
-            
+        try:
+            self.display = Display()
+        except Exception as e:
+            self.log(f"Display Init failed: {e}")
+            self.display = None
+
         self._visual_state = None  # Reset visual state detection
-        
+
         asyncio.create_task(self._flush_queue_bg())
 
     async def on_stop(self) -> None:
@@ -107,7 +206,7 @@ class PomodoroApp(BaseApp):
         self.log("on_stop called.")
 
     def _cancel_anim(self) -> None:
-        if hasattr(self, '_led_anim_task') and self._led_anim_task:
+        if hasattr(self, "_led_anim_task") and self._led_anim_task:
             self._led_anim_task.cancel()
             self._led_anim_task = None
 
@@ -129,6 +228,7 @@ class PomodoroApp(BaseApp):
 
     async def _breathe_task(self, r: int, g: int, b: int) -> None:
         import math
+
         try:
             # 進入呼吸前始終先閃爍 2 次作為提示
             for _ in range(2):
@@ -147,15 +247,15 @@ class PomodoroApp(BaseApp):
                         return
                     # Sine curve smoothing (0 -> pi) squared for perfect eye perception
                     base_ratio = math.sin((i / steps) * math.pi) ** 2
-                    
+
                     # 讓最暗的時候保持 10% 的亮度，不要完全熄滅
                     min_ratio = 0.1
                     ratio = min_ratio + (1.0 - min_ratio) * base_ratio
-                    
+
                     curr_r = int(r * ratio)
                     curr_g = int(g * ratio)
                     curr_b = int(b * ratio)
-                    
+
                     self.led.set_color(curr_r, curr_g, curr_b)
                     await asyncio.sleep_ms(delay_ms)
         except asyncio.CancelledError:
@@ -163,16 +263,16 @@ class PomodoroApp(BaseApp):
 
     def _trigger_led_by_state(self, visual_state: str) -> None:
         self._cancel_anim()
-        
+
         color_map = {
             "LEARNING": (255, 50, 0),
             "SHORT_REST": (0, 255, 50),
             "LONG_REST": (0, 50, 255),
-            "PAUSED": (30, 30, 0),  # 微弱橘黃警戒
-            "IDLE": (10, 10, 10),   # 微弱白光待機
+            "PAUSED": (255, 0, 0),  # 微弱橘黃警戒
+            "IDLE": (30, 30, 30),  # 微弱白光待機
         }
         color = color_map.get(visual_state, (0, 0, 0))
-        
+
         if visual_state == "LONG_REST":
             # 長休息: 閃爍後呼吸
             self._led_anim_task = asyncio.create_task(self._breathe_task(*color))
@@ -181,14 +281,15 @@ class PomodoroApp(BaseApp):
             self._led_anim_task = asyncio.create_task(self._flash_task(*color))
         else:
             # 待機或暫停：直接切入靜態常亮，沒有動畫
-            if self.led: 
+            if self.led:
                 self.led.set_color(*color)
 
     async def _flush_queue_bg(self) -> None:
         import network
+
         if not network.WLAN(network.STA_IF).isconnected():
             return
-        await asyncio.sleep(1) # 等待 UI 渲染一下
+        await asyncio.sleep(1)  # 等待 UI 渲染一下
         await self.flush_queue()
 
     async def on_loop(self) -> None:
@@ -201,7 +302,7 @@ class PomodoroApp(BaseApp):
         """
         self.log("Foreground loop entered.")
         dm = DisplayManager(self.manager.display)
-        prev_state = self.timer.state  
+        prev_state = self.timer.state
         # NOTE: 用於偵測狀態自然轉換（如自然結束）
 
         while True:
@@ -223,8 +324,14 @@ class PomodoroApp(BaseApp):
                     title = "FOCUSING"
                     v_state = "LEARNING"
                 else:
-                    title = "L.REST" if rest_type == PomodoroState.LONG_REST else "S.REST"
-                    v_state = "LONG_REST" if rest_type == PomodoroState.LONG_REST else "SHORT_REST"
+                    title = (
+                        "L.REST" if rest_type == PomodoroState.LONG_REST else "S.REST"
+                    )
+                    v_state = (
+                        "LONG_REST"
+                        if rest_type == PomodoroState.LONG_REST
+                        else "SHORT_REST"
+                    )
             elif state == PomodoroState.PAUSE:
                 title = "PAUSED"
                 v_state = "PAUSED"
@@ -248,6 +355,7 @@ class PomodoroApp(BaseApp):
             # ── 藍色區 (row 16-63)：大字倒計時 ──
             mins, secs = divmod(cd, 60)
             time_str = f"{mins:02d}:{secs:02d}"
+            self.display.numbers(mins, secs)
             # 3x 縮放: 5字元 * 8px * 3 = 120px，水平置中
             # 垂直置中於藍色區 48px 上半段 (y=16+5=21 讓視覺置中)
             dm.draw_scaled_text_centered(time_str, 22, scale=3)
@@ -273,13 +381,13 @@ class PomodoroApp(BaseApp):
                 # 正常線性進度條
                 # progress = elapsed / total_seg if total_seg > 0 else 0.0
                 t = elapsed / total_seg if total_seg > 0 else 0.0
-                
+
                 # 客製化平滑曲線 (Cubic Polynomial)
                 # 完美貼合：t=0.2 時約為 0.3，t=0.5 時為 0.55
-                progress = t * (1.91 - 2.33 * t + 1.42 * (t ** 2))
+                progress = t * (1.91 - 2.33 * t + 1.42 * (t**2))
                 # 確保數值界於 0.0 到 1.0 之間 (防禦性編程)
                 progress = min(1.0, max(0.0, progress))
-                
+
                 dm.draw_progress_bar(4, 55, 120, 7, progress)
 
             dm.commit()
@@ -291,7 +399,6 @@ class PomodoroApp(BaseApp):
 
             prev_state = state
             await asyncio.sleep_ms(500)
-
 
     def handle_input(self, button_id: int, is_long_press: bool = False) -> None:
         """處理按鍵事件
@@ -374,8 +481,11 @@ class PomodoroApp(BaseApp):
 
     # NOTE: 上傳時需過濾掉的只用於本地渲染的即時欄位
     _UPLOAD_EXCLUDE_KEYS = {
-        "trigger_time", "countdown", "rest_type",
-        "state", "sub_state",
+        "trigger_time",
+        "countdown",
+        "rest_type",
+        "state",
+        "sub_state",
     }
 
     async def _upload_record(self) -> None:
@@ -386,10 +496,7 @@ class PomodoroApp(BaseApp):
         from common import get_server_config
 
         snap = self.timer.now()
-        payload = {
-            k: v for k, v in snap.items()
-            if k not in self._UPLOAD_EXCLUDE_KEYS
-        }
+        payload = {k: v for k, v in snap.items() if k not in self._UPLOAD_EXCLUDE_KEYS}
         chip_id = machine.unique_id().hex()
         payload["device"] = chip_id
         payload["is_completed"] = True
@@ -414,7 +521,9 @@ class PomodoroApp(BaseApp):
             }
 
             self.log(f"Uploading record to {url}")
-            resp = urequests.post(url, data=ujson.dumps(payload), headers=headers, timeout=5)
+            resp = urequests.post(
+                url, data=ujson.dumps(payload), headers=headers, timeout=5
+            )
             status = resp.status_code
             self.log(f"Upload response: {status}")
             if status not in (200, 201):
@@ -458,7 +567,7 @@ class PomodoroApp(BaseApp):
         import network
         import urequests
         from common import get_server_config
-        
+
         if not network.WLAN(network.STA_IF).isconnected():
             return 0
 
@@ -498,9 +607,11 @@ class PomodoroApp(BaseApp):
                 dm.draw_header_centered("Cloud Sync")
                 dm.draw_text_centered(f"Uploading {i+1}/{len(queue)}", 36)
                 dm.commit()
-                
+
             try:
-                resp = urequests.post(url, data=ujson.dumps(record), headers=headers, timeout=5)
+                resp = urequests.post(
+                    url, data=ujson.dumps(record), headers=headers, timeout=5
+                )
                 status = resp.status_code
                 resp.close()
                 if status in (200, 201):
@@ -508,12 +619,12 @@ class PomodoroApp(BaseApp):
                 else:
                     self.log(f"Flush failed at record {i+1}, status {status}")
                     remaining.append(record)
-                    remaining.extend(queue[i+1:])
+                    remaining.extend(queue[i + 1 :])
                     break
             except Exception as e:
                 self.log(f"Flush exception at record {i+1}: {e}")
                 remaining.append(record)
-                remaining.extend(queue[i+1:])
+                remaining.extend(queue[i + 1 :])
                 break
 
         if success_count > 0 or not remaining:
@@ -522,5 +633,5 @@ class PomodoroApp(BaseApp):
                     ujson.dump(remaining, f)
             except:
                 pass
-                
+
         return success_count

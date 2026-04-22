@@ -4,6 +4,7 @@
 供 firmware_esp 各 App 模組共同使用。
 """
 
+import tm1637
 import ujson
 from machine import PWM, Pin
 
@@ -189,7 +190,7 @@ class RGBLed:
 
     def __init__(self, pins=(25, 26, 27), freq=1000) -> None:
         """初始化 PWM 引腳並設定頻率。
-        
+
         Args:
             pins (tuple): RGB LED 的腳位設定 (預設為 (25, 26, 27))
             freq (int): PWM 控制頻率 (預設 1000Hz)
@@ -224,3 +225,29 @@ class RGBLed:
         self.pin_r.deinit()
         self.pin_g.deinit()
         self.pin_b.deinit()
+
+
+
+
+class Display:
+    def __init__(self, pins=(13, 4), brightness: int = 3) -> None:
+        self.device = tm1637.TM1637(clk=Pin(pins[0]), dio=Pin(pins[1]))
+        self.device.brightness(brightness)
+
+    def show(self, text: str) -> None:
+        self.device.show(text)
+
+    def number(self, num: int) -> None:
+        self.device.number(num)
+
+    def numbers(self, num1: int, num2: int, colon: bool = True) -> None:
+        self.device.numbers(num1, num2, colon)
+
+    def scroll(self, text: str, delay: int = 250) -> None:
+        self.device.scroll(text, delay)
+
+    def clear(self) -> None:
+        self.device.write([0, 0, 0, 0])
+
+    def temperature(self, temp: int) -> None:
+        self.device.temperature(temp)

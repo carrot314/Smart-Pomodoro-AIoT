@@ -108,12 +108,15 @@ class AppManager:
           - ADC 腳位: GPIO 35（板載，無需外接元件）
           - 分壓器: 100kΩ / 100kΩ，真實電壓 ÷ 2 後進入 ADC
           - 計算公式: voltage = (ema / 4095) * 3.3 * 2
-          - LiPo 範圍: 3.0V（耗盡） ~ 4.2V（滿電）
+          - LiPo 範圍: 3.0V（耗盡） ~ 4.1V（滿電）
 
         Returns:
             int | None: 電量百分比 0~100，若 ADC 尚未初始化則回傳 None。
         """
         _BAT_HYST = 3  # 閾值：差值超過此值才更新展示
+        BAT_V_MAX = 4.1  # 滿電電壓
+        BAT_V_MIN = 3.0  # 空電電壓
+
         if not self._bat_adc:
             return None
         try:
@@ -131,7 +134,7 @@ class AppManager:
 
             # 電壓與百分比轉換
             voltage = (self._bat_ema / 4095) * 3.3 * 2
-            new_pct = max(0, min(100, int((voltage - 3.0) / (4.2 - 3.0) * 100)))
+            new_pct = max(0, min(100, int((voltage - BAT_V_MIN) / (BAT_V_MAX - BAT_V_MIN) * 100)))
 
             if (
                 self._bat_pct_cached is None
@@ -402,8 +405,7 @@ class AppManager:
                 dm.clear()
 
                 # ── 黃色頂欄（row 0-15）：時間 + 連線狀態 ──
-                # 每分鐘只更新一次字串，減少 GC 壓力
-                current_min = time.time() // 60
+                current_min = time.time() // 10
                 if current_min != last_minute:
                     lt = time.localtime()
                     cached_time_str = f"{lt[3]:02d}:{lt[4]:02d}"
@@ -421,8 +423,6 @@ class AppManager:
                 bat_pct = self.read_battery_pct()
 
                 # 連接中動效：App 存在但尚未連線 → 顯示動畫
-                # WS 僅在 WiFi 已就緒後才算「正在嘗試連接」，否則只是靜態等待
-                # 若 WifiApp 沒加載但背景硬體正在連線？（ESP32有Auto-reconnect，但我們不顯示動畫）
                 w_ing = (not w_con) and (wifi is not None)
                 s_ing = (not s_con) and w_con and (ws is not None)
                 dm.draw_status_bar(
@@ -448,7 +448,6 @@ class AppManager:
                     next_app = apps[next_idx]
 
                     # 2. 繪製兩側縮小圖標 (16x16)
-                    # 左側露出約 1/2，位置偏中
                     dm.draw_icon(
                         (
                             prev_app.icon_small
@@ -458,7 +457,6 @@ class AppManager:
                         14,
                         28,
                     )
-                    # 右側露出約 1/2
                     dm.draw_icon(
                         (
                             next_app.icon_small
