@@ -203,6 +203,9 @@ class PomodoroApp(BaseApp):
             self.led.set_color(0, 0, 0)
             self.led.deinit()
             self.led = None
+        if self.display:
+            self.display.deinit()
+            
         self.log("on_stop called.")
 
     def _cancel_anim(self) -> None:
