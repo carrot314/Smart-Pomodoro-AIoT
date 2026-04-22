@@ -41,10 +41,11 @@ class Command(BaseCommand):
         """
         # 讓本進程成為一個全新的進程群組 Leader，
         # 這樣 run.sh 就能用 kill -- -PGID 殺掉所有孫進程
-        try:
-            os.setsid()
-        except OSError:
-            pass  # 若已是 group leader 則忽略
+        if os.name != "nt":
+            try:
+                os.setsid()
+            except OSError:
+                pass  # 若已是 group leader 則忽略
 
         self.stdout.write(self.style.SUCCESS("Starting Async Vision Worker Manager..."))
         try:
@@ -69,18 +70,22 @@ class Command(BaseCommand):
             self.stdout.write(self.style.ERROR("Django Channels Layer is not configured properly."))
             return
 
-        # 在 asyncio event loop 中掛載 SIGTERM handler
+        # 在 asyncio event loop 中掛載 SIGTERM handler (僅限非 Windows)
         # 當 run.sh 對此進程發 SIGTERM 時，取消目前的 asyncio Task
-        # 這會使 asyncio 拋出 CancelledError，並觸發 finally 區塊執行清理
-        loop = asyncio.get_running_loop()
-        current_task = asyncio.current_task()
+        if os.name != "nt":
+            loop = asyncio.get_running_loop()
+            current_task = asyncio.current_task()
 
-        def _handle_sigterm() -> None:
-            logger.info("Vision Manager: received SIGTERM, initiating graceful shutdown...")
-            if current_task and not current_task.done():
-                current_task.cancel()
+            def _handle_sigterm() -> None:
+                logger.info("Vision Manager: received SIGTERM, initiating graceful shutdown...")
+                if current_task and not current_task.done():
+                    current_task.cancel()
 
-        loop.add_signal_handler(signal.SIGTERM, _handle_sigterm)
+            try:
+                loop.add_signal_handler(signal.SIGTERM, _handle_sigterm)
+            except NotImplementedError:
+                # Windows 的 ProactorEventLoop 或部分環境不支援
+                pass
 
         manager_channel_name = await channel_layer.new_channel()
         await channel_layer.group_add("vision_manager_events", manager_channel_name)
