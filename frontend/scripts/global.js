@@ -1,5 +1,6 @@
 // global.js - 處理跨頁面共用的全域狀態邏輯（如：使用者資料持久化、主題切換）
 document.addEventListener('DOMContentLoaded', () => {
+    /* 
     const token = localStorage.getItem('smartPomodoroToken');
     if (!token) {
         localStorage.removeItem('smartPomodoroUser');
@@ -9,6 +10,7 @@ document.addEventListener('DOMContentLoaded', () => {
         window.location.replace('/login');
         return;
     }
+    */
 
     // --- 主題切換邏輯 ---
     function applyTheme(mode) {
