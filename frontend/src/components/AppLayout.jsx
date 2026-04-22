@@ -7,7 +7,6 @@ const navItems = [
   { to: "/session", icon: "fa-stopwatch", label: "番茄鐘" },
   { to: "/devices", icon: "fa-microchip", label: "裝置管理" },
   { to: "/history", icon: "fa-chart-line", label: "歷史與統計" },
-  { to: "/report", icon: "fa-bolt", label: "AI 分析報告" },
   { to: "/settings", icon: "fa-gear", label: "個人設定" },
 ];
 

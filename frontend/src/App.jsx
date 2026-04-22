@@ -22,7 +22,6 @@ export default function App() {
           <Route path="/devices" element={<DevicesPage />} />
           <Route path="/pairing" element={<DevicesPage />} />
           <Route path="/history" element={<HistoryPage />} />
-          <Route path="/report/:id?" element={<ReportPage />} />
           <Route path="/settings" element={<SettingsPage />} />
         </Route>
       </Route>
