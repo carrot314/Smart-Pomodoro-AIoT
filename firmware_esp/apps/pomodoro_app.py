@@ -2,7 +2,7 @@ import machine
 import uasyncio as asyncio
 import ujson
 from base_app import BaseApp
-from common import Display, RGBLed, build_server_url
+from common import build_server_url
 from display_manager import DisplayManager
 
 from pomodoro import PomodoroSignal, PomodoroState, PomodoroTimer
@@ -158,7 +158,6 @@ class PomodoroApp(BaseApp):
         super().__init__(manager)
         # 使用同步版狀態機
         self.timer = PomodoroTimer(context=self._get_config_context())
-        self.led = None
         self._visual_state = None
         self._led_anim_task = None
 
@@ -181,16 +180,8 @@ class PomodoroApp(BaseApp):
         self.log("on_start called.")
         self.log("[POMO] Sync timer started/resumed.")
 
-        try:
-            self.led = RGBLed(pins=(25, 26, 27))
-        except Exception as e:
-            self.log(f"LED Init failed: {e}")
-            self.led = None
-        try:
-            self.display = Display()
-        except Exception as e:
-            self.log(f"Display Init failed: {e}")
-            self.display = None
+        if hasattr(self.manager, "device") and self.manager.device:
+            self.manager.device.claim("pomodoro", ["led", "display"])
 
         self._visual_state = None  # Reset visual state detection
 
@@ -199,12 +190,9 @@ class PomodoroApp(BaseApp):
     async def on_stop(self) -> None:
         """退出前台時呼叫"""
         self._cancel_anim()
-        if self.led:
-            self.led.set_color(0, 0, 0)
-            self.led.deinit()
-            self.led = None
-        if self.display:
-            self.display.deinit()
+        
+        if hasattr(self.manager, "device") and self.manager.device:
+            self.manager.device.release("pomodoro", ["led", "display"])
             
         self.log("on_stop called.")
 
@@ -217,15 +205,15 @@ class PomodoroApp(BaseApp):
         try:
             # 閃爍 2 次
             for _ in range(2):
-                if self.led:
-                    self.led.set_color(r, g, b)
+                if hasattr(self.manager, "device") and self.manager.device:
+                    self.manager.device.set_led(r, g, b, owner="pomodoro")
                 await asyncio.sleep_ms(150)
-                if self.led:
-                    self.led.set_color(0, 0, 0)
+                if hasattr(self.manager, "device") and self.manager.device:
+                    self.manager.device.set_led(0, 0, 0, owner="pomodoro")
                 await asyncio.sleep_ms(150)
             # 最後固定顏色
-            if self.led:
-                self.led.set_color(r, g, b)
+            if hasattr(self.manager, "device") and self.manager.device:
+                self.manager.device.set_led(r, g, b, owner="pomodoro")
         except asyncio.CancelledError:
             pass
 
@@ -235,18 +223,18 @@ class PomodoroApp(BaseApp):
         try:
             # 進入呼吸前始終先閃爍 2 次作為提示
             for _ in range(2):
-                if self.led:
-                    self.led.set_color(r, g, b)
+                if hasattr(self.manager, "device") and self.manager.device:
+                    self.manager.device.set_led(r, g, b, owner="pomodoro")
                 await asyncio.sleep_ms(150)
-                if self.led:
-                    self.led.set_color(0, 0, 0)
+                if hasattr(self.manager, "device") and self.manager.device:
+                    self.manager.device.set_led(0, 0, 0, owner="pomodoro")
                 await asyncio.sleep_ms(150)
 
             steps = 100
             delay_ms = 40  # 一個完整週期: 100 * 40ms = 4秒鐘
             while True:
                 for i in range(steps):
-                    if not self.led:
+                    if not (hasattr(self.manager, "device") and self.manager.device):
                         return
                     # Sine curve smoothing (0 -> pi) squared for perfect eye perception
                     base_ratio = math.sin((i / steps) * math.pi) ** 2
@@ -259,7 +247,7 @@ class PomodoroApp(BaseApp):
                     curr_g = int(g * ratio)
                     curr_b = int(b * ratio)
 
-                    self.led.set_color(curr_r, curr_g, curr_b)
+                    self.manager.device.set_led(curr_r, curr_g, curr_b, owner="pomodoro")
                     await asyncio.sleep_ms(delay_ms)
         except asyncio.CancelledError:
             pass
@@ -284,8 +272,8 @@ class PomodoroApp(BaseApp):
             self._led_anim_task = asyncio.create_task(self._flash_task(*color))
         else:
             # 待機或暫停：直接切入靜態常亮，沒有動畫
-            if self.led:
-                self.led.set_color(*color)
+            if hasattr(self.manager, "device") and self.manager.device:
+                self.manager.device.set_led(*color, owner="pomodoro")
 
     async def _flush_queue_bg(self) -> None:
         import network
@@ -358,7 +346,10 @@ class PomodoroApp(BaseApp):
             # ── 藍色區 (row 16-63)：大字倒計時 ──
             mins, secs = divmod(cd, 60)
             time_str = f"{mins:02d}:{secs:02d}"
-            self.display.numbers(mins, secs)
+            
+            if hasattr(self.manager, "device") and self.manager.device:
+                self.manager.device.display_numbers(mins, secs, colon=True, owner="pomodoro")
+                
             # 3x 縮放: 5字元 * 8px * 3 = 120px，水平置中
             # 垂直置中於藍色區 48px 上半段 (y=16+5=21 讓視覺置中)
             dm.draw_scaled_text_centered(time_str, 22, scale=3)

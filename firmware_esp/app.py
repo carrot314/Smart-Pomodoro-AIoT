@@ -65,7 +65,15 @@ class AppManager:
         self._bat_ema: int | None = None
         self._bat_pct_cached: int | None = None
 
-        # 3. 應用程式管理
+        # 3. 周邊硬體設備管理 (DeviceManager)
+        try:
+            from device_manager import DeviceManager
+            self.device = DeviceManager()
+        except Exception as e:
+            print("[SYS] DeviceManager init failed:", e)
+            self.device = None
+
+        # 4. 應用程式管理
         # 已實例化的 App 字典：{app_id: app_instance}。
         # 僅包含開機就實例化的背景 App，以及數到第一次被用戶選擇的 UI App。
         self.apps: dict = {}

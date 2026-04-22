@@ -251,3 +251,6 @@ class Display:
 
     def temperature(self, temp: int) -> None:
         self.device.temperature(temp)
+
+    def deinit(self) -> None:
+        self.device.write([0, 0, 0, 0])
