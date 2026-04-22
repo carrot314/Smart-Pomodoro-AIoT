@@ -4,9 +4,7 @@
 供 firmware_esp 各 App 模組共同使用。
 """
 
-import tm1637
 import ujson
-from machine import PWM, Pin
 
 # ---------------------------------------------------------------------------
 # 日誌 (Logging)
@@ -184,73 +182,4 @@ def save_config(new_data: dict) -> bool:
         return False
 
 
-# 建立調色類別
-class RGBLed:
-    """提供 RGB LED 的硬體控制介面。"""
 
-    def __init__(self, pins=(25, 26, 27), freq=1000) -> None:
-        """初始化 PWM 引腳並設定頻率。
-
-        Args:
-            pins (tuple): RGB LED 的腳位設定 (預設為 (25, 26, 27))
-            freq (int): PWM 控制頻率 (預設 1000Hz)
-        """
-        self.pin_r = PWM(Pin(pins[0]))
-        self.pin_g = PWM(Pin(pins[1]))
-        self.pin_b = PWM(Pin(pins[2]))
-
-        self.pin_r.freq(freq)
-        self.pin_g.freq(freq)
-        self.pin_b.freq(freq)
-        self.set_color(0, 0, 0)
-
-    def set_color(self, r: int, g: int, b: int) -> None:
-        """設定 RGB LED 顏色。
-
-        Args:
-            r (int): 紅色值 (0~255)
-            g (int): 綠色值 (0~255)
-            b (int): 藍色值 (0~255)
-        """
-        duty_r = int((r / 255) * 65535)
-        duty_g = int((g / 255) * 65535)
-        duty_b = int((b / 255) * 65535)
-
-        self.pin_r.duty_u16(duty_r)
-        self.pin_g.duty_u16(duty_g)
-        self.pin_b.duty_u16(duty_b)
-
-    def deinit(self) -> None:
-        """釋放 PWM 硬體資源。"""
-        self.pin_r.deinit()
-        self.pin_g.deinit()
-        self.pin_b.deinit()
-
-
-
-
-class Display:
-    def __init__(self, pins=(13, 4), brightness: int = 3) -> None:
-        self.device = tm1637.TM1637(clk=Pin(pins[0]), dio=Pin(pins[1]))
-        self.device.brightness(brightness)
-
-    def show(self, text: str) -> None:
-        self.device.show(text)
-
-    def number(self, num: int) -> None:
-        self.device.number(num)
-
-    def numbers(self, num1: int, num2: int, colon: bool = True) -> None:
-        self.device.numbers(num1, num2, colon)
-
-    def scroll(self, text: str, delay: int = 250) -> None:
-        self.device.scroll(text, delay)
-
-    def clear(self) -> None:
-        self.device.write([0, 0, 0, 0])
-
-    def temperature(self, temp: int) -> None:
-        self.device.temperature(temp)
-
-    def deinit(self) -> None:
-        self.device.write([0, 0, 0, 0])

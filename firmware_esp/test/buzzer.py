@@ -81,3 +81,5 @@ time.sleep(1)  # 兩首歌之間休息一秒
 # 兩隻老虎
 tiger_song = "1231123134503450"
 play_jianpu(tiger_song, pin=18, beat_duration=0.3)
+play_jianpu(tiger_song, pin=19, beat_duration=0.3)
+play_jianpu(tiger_song, pin=32, beat_duration=0.3)

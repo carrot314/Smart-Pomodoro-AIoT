@@ -30,6 +30,10 @@ class PomodoroApp(BaseApp):
         "long_rest_t": 15,
         "long_rest_interval": 2,
         "target_count": 4,
+        "buzzer_start": "135",
+        "buzzer_finish": "13556531",
+        "buzzer_rest": "53",
+        "buzzer_work": "35",
     }
     # DEFAULT_CONFIG = {
     #     "learning_t": 1,
@@ -190,10 +194,10 @@ class PomodoroApp(BaseApp):
     async def on_stop(self) -> None:
         """退出前台時呼叫"""
         self._cancel_anim()
-        
+
         if hasattr(self.manager, "device") and self.manager.device:
             self.manager.device.release("pomodoro", ["led", "display"])
-            
+
         self.log("on_stop called.")
 
     def _cancel_anim(self) -> None:
@@ -247,7 +251,9 @@ class PomodoroApp(BaseApp):
                     curr_g = int(g * ratio)
                     curr_b = int(b * ratio)
 
-                    self.manager.device.set_led(curr_r, curr_g, curr_b, owner="pomodoro")
+                    self.manager.device.set_led(
+                        curr_r, curr_g, curr_b, owner="pomodoro"
+                    )
                     await asyncio.sleep_ms(delay_ms)
         except asyncio.CancelledError:
             pass
@@ -334,8 +340,29 @@ class PomodoroApp(BaseApp):
 
             # 控制 LED 切換與特效
             if self._visual_state != v_state:
+                prev_v_state = self._visual_state
                 self._visual_state = v_state
                 self._trigger_led_by_state(v_state)
+
+                # —— 觸發狀態轉換對應的蜂鳴器 ——
+                if hasattr(self.manager, "device") and self.manager.device:
+                    ctx = self.timer.context
+                    # 當前進入 LEARNING
+                    if v_state == "LEARNING":
+                        if prev_v_state in ("SHORT_REST", "LONG_REST"):
+                            # 從休息進入學習
+                            self.manager.device.play_buzzer(ctx.get("buzzer_work", "35"), beat_duration=0.2)
+                        elif prev_v_state is None or prev_v_state == "IDLE":
+                            # 第一次從 IDLE 開始番茄鐘流程
+                            self.manager.device.play_buzzer(ctx.get("buzzer_start", "135"), beat_duration=0.2)
+                    
+                    # 當前進入 SHORT_REST 或 LONG_REST
+                    elif v_state in ("SHORT_REST", "LONG_REST") and prev_v_state == "LEARNING":
+                        # 進入休息
+                        if v_state == "SHORT_REST":
+                            self.manager.device.play_buzzer(ctx.get("buzzer_short_rest", "53"), beat_duration=0.2)
+                        else:
+                            self.manager.device.play_buzzer(ctx.get("buzzer_long_rest", "5353"), beat_duration=0.2)
 
             # 4. 渲染
             dm.clear()
@@ -346,10 +373,12 @@ class PomodoroApp(BaseApp):
             # ── 藍色區 (row 16-63)：大字倒計時 ──
             mins, secs = divmod(cd, 60)
             time_str = f"{mins:02d}:{secs:02d}"
-            
+
             if hasattr(self.manager, "device") and self.manager.device:
-                self.manager.device.display_numbers(mins, secs, colon=True, owner="pomodoro")
-                
+                self.manager.device.display_numbers(
+                    mins, secs, colon=True, owner="pomodoro"
+                )
+
             # 3x 縮放: 5字元 * 8px * 3 = 120px，水平置中
             # 垂直置中於藍色區 48px 上半段 (y=16+5=21 讓視覺置中)
             dm.draw_scaled_text_centered(time_str, 22, scale=3)
@@ -386,9 +415,12 @@ class PomodoroApp(BaseApp):
 
             dm.commit()
 
-            # 偵測番茄鐘自然結束（進入 IDLE）
+            # 偵測番茄鐘自然結束（進入 IDLE）或手動取消重置
             if prev_state != PomodoroState.IDLE and state == PomodoroState.IDLE:
                 self._notify_pomo_state("stop")
+                if hasattr(self.manager, "device") and self.manager.device:
+                    ctx = self.timer.context
+                    self.manager.device.play_buzzer(ctx.get("buzzer_finish", "13556531"), beat_duration=0.2)
                 asyncio.create_task(self._upload_record())
 
             prev_state = state
