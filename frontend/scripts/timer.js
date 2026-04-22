@@ -19,6 +19,37 @@ document.addEventListener('DOMContentLoaded', () => {
         updateTimerUI();
     }
 
+    async function updateDeviceStatuses() {
+        if (!window.apiFetch) return;
+
+        try {
+            const devices = await window.apiFetch('/devices/');
+            const camera = (devices.results || devices).find(d => d.device_type === 'camera');
+            const pomodoro = (devices.results || devices).find(d => d.device_type === 'pomodoro');
+
+            const updateUI = (type, device) => {
+                const badge = document.getElementById(`${type}-online-status`);
+                const detail = document.getElementById(`${type}-online-detail`);
+                if (badge && detail) {
+                    if (device && (device.is_online ?? device.is_active)) {
+                        badge.textContent = '已連線';
+                        badge.className = 'badge badge-green';
+                        detail.textContent = `${device.device_name} (ID: ${device.id})`;
+                    } else {
+                        badge.textContent = '未連線';
+                        badge.className = 'badge badge-gray';
+                        detail.textContent = device ? `${device.device_name} (離線)` : '找不到對應裝置';
+                    }
+                }
+            };
+
+            updateUI('camera', camera);
+            updateUI('pomodoros', pomodoro);
+        } catch (e) {
+            console.warn("無法獲取裝置連線狀態", e);
+        }
+    }
+
     function updateTimerUI() {
         const infoText = document.getElementById('timer-info-text');
         if (infoText) {
@@ -32,6 +63,8 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     loadDurationsFromSettings();
+    updateDeviceStatuses();
+    setInterval(updateDeviceStatuses, 10000); 
 
     let isRunning = false;
     let timerInterval = null;
@@ -174,23 +207,6 @@ document.addEventListener('DOMContentLoaded', () => {
                         localStorage.setItem('totalFocusSeconds', total);
                         // 存入當天專屬的歷史紀錄，供 7 天趨勢圖讀取
                         localStorage.setItem('focus_history_' + todayStr, total);
-
-                        // --- 新增：記錄本週各時段分布 ---
-                        const currentHour = new Date().getHours();
-                        let slotIndex = 0;
-                        if (currentHour >= 0 && currentHour < 6) slotIndex = 0;
-                        else if (currentHour >= 6 && currentHour < 9) slotIndex = 1;
-                        else if (currentHour >= 9 && currentHour < 12) slotIndex = 2;
-                        else if (currentHour >= 12 && currentHour < 14) slotIndex = 3;
-                        else if (currentHour >= 14 && currentHour < 18) slotIndex = 4;
-                        else if (currentHour >= 18 && currentHour < 21) slotIndex = 5;
-                        else slotIndex = 6;
-                        
-                        const weekKeyStr = getWeekKey(new Date());
-                        const distKey = 'focus_distribution_' + weekKeyStr;
-                        let distData = JSON.parse(localStorage.getItem(distKey) || '[0,0,0,0,0,0,0]');
-                        distData[slotIndex] += 1;
-                        localStorage.setItem(distKey, JSON.stringify(distData));
                     }
                 } else {
                     // 如果剛結束的是專注模式，完成數加 1（今日 / 本週 / 本月）

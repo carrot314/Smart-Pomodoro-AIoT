@@ -1,5 +1,15 @@
 // global.js - 處理跨頁面共用的全域狀態邏輯（如：使用者資料持久化、主題切換）
 document.addEventListener('DOMContentLoaded', () => {
+    const token = localStorage.getItem('smartPomodoroToken');
+    if (!token) {
+        localStorage.removeItem('smartPomodoroUser');
+        localStorage.removeItem('smartPomodoroTokenExpiry');
+        localStorage.removeItem('smartPomodoroName');
+        localStorage.removeItem('smartPomodoroAvatar');
+        window.location.replace('/login');
+        return;
+    }
+
     // --- 主題切換邏輯 ---
     function applyTheme(mode) {
         const body = document.body;
@@ -60,9 +70,25 @@ document.addEventListener('DOMContentLoaded', () => {
     }, 60000);
 
     // --- 其他全域邏輯 ---
+    // 0. 檢查 Token 是否過期 (由 api.js 提供)
+    if (typeof window.checkTokenExpiry === 'function') {
+        window.checkTokenExpiry();
+    }
+
     // 1. 從瀏覽器本機儲存 (LocalStorage) 讀取資料
-    const savedName = localStorage.getItem('smartPomodoroName');
-    const savedAvatar = localStorage.getItem('smartPomodoroAvatar');
+    // 優先使用後端回傳的 smartPomodoroUser
+    const savedUserJson = localStorage.getItem('smartPomodoroUser');
+    let userData = {};
+    if (savedUserJson) {
+        try {
+            userData = JSON.parse(savedUserJson);
+        } catch (e) {
+            console.error("解析使用者資料失敗", e);
+        }
+    }
+
+    const savedName = userData.username || "";
+    const savedAvatar = userData.profile_picture || "";
 
     // 2. 尋找側邊選單的元素
     const sidebarName = document.querySelector('.sidebar .user-name');
@@ -154,7 +180,7 @@ document.addEventListener('DOMContentLoaded', () => {
             applyTheme(themeToSync);
         }
         
-        const keysToSync = ['pomodoroDailyTarget', 'smartPomodoroName', 'smartPomodoroAvatar', 'completedPomodoros'];
+        const keysToSync = ['pomodoroDailyTarget', 'smartPomodoroUser', 'totalFocusSeconds', 'completedPomodoros'];
         if (keysToSync.includes(event.key)) {
             location.reload(); // 儀表板通常涉及多個元素，重新整理是最穩健的同步方式
         }
