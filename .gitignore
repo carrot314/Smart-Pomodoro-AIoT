@@ -234,3 +234,6 @@ __marimo__/
 
 # nodejs
 node_modules/
+
+# 本地 Demo 檔案
+demo/
