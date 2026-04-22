@@ -29,7 +29,7 @@ class WsApp(BaseApp):
         self.last_sync_time = "Never"
 
     async def _discover_server(self, timeout=10):
-        """監聽 UDP 廣播以獲取伺服器 IP
+        """監聽 UDP 廣播以獲取伺服器 IP 與端口
 
         Args:
             timeout (int): 監聽超時秒數
@@ -45,18 +45,35 @@ class WsApp(BaseApp):
             start_t = time.time()
             while time.time() - start_t < timeout:
                 try:
-                    data, addr = sock.recvfrom(1024)
-                    server_ip = addr[0]
-                    self.log(f"收到伺服器廣播: {server_ip}")
+                    raw, addr = sock.recvfrom(1024)
+                    udp_ip = addr[0]
+
+                    try:
+                        payload = ujson.loads(raw)
+                    except Exception:
+                        payload = {}
+
+                    server_ip = payload.get("url", udp_ip) or udp_ip
+                    server_port = payload.get("port", None)
+
+                    self.log(f"收到伺服器廣播: {server_ip}:{server_port or '(no port)'}")
 
                     # 更新 config.json 永久保存
                     with open("config.json", "r") as f:
                         config = ujson.load(f)
-                    if config["server"]["url"] != server_ip:
+
+                    changed = False
+                    if config["server"].get("url") != server_ip:
                         config["server"]["url"] = server_ip
+                        changed = True
+                    if server_port is not None and config["server"].get("port") != server_port:
+                        config["server"]["port"] = server_port
+                        changed = True
+
+                    if changed:
                         with open("config.json", "w") as f:
                             ujson.dump(config, f)
-                        self.log("伺服器 IP 已更新至 config.json")
+                        self.log("伺服器配置已更新至 config.json")
                     return server_ip
                 except OSError:
                     await asyncio.sleep(1)
@@ -206,7 +223,7 @@ class WsApp(BaseApp):
             with open("config.json", "r") as f:
                 config = ujson.load(f)
             ip = config["server"].get("url")
-            port = config["server"].get("port", 8080)
+            port = config["server"].get("port") or None
             key = config["info"].get("key", "")
             chip_id = ubinascii.hexlify(machine.unique_id()).decode()
 
@@ -218,7 +235,11 @@ class WsApp(BaseApp):
                 (b"X-Device-Key", key.encode()),
             ]
 
-            self.server_url = f"ws://{ip}:{port}/devices/ws/status/{chip_id}/"
+            if port:
+                self.server_url = f"ws://{ip}:{port}/devices/ws/status/{chip_id}/"
+            else:
+                self.server_url = f"ws://{ip}/devices/ws/status/{chip_id}/"
+
             self.log(f"正在連線至 {self.server_url}")
             self.is_connected = await self.ws_client.handshake(
                 self.server_url, headers=auth_headers

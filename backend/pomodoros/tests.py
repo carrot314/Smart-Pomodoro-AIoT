@@ -434,3 +434,203 @@ class PomodoroPermissionTest(APITestCase):
         url = reverse("pomodoros:pomodoro-list")
         response = self.client.post(url, POMODORO_PAYLOAD, format="json")
         self.assertEqual(response.status_code, status.HTTP_401_UNAUTHORIZED)
+
+# ──────────────────────────────────────────────
+#  history_utils 單元測試
+# ──────────────────────────────────────────────
+
+
+class CleanHistoryTest(_AuthenticatedTestBase):
+    """測試 clean_history 歷史記錄語義化清洗函式"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.raw_history = [
+            {"time": 1775625777.88, "change": [0, 2], "msg": None},
+            {"time": 1775625779.24, "change": [2, 1], "msg": "[102]今天很累"},
+            {"time": 1775625780.10, "change": [1, 2], "msg": "[204]"},
+            {"time": 1775626577.88, "change": [2, 0], "msg": "[101]"},
+        ]
+
+    def test_clean_history_basic_structure(self) -> None:
+        """清洗後每筆應包含 start_time、end_time、state、duration 以及 action 等欄位。"""
+        from pomodoros.history_utils import clean_history
+        result = clean_history(self.raw_history)
+        self.assertEqual(len(result), 4)
+        for entry in result:
+            required_keys = (
+                "start_time", "end_time", "state", "duration",
+                "action_code", "action_name", "note"
+            )
+            for key in required_keys:
+                self.assertIn(key, entry, f"缺少欄位: {key}")
+
+    def test_clean_history_state_is_string(self) -> None:
+        """第一筆 change=[0,2] 进入 WORK 狀態，state 應為 'WORK'。"""
+        from pomodoros.history_utils import clean_history
+        result = clean_history(self.raw_history)
+        self.assertEqual(result[0]["state"], "WORK")
+
+    def test_clean_history_time_is_iso_string(self) -> None:
+        """start_time 應轉為含 UTC+8 時區的 ISO 8601 字串。"""
+        from pomodoros.history_utils import clean_history
+        result = clean_history(self.raw_history)
+        self.assertIn("+08:00", result[0]["start_time"])
+
+    def test_clean_history_end_time_and_duration(self) -> None:
+        """前三筆 end_time 不為 None 且 duration > 0，最後一筆均為 None。"""
+        from pomodoros.history_utils import clean_history
+        result = clean_history(self.raw_history)
+        for entry in result[:-1]:
+            self.assertIsNotNone(entry["end_time"])
+            self.assertGreater(entry["duration"], 0)
+        self.assertIsNone(result[-1]["end_time"])
+        self.assertIsNone(result[-1]["duration"])
+
+    def test_clean_history_action_code_from_table(self) -> None:
+        """第二筆 [102]，action_code=102，action_name 應從查表生成而非讀 msg。"""
+        from pomodoros.history_utils import clean_history
+        result = clean_history(self.raw_history)
+        self.assertEqual(result[1]["action_code"], 102)
+        self.assertEqual(result[1]["action_name"], "用戶主動暫停")
+
+    def test_clean_history_note_extracted_from_msg(self) -> None:
+        """第二筆 msg="[102]今天很累"，note 應為 "今天很累"，not action_name。"""
+        from pomodoros.history_utils import clean_history
+        result = clean_history(self.raw_history)
+        self.assertEqual(result[1]["note"], "今天很累")
+
+    def test_clean_history_null_msg_gives_none(self) -> None:
+        """msg 為 null 時，action_code、action_name、note 應均為 None。"""
+        from pomodoros.history_utils import clean_history
+        result = clean_history(self.raw_history)
+        self.assertIsNone(result[0]["action_code"])
+        self.assertIsNone(result[0]["action_name"])
+        self.assertIsNone(result[0]["note"])
+
+    def test_clean_history_empty_list(self) -> None:
+        """空 history 應回傳空列表，不拋例外。"""
+        from pomodoros.history_utils import clean_history
+        self.assertEqual(clean_history([]), [])
+
+
+class ComputeStatsTest(_AuthenticatedTestBase):
+    """測試 compute_stats 統計指標計算函式"""
+
+    def test_focus_minutes(self) -> None:
+        """focus_minutes 應累計兩段 WORK 狀態共 2 分鐘。"""
+        from pomodoros.history_utils import compute_stats
+        raw = [
+            {"time": 1000.0, "change": [0, 2], "msg": None},
+            {"time": 1060.0, "change": [2, 1], "msg": "[102]用戶主動暫停"},
+            {"time": 1100.0, "change": [1, 2], "msg": "[204]AI偵測使用者回來自動恢復"},
+            {"time": 1160.0, "change": [2, 0], "msg": "[101]用戶主動停止"},
+        ]
+        self.assertAlmostEqual(compute_stats(raw)["focus_minutes"], 2.0, places=2)
+
+    def test_ai_pause_count(self) -> None:
+        """NOFACE(201) 與 SLEEP(202) 各一次，ai_pause_count 應為 2。"""
+        from pomodoros.history_utils import compute_stats
+        raw = [
+            {"time": 1000.0, "change": [0, 2], "msg": None},
+            {"time": 1030.0, "change": [2, 1], "msg": "[201]AI偵測無人臉"},
+            {"time": 1060.0, "change": [1, 2], "msg": "[204]AI偵測使用者回來自動恢復"},
+            {"time": 1090.0, "change": [2, 1], "msg": "[202]AI偵測睡著"},
+            {"time": 1120.0, "change": [1, 2], "msg": "[204]AI偵測使用者回來自動恢復"},
+        ]
+        self.assertEqual(compute_stats(raw)["ai_pause_count"], 2)
+
+    def test_user_pause_count(self) -> None:
+        """USER_PAUSE(102) 一次，user_pause_count=1，ai_pause_count=0。"""
+        from pomodoros.history_utils import compute_stats
+        raw = [
+            {"time": 1000.0, "change": [0, 2], "msg": None},
+            {"time": 1030.0, "change": [2, 1], "msg": "[102]用戶主動暫停"},
+            {"time": 1060.0, "change": [1, 2], "msg": "[103]用戶主動恢復"},
+        ]
+        stats = compute_stats(raw)
+        self.assertEqual(stats["user_pause_count"], 1)
+        self.assertEqual(stats["ai_pause_count"], 0)
+
+    def test_empty_history(self) -> None:
+        """空 history 應回傳全零統計。"""
+        from pomodoros.history_utils import compute_stats
+        stats = compute_stats([])
+        self.assertEqual(stats["focus_minutes"], 0.0)
+        self.assertEqual(stats["ai_pause_count"], 0)
+        self.assertEqual(stats["user_pause_count"], 0)
+
+
+# ──────────────────────────────────────────────
+#  Serializer to_representation 與 end_reason 測試
+# ──────────────────────────────────────────────
+
+
+class PomodoroSerializerRepresentationTest(_AuthenticatedTestBase):
+    """測試 PomodoroSerializer.to_representation 的語義化輸出格式"""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.pomodoro = Pomodoro.objects.create(
+            user=self.user,
+            history=[
+                {"time": 1775625777.88, "change": [0, 2], "msg": None},
+                {"time": 1775625779.24, "change": [2, 1], "msg": "[102]用戶主動暫停"},
+                {"time": 1775626577.88, "change": [2, 0], "msg": "[101]用戶主動停止"},
+            ],
+            is_completed=False,
+        )
+
+    def _detail(self) -> Any:
+        url = reverse("pomodoros:pomodoro-detail", args=[self.pomodoro.pk])
+        response = self.client.get(url)
+        self.assertEqual(response.status_code, status.HTTP_200_OK)
+        return response.data
+
+    def test_history_uses_segment_format(self) -> None:
+        """新格式：history[0] 應包含 start_time、end_time、state 欄位，而非 time/change。"""
+        data = self._detail()
+        h0 = data["history"][0]
+        self.assertIn("start_time", h0)
+        self.assertIn("end_time", h0)
+        self.assertIn("state", h0)
+        self.assertNotIn("time", h0)
+        self.assertNotIn("change", h0)
+
+    def test_history_state_is_work(self) -> None:
+        """第一筆進入 WORK 狀態，state 應為 'WORK'。"""
+        data = self._detail()
+        self.assertEqual(data["history"][0]["state"], "WORK")
+
+    def test_stats_block_present(self) -> None:
+        """API 回傳應含 stats 區塊。"""
+        data = self._detail()
+        self.assertIn("stats", data)
+        for key in ("focus_minutes", "ai_pause_count", "user_pause_count"):
+            self.assertIn(key, data["stats"])
+
+    def test_action_code_parsed(self) -> None:
+        """history[1] 的 action_code 應為 102。"""
+        data = self._detail()
+        self.assertEqual(data["history"][1]["action_code"], 102)
+
+    def test_action_name_from_table(self) -> None:
+        """action_name 應由查表自動生成，而非讀取 msg 文字。"""
+        data = self._detail()
+        self.assertEqual(data["history"][1]["action_name"], "用戶主動暫停")
+
+    def test_end_reason_in_response(self) -> None:
+        """回傳應含 end_reason，預設為 'IN_PROGRESS'。"""
+        data = self._detail()
+        self.assertIn("end_reason", data)
+        self.assertEqual(data["end_reason"], "IN_PROGRESS")
+
+    def test_last_duration_is_null(self) -> None:
+        """history 最後一筆的 duration 應為 null。"""
+        data = self._detail()
+        self.assertIsNone(data["history"][-1]["duration"])
+
+    def test_end_reason_default_on_create(self) -> None:
+        """新建 Pomodoro 的 end_reason 預設應為 'IN_PROGRESS'。"""
+        fresh = Pomodoro.objects.create(user=self.user, history=[])
+        self.assertEqual(fresh.end_reason, "IN_PROGRESS")

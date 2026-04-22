@@ -9,24 +9,43 @@ class WifiApp(BaseApp):
     # 配置常量
     CHECK_INTERVAL_MS = 10000
 
+    # 類別屬性：供選單在未實例化時讀取
+    name = "Wi-Fi"
+    icon = bytearray(
+        [
+            0x00, 0x00, 0x07, 0xE0, 0x18, 0x18, 0x20, 0x04,
+            0x47, 0xE2, 0x88, 0x11, 0x90, 0x09, 0xA3, 0xC5,
+            0xA4, 0x25, 0xA4, 0x25, 0x01, 0x80, 0x01, 0x80,
+            0x01, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ]
+    )
+
     def __init__(self, manager):
         super().__init__(manager)
-        self.name = "Wi-Fi"
         self.wlan = network.WLAN(network.STA_IF)
         self.wlan.active(True)
         self.ip = "0.0.0.0"
         self.ssid = ""
         self.is_connected = False
+        self._local_bg_task = None
 
-        # 基礎圖標 (無線波形)
-        self.icon = bytearray(
-            [
-                0x00, 0x00, 0x07, 0xE0, 0x18, 0x18, 0x20, 0x04,
-                0x47, 0xE2, 0x88, 0x11, 0x90, 0x09, 0xA3, 0xC5,
-                0xA4, 0x25, 0xA4, 0x25, 0x01, 0x80, 0x01, 0x80,
-                0x01, 0x80, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-            ]
-        )
+    async def on_start(self):
+        """當 App 進入前台時調用"""
+        app_id = self.__class__.__name__.lower().replace("_", "")
+        # 如果 WifiApp 不是背景常駐，也就是它是被「懶加載」叫出來的
+        if app_id not in self.manager._bg_app_ids:
+            self.log("UI-only mode detected: Starting connection task.")
+            self._local_bg_task = asyncio.create_task(self.on_background_loop())
+
+    async def on_stop(self):
+        """當 App 退到後台或準備被銷毀時調用"""
+        if self._local_bg_task:
+            self.log("UI-only mode: Cancelling connection task.")
+            self._local_bg_task.cancel()
+            self._local_bg_task = None
+            
+        # 若需要也可以徹底斷開連線，但通常保留硬體狀態讓使用者手動決定
+        # self.wlan.disconnect()
 
     async def on_background_loop(self) -> None:
         """背景維護 Wi-Fi 連線邏輯

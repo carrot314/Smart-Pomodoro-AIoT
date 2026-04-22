@@ -1,89 +1,161 @@
 /**
  * devices.js - 裝置管理核心邏輯
- * 包含動態渲染、裝置連線 (API 對接) 與狀態持久化
+ * 已對接後端 API: /devices/, /devices/broadcast/, ws://.../pairing/
  */
 
 document.addEventListener('DOMContentLoaded', () => {
     
-    // --- 1. 資料模型與模擬數據 ---
-    let devices = [];
-    const STORAGE_KEY = 'smart_pomodoro_devices';
+    let pairedDevices = [];
+    let pendingDevices = []; // 由 WebSocket 搜尋到的裝置
+    let pairingSocket = null;
+    let isSearching = false;
 
-    const defaultDevices = [
-        { id: 'esp32_01', name: 'ESP32-A1B2C3', model: 'ESP32 DevKit', status: 'pending', ip: 'A1:B2:C3:D4:E5:F6', isPaired: false },
-        { id: 'arduino_02', name: 'Arduino-X7Y8Z9', model: 'Arduino Nano', status: 'pending', ip: 'X7:Y8:Z9:A1:B2:C3', isPaired: false },
-        { id: 'esp32_main', name: 'ESP32 主裝置', model: 'ESP32 DevKit', status: 'pending', ip: 'AA:BB:CC:DD:EE:FF', isPaired: false },
-        { id: 'esp32_light', name: 'ESP32 燈光控制', model: 'ESP32 Mini', status: 'pending', ip: '11:22:33:44:55:66', isPaired: false },
-        { id: 'arduino_sensor', name: 'Arduino 感應器', model: 'Arduino Nano', status: 'pending', ip: '77:88:99:AA:BB:CC', isPaired: false }
-    ];
-
-    // --- 2. 服務層 (API 對接) ---
+    // --- 1. 服務層 (API 對接) ---
     const iotService = {
         /**
-         * 獲取裝置列表 (目前從 LocalStorage 讀取，未來可改為 Fetch 請求)
+         * 獲取已配對裝置列表
          */
-        async fetchDevices() {
-            const stored = localStorage.getItem(STORAGE_KEY);
-            if (stored) {
-                devices = JSON.parse(stored);
-            } else {
-                devices = defaultDevices;
-                this.saveToStorage();
+        async fetchPairedDevices() {
+            try {
+                const data = await window.apiFetch('/devices/');
+                pairedDevices = data.results || data || [];
+                return pairedDevices;
+            } catch (e) {
+                console.error("獲取裝置列表失敗", e);
+                return [];
             }
-            return devices;
         },
 
         /**
-         * 儲存資料到本地
+         * 獲取廣播搜尋狀態
          */
-        saveToStorage() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(devices));
+        async fetchBroadcastStatus() {
+            try {
+                const data = await window.apiFetch('/devices/broadcast/');
+                return Boolean(data.is_broadcasting);
+            } catch (e) {
+                return false;
+            }
         },
 
         /**
-         * 連接設備 (API 串接處)
-         * TODO: 將此處的 URL 替換為您真實的後端 API
+         * 切換廣播搜尋
          */
-        async connectDevice(deviceId) {
-            console.log(`[IoT Service] Attempting to connect to device: ${deviceId}`);
-            
-            // --- 串接點範例 ---
-            /*
-            const response = await fetch('/api/connect/', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ device_id: deviceId })
-            });
-            if (!response.ok) throw new Error('連線失敗');
-            */
-            
-            // 模擬網絡延遲
-            return new Promise((resolve) => {
-                setTimeout(() => {
-                    const device = devices.find(d => d.id === deviceId);
-                    if (device) {
-                        device.isPaired = true;
-                        device.status = 'connected';
-                        this.saveToStorage();
-                    }
-                    resolve({ success: true, device });
-                }, 1500);
-            });
+        async toggleBroadcast(start = true) {
+            try {
+                const action = start ? 'start' : 'stop';
+                await window.apiFetch('/devices/broadcast/', {
+                    method: 'POST',
+                    body: JSON.stringify({ action })
+                });
+                return true;
+            } catch (e) {
+                alert("切換搜尋狀態失敗: " + e.message);
+                return false;
+            }
+        },
+
+        /**
+         * 配對/註冊新設備
+         */
+        async registerDevice(deviceData) {
+            // deviceData 包含 { id (chip_id), device_name, device_type }
+            try {
+                const result = await window.apiFetch('/devices/', {
+                    method: 'POST',
+                    body: JSON.stringify({
+                        id: deviceData.chip_id,
+                        device_name: deviceData.device_name,
+                        device_type: deviceData.device_type,
+                        is_active: true
+                    })
+                });
+                return { success: true, data: result };
+            } catch (e) {
+                throw e;
+            }
         },
 
         /**
          * 更新裝置名稱
          */
         async renameDevice(deviceId, newName) {
-            const device = devices.find(d => d.id === deviceId);
-            if (device) {
-                device.name = newName;
-                this.saveToStorage();
+            try {
+                await window.apiFetch(`/devices/${deviceId}/`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ device_name: newName })
+                });
                 return { success: true };
+            } catch (e) {
+                alert("更新名稱失敗: " + e.message);
+                return { success: false };
             }
-            return { success: false };
+        },
+
+        /**
+         * 刪除裝置
+         */
+        async deleteDevice(deviceId) {
+            if (!confirm('確定要刪除此裝置嗎？')) return { success: false };
+            try {
+                await window.apiFetch(`/devices/${deviceId}/`, {
+                    method: 'DELETE'
+                });
+                return { success: true };
+            } catch (e) {
+                alert("刪除失敗: " + e.message);
+                return { success: false };
+            }
         }
     };
+
+    // --- 2. WebSocket 處理 ---
+    function initPairingSocket() {
+        if (pairingSocket) return;
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const host = window.location.host || 'localhost:8080';
+        const wsUrl = `${protocol}//${host}/devices/ws/pairing/`;
+
+        pairingSocket = new WebSocket(wsUrl);
+
+        pairingSocket.onmessage = (event) => {
+            try {
+                const device = JSON.parse(event.data);
+                if (device.chip_id) {
+                    // 檢查是否已在 pending 或 paired 列表中
+                    const existsPaired = pairedDevices.some(d => d.id === device.chip_id);
+                    const existsPending = pendingDevices.some(d => d.chip_id === device.chip_id);
+                    
+                    if (!existsPaired && !existsPending) {
+                        pendingDevices.push(device);
+                        UIManager.refreshUI();
+                    }
+                }
+            } catch (e) {
+                console.error("WS 訊息解析錯誤", e);
+            }
+        };
+
+        pairingSocket.onclose = () => {
+            pairingSocket = null;
+            if (isSearching) {
+                console.warn("WebSocket 已中斷，嘗試重新連線...");
+                setTimeout(initPairingSocket, 3000);
+            }
+        };
+
+        pairingSocket.onerror = (e) => {
+            console.error("WebSocket 錯誤", e);
+        };
+    }
+
+    function closePairingSocket() {
+        if (pairingSocket) {
+            pairingSocket.close();
+            pairingSocket = null;
+        }
+    }
 
     // --- 3. UI 渲染引擎 ---
     const UIManager = {
@@ -92,137 +164,213 @@ document.addEventListener('DOMContentLoaded', () => {
             paired: document.getElementById('paired-devices-list'),
             statPaired: document.getElementById('stat-paired-count'),
             statPending: document.getElementById('stat-pending-count'),
-            statTotal: document.getElementById('stat-total-count')
+            statTotal: document.getElementById('stat-total-count'),
+            searchBtn: document.getElementById('search-toggle-btn')
         },
 
-        init() {
+        async init() {
+            await iotService.fetchPairedDevices();
+            isSearching = await iotService.fetchBroadcastStatus();
+            
+            if (isSearching) {
+                initPairingSocket();
+                this.updateSearchBtnUI(true);
+            }
+
+            if (this.containers.searchBtn) {
+                this.containers.searchBtn.addEventListener('click', () => this.handleToggleSearch());
+            }
+
             this.refreshUI();
         },
 
-        refreshUI() {
-            const pendingList = devices.filter(d => !d.isPaired);
-            const pairedList = devices.filter(d => d.isPaired);
-
-            // 更新統計數據
-            if (this.containers.statPaired) this.containers.statPaired.textContent = pairedList.length;
-            if (this.containers.statPending) this.containers.statPending.textContent = pendingList.length;
-            if (this.containers.statTotal) this.containers.statTotal.textContent = devices.length;
-
-            // 渲染清單
-            this.renderList(this.containers.pending, pendingList, 'pending');
-            this.renderList(this.containers.paired, pairedList, 'paired');
+        updateSearchBtnUI(searching) {
+            if (!this.containers.searchBtn) return;
+            if (searching) {
+                this.containers.searchBtn.textContent = '停止搜尋';
+                this.containers.searchBtn.classList.replace('bg-blue', 'bg-gray');
+            } else {
+                this.containers.searchBtn.textContent = '啟動搜尋';
+                this.containers.searchBtn.classList.replace('bg-gray', 'bg-blue');
+            }
         },
 
-        renderList(container, list, type) {
+        async handleToggleSearch() {
+            const nextState = !isSearching;
+            const success = await iotService.toggleBroadcast(nextState);
+            if (success) {
+                isSearching = nextState;
+                this.updateSearchBtnUI(isSearching);
+                if (isSearching) {
+                    pendingDevices = []; // 清空舊的搜尋結果
+                    initPairingSocket();
+                } else {
+                    closePairingSocket();
+                }
+                this.refreshUI();
+            }
+        },
+
+        refreshUI() {
+            // 更新統計數據
+            const pairedCount = pairedDevices.length;
+            const pendingCount = pendingDevices.length;
+            
+            if (this.containers.statPaired) this.containers.statPaired.textContent = pairedCount;
+            if (this.containers.statPending) this.containers.statPending.textContent = pendingCount;
+            if (this.containers.statTotal) this.containers.statTotal.textContent = pairedCount + pendingCount;
+
+            // 渲染清單
+            this.renderPairedList();
+            this.renderPendingList();
+        },
+
+        renderPairedList() {
+            const container = this.containers.paired;
             if (!container) return;
             container.innerHTML = '';
             
-            if (list.length === 0) {
-                container.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: var(--text-secondary); padding: 20px;">暫無裝置</p>`;
+            if (pairedDevices.length === 0) {
+                container.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: var(--text-secondary); padding: 20px;">暫無已配對裝置</p>`;
                 return;
             }
 
-            list.forEach(device => {
-                const card = this.createDeviceCard(device);
+            pairedDevices.forEach(device => {
+                const card = this.createPairedCard(device);
                 container.appendChild(card);
             });
         },
 
-        createDeviceCard(device) {
-            const div = document.createElement('div');
-            div.className = `device-card ${device.isPaired ? 'card-green' : 'card-blue'}`;
+        renderPendingList() {
+            const container = this.containers.pending;
+            if (!container) return;
+            container.innerHTML = '';
             
-            // 狀態標籤與顏色
-            let statusBadge = '';
-            if (device.status === 'connected') {
-                statusBadge = `<span class="badge bg-green"><i class="fa-solid fa-wifi"></i> 連接中</span>`;
-            } else if (device.status === 'disconnected') {
-                statusBadge = `<span class="badge bg-gray"><i class="fa-solid fa-link-slash"></i> 已斷開</span>`;
-            } else {
-                statusBadge = `<span class="badge bg-blue"><i class="fa-solid fa-link-slash"></i> 待配對</span>`;
+            if (pendingDevices.length === 0) {
+                const msg = isSearching ? '正在搜尋附近的裝置...' : '點擊「啟動搜尋」來尋找附近的裝置';
+                container.innerHTML = `<p style="grid-column: 1/-1; text-align: center; color: var(--text-secondary); padding: 20px;">${msg}</p>`;
+                return;
             }
 
-            const editBtn = device.isPaired ? `<button class="btn-edit" data-id="${device.id}" title="編輯名稱"><i class="fa-solid fa-pen"></i></button>` : '';
+            pendingDevices.forEach(device => {
+                const card = this.createPendingCard(device);
+                container.appendChild(card);
+            });
+        },
+
+        createPairedCard(device) {
+            const div = document.createElement('div');
+            div.className = `device-card card-green`;
+            
+            const isOnline = device.is_online ?? device.is_active;
+            const statusBadge = isOnline 
+                ? `<span class="badge bg-green"><i class="fa-solid fa-wifi"></i> 運作中</span>`
+                : `<span class="badge bg-gray"><i class="fa-solid fa-link-slash"></i> 離線</span>`;
 
             div.innerHTML = `
                 <div class="device-header">
                     <h4 class="device-name">
-                        <span class="name-text">${device.name}</span>
-                        ${editBtn}
+                        <span class="name-text">${device.device_name}</span>
+                        <div class="flex gap-2">
+                             <button class="btn-edit" data-id="${device.id}" title="編輯名稱"><i class="fa-solid fa-pen"></i></button>
+                             <button class="btn-delete text-red-500" data-id="${device.id}" title="刪除裝置"><i class="fa-solid fa-trash"></i></button>
+                        </div>
                     </h4>
-                    <p>${device.model}</p>
+                    <p>${device.device_type} (ID: ${device.id})</p>
                 </div>
                 <div class="device-body">
                     <div class="device-row">
                         <span class="label">狀態</span>
                         ${statusBadge}
                     </div>
-                    <div class="device-row">
-                        <span class="label">IP/MAC位址</span>
-                        <span class="value">${device.ip}</span>
-                    </div>
                 </div>
-                ${!device.isPaired ? `<button class="btn-pair bg-blue w-full" data-id="${device.id}">點擊連線</button>` : ''}
             `;
 
-            // 綁定事件
-            const pairBtn = div.querySelector('.btn-pair');
-            if (pairBtn) {
-                pairBtn.addEventListener('click', () => this.handlePairing(pairBtn, device.id));
-            }
-
-            const editBtnEl = div.querySelector('.btn-edit');
-            if (editBtnEl) {
-                editBtnEl.addEventListener('click', () => this.handleRename(device.id));
-            }
+            div.querySelector('.btn-edit').addEventListener('click', () => this.handleRename(device.id));
+            div.querySelector('.btn-delete').addEventListener('click', () => this.handleDelete(device.id));
 
             return div;
         },
 
-        async handlePairing(button, deviceId) {
+        createPendingCard(device) {
+            const div = document.createElement('div');
+            div.className = `device-card card-blue`;
+            
+            div.innerHTML = `
+                <div class="device-header">
+                    <h4 class="device-name">${device.device_name || '未命名裝置'}</h4>
+                    <p>${device.device_type} (Chip ID: ${device.chip_id})</p>
+                </div>
+                <div class="device-body">
+                    <div class="device-row">
+                        <span class="label">IP 位址</span>
+                        <span class="value">${device.ip}</span>
+                    </div>
+                </div>
+                <button class="btn-pair bg-blue w-full mt-4" data-id="${device.chip_id}">配對並新增</button>
+            `;
+
+            div.querySelector('.btn-pair').addEventListener('click', (e) => this.handlePairing(e.target, device));
+
+            return div;
+        },
+
+        async handlePairing(button, deviceData) {
             if (button.disabled) return;
 
             button.disabled = true;
             const originalText = button.innerHTML;
-            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 向後端請求連線中...';
-            button.style.backgroundColor = '#6b7280';
+            button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> 配對中...';
 
             try {
-                const result = await iotService.connectDevice(deviceId);
+                const result = await iotService.registerDevice(deviceData);
                 if (result.success) {
-                    button.innerHTML = '<i class="fa-solid fa-check"></i> 已成功連線';
-                    button.style.backgroundColor = '#10b981';
+                    button.innerHTML = '<i class="fa-solid fa-check"></i> 配對成功';
+                    button.classList.replace('bg-blue', 'bg-green');
                     
-                    // 短暫延遲後刷新 UI
+                    // 從待配對移除，加入已配對
+                    pendingDevices = pendingDevices.filter(d => d.chip_id !== deviceData.chip_id);
+                    await iotService.fetchPairedDevices();
+                    
                     setTimeout(() => {
                         this.refreshUI();
                     }, 1000);
+                    
+                    if (result.data && result.data.key) {
+                        alert(`配對成功！\n裝置 API Key: ${result.data.key}\n(請妥善紀錄，此金鑰只會顯示這一次)`);
+                    }
                 }
             } catch (error) {
-                alert('連線失敗: ' + error.message);
+                alert('配對失敗: ' + error.message);
                 button.disabled = false;
                 button.innerHTML = originalText;
-                button.style.backgroundColor = '';
             }
         },
 
         async handleRename(deviceId) {
-            const device = devices.find(d => d.id === deviceId);
+            const device = pairedDevices.find(d => d.id === deviceId);
             if (!device) return;
 
-            const newName = prompt('請輸入新的裝置名稱：', device.name);
-            if (newName && newName.trim() !== '' && newName !== device.name) {
+            const newName = prompt('請輸入新的裝置名稱：', device.device_name);
+            if (newName && newName.trim() !== '' && newName !== device.device_name) {
                 const result = await iotService.renameDevice(deviceId, newName.trim());
                 if (result.success) {
+                    await iotService.fetchPairedDevices();
                     this.refreshUI();
                 }
+            }
+        },
+
+        async handleDelete(deviceId) {
+            const result = await iotService.deleteDevice(deviceId);
+            if (result.success) {
+                await iotService.fetchPairedDevices();
+                this.refreshUI();
             }
         }
     };
 
     // --- 4. 啟動 ---
-    iotService.fetchDevices().then(() => {
-        UIManager.init();
-    });
+    UIManager.init();
 
 });

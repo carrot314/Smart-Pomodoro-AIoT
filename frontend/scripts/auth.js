@@ -51,9 +51,14 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     async function submitAuthForm(form) {
-        const endpoint = form.dataset.authEndpoint;
+        const path = form.dataset.authEndpoint;
         const submitButton = form.querySelector('[type="submit"]');
         const defaultButtonText = submitButton?.textContent || '';
+
+        if (!path) {
+            setMessage(form, '後端目前尚未提供忘記密碼 API，暫時無法送出。', 'is-error');
+            return;
+        }
 
         setMessage(form, '資料送出中...');
         if (submitButton) {
@@ -62,26 +67,40 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         try {
-            const response = await fetch(endpoint, {
+            const data = await window.apiFetch(path, {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(getPayload(form)),
             });
 
-            const data = await response.json().catch(() => ({}));
+            if (!data) return; // apiFetch handles 401/403
 
-            if (!response.ok || data.success === false) {
-                throw new Error(data.message || '資料驗證失敗，請確認後再送出。');
-            }
-
+            // 如果是忘記密碼
             if (form.id === 'forgot-password') {
-                setMessage(form, data.message || '重設密碼連結已送出，請前往信箱確認。', 'is-success');
+                setMessage(form, data.message || '重設連結已送出', 'is-success');
                 return;
             }
 
-            window.location.href = data.redirect || dashboardUrl;
+            // 登入或註冊成功，儲存資料
+            // 登入回傳: { expiry, token, user: { ... } }
+            // 註冊回傳: { token, user: { ... } }
+            if (data.token) {
+                localStorage.setItem('smartPomodoroToken', data.token);
+                if (data.user) {
+                    localStorage.setItem('smartPomodoroUser', JSON.stringify(data.user));
+                }
+                if (data.expiry) {
+                    localStorage.setItem('smartPomodoroTokenExpiry', data.expiry);
+                }
+
+                setMessage(form, '成功！正在跳轉...', 'is-success');
+                window.setTimeout(() => {
+                    window.location.href = dashboardUrl;
+                }, 500);
+            } else {
+                setMessage(form, data.message || '操作成功', 'is-success');
+            }
         } catch (error) {
-            setMessage(form, error.message || '目前無法連線到後端服務。', 'is-error');
+            setMessage(form, error.message || '連線失敗', 'is-error');
         } finally {
             if (submitButton) {
                 submitButton.disabled = false;
