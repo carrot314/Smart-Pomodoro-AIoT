@@ -231,6 +231,14 @@ class PomodoroConsumer(AsyncJsonWebsocketConsumer):
             )
             logger.info("番茄鐘收到 %s 訊號", action)
 
+    async def device_message(self, event: dict) -> None:
+        """事件處理：接收來自硬體設備 (透過 DeviceStatusConsumer) 轉發的訊息。
+
+        當板子發送狀態更新時，後端會將其廣播至 `pomodoro_{user_id}` 群組，
+        此方法負責將該訊息直接推送到網頁前端。
+        """
+        await self.send_json(event["data"])
+
     # TODO: 覆蓋全範圍
     async def cam_result(self, event: dict[str, Any]) -> None:
         """事件處理：直接接收來自 AI Worker (FatigueDetector) 發布的相機分析結果。

@@ -53,7 +53,14 @@ export default function SessionPage() {
         setDevices([]);
       }
     }
+    
+    // 初始載入
     loadDevices();
+
+    // 🌟 每 3 秒自動同步一次連線狀態
+    const timerId = window.setInterval(loadDevices, 3000);
+
+    return () => window.clearInterval(timerId);
   }, []);
 
   useEffect(() => {

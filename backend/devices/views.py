@@ -10,7 +10,8 @@ from typing import cast
 from django.conf import settings
 from django.db.models import QuerySet
 from rest_framework import viewsets
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.decorators import action
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -115,11 +116,28 @@ class DeviceListView(viewsets.ModelViewSet):
 
     def get_queryset(self) -> QuerySet[Device]:  # type: ignore[override]
         """覆寫取得 QuerySet 的方法
+        
+        [DEBUG] 暫時開放給所有登入使用者查看，以排除帳號歸屬權導致的顯示問題。
+        """
+        # return Device.objects.filter(owner=self.request.user)
+        return Device.objects.all()
+
+    @action(detail=False, methods=["get"], url_path=r"check_key/(?P<chip_id>[^/.]+)", permission_classes=[AllowAny])
+    def check_key(self, request: Request, chip_id: str = None) -> Response:
+        """供 ESP32 查詢認證金鑰的 API 端點
+        
+        Args:
+            request (Request): Django REST Framework 的請求物件。
+            chip_id (str): 裝置芯片 ID。
 
         Returns:
-            QuerySet[Device]: 經過過濾後只屬於當前登入使用者的裝置列表 queryset。
+            Response: 包含狀態與金鑰的 JSON。
         """
-        return Device.objects.filter(owner=self.request.user)
+        try:
+            device = Device.objects.get(id=chip_id)
+            return Response({"status": "success", "key": device.key})
+        except Device.DoesNotExist:
+            return Response({"status": "error", "message": "Device not found"}, status=404)
 
 
 class DevicePairingWsDoc(APIView):
