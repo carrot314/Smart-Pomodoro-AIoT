@@ -122,6 +122,12 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",  # SQLite 實體檔案路徑
+        # HACK: SQLite 在 ASGI 多執行緒環境下容易出現 "database is locked"。
+        # timeout 讓連線在鎖競爭時最多等待 30 秒，而非立刻拋出 OperationalError。
+        # 正式環境建議改用 PostgreSQL 以獲得真正的行鎖（Row Lock）支援。
+        "OPTIONS": {
+            "timeout": 30,
+        },
     }
 }
 
