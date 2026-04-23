@@ -7,35 +7,38 @@ export function useTimerSocket() {
   const { setStatus, setConnected, reset } = useTimerDataStore();
   const token = useAuthStore((state) => state.token);
   const socketRef = useRef<WebSocket | null>(null);
+  const reconnectTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const connect = useCallback(() => {
-    if (!token || socketRef.current) return;
+    if (!token || (socketRef.current && socketRef.current.readyState <= WebSocket.OPEN)) {
+      return;
+    }
 
-    // 統一使用 'token' 作為鍵名，這是配合後端自定義 TokenAuthMiddleware 的標準做法
     const baseUrl = API_BASE_URL.replace('http', 'ws');
-    const wsUrl = `${baseUrl}/pomodoros/ws/timer/?token=${token}`;
+    // 確保 Token 前後沒有空白，且不帶任何前綴，符合 KnoxTokenAuthMiddleware 預期
+    const cleanToken = token.trim();
+    const wsUrl = `${baseUrl}/pomodoros/ws/timer/?token=${cleanToken}`;
     
-    console.log('🔗 Connecting to Pomodoro WS...');
+    console.log('🔄 Attempting WebSocket connection...');
     const ws = new WebSocket(wsUrl);
+    socketRef.current = ws;
 
     ws.onopen = () => {
-      console.log('✅ WS Handshake Successful');
+      console.log('✅ WebSocket Connected');
       setConnected(true);
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current);
+        reconnectTimeoutRef.current = null;
+      }
     };
 
     ws.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data);
+        console.log('📩 WS Data Received:', data);
         
-        // 如果後端回傳使用者未登入，通常會以 type: error 送出
         if (data.type === 'error') {
-          console.error('❌ WS Auth/Logic Error:', data.message);
-          // 如果是因為未登入，我們可以顯示更具體的提示
-          if (data.message.includes('未登入')) {
-             alert('WebSocket 認證失敗：後端未識別您的 Token。請確保後端已配置 TokenAuthMiddleware。');
-          } else {
-             alert(`番茄鐘錯誤: ${data.message}`);
-          }
+          alert(`番茄鐘錯誤: ${data.message}`);
           return;
         }
 
@@ -49,27 +52,53 @@ export function useTimerSocket() {
     };
 
     ws.onclose = (event) => {
-      console.log(`ℹ️ WS Closed (Code: ${event.code})`);
       setConnected(false);
       socketRef.current = null;
+      console.log(`ℹ️ WS Closed (Code: ${event.code})`);
+      
+      // 異常斷開 (非 1000) 且未被手動關閉時，嘗試重連
+      if (event.code !== 1000 && !reconnectTimeoutRef.current) {
+        console.log('嘗試在 3 秒後重連...');
+        reconnectTimeoutRef.current = setTimeout(() => {
+          reconnectTimeoutRef.current = null;
+          connect();
+        }, 3000);
+      }
     };
 
-    socketRef.current = ws;
+    ws.onerror = (err) => {
+      console.error('⚠️ WS Socket Error:', err);
+    };
+
   }, [token, setStatus, setConnected]);
 
   const disconnect = useCallback(() => {
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current);
+      reconnectTimeoutRef.current = null;
+    }
     if (socketRef.current) {
-      socketRef.current.close();
+      socketRef.current.onclose = null; // 避免觸發重連邏輯
+      socketRef.current.close(1000);
       socketRef.current = null;
       setConnected(false);
     }
   }, [setConnected]);
 
   const sendAction = useCallback((action: string, payload: any = {}) => {
-    if (socketRef.current?.readyState === WebSocket.OPEN) {
+    const ws = socketRef.current;
+    if (ws && ws.readyState === WebSocket.OPEN) {
       const msg = JSON.stringify({ action, ...payload });
-      console.log('📤 Action Sent:', action);
-      socketRef.current.send(msg);
+      console.log('📤 Sending Action:', action, payload);
+      ws.send(msg);
+    } else {
+      console.warn('🚫 Cannot send action: WS is', ws ? `in state ${ws.readyState}` : 'NULL');
+      // 如果還在連線中，稍後補發
+      if (ws && ws.readyState === WebSocket.CONNECTING) {
+        setTimeout(() => sendAction(action, payload), 500);
+      } else {
+        alert('連線尚未建立，請稍候。');
+      }
     }
   }, []);
 
