@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
 import { normalizeList } from "../services/api.js";
 import { deviceApi } from "../services/deviceApi.js";
-import { useLanguage } from "../state/LanguageContext.jsx";
 
 function parsePairingPayload(rawPayload) {
   try {
@@ -15,32 +14,38 @@ function parsePairingPayload(rawPayload) {
 function normalizeDiscoveredDevice(payload) {
   const chipId = payload.chip_id || payload.chipId || payload.id;
   const deviceType = payload.device_type || payload.type || "other";
+
   if (!chipId) return null;
-  return { ...payload, chip_id: chipId, device_type: deviceType };
+
+  return {
+    ...payload,
+    chip_id: chipId,
+    device_type: deviceType,
+  };
 }
 
 function getDeviceTypeLabel(deviceType) {
-  if (deviceType === "camera") return "Camera";
-  if (deviceType === "pomodoro") return "Pomodoro";
-  return deviceType || "Other";
+  if (deviceType === "camera") return "camera";
+  if (deviceType === "pomodoro") return "pomodoro";
+  return deviceType || "other";
 }
 
 function getDisplayDeviceName(device) {
   const typeLabel = getDeviceTypeLabel(device.device_type);
   const suffix = `-${device.id || device.chip_id}`;
   const name = device.device_name || typeLabel;
+
   if (name.endsWith(suffix)) return typeLabel;
+
   return name;
 }
 
 export default function DevicesPage() {
-  const { t } = useLanguage();
   const [pairedDevices, setPairedDevices] = useState([]);
   const [pendingDevices, setPendingDevices] = useState([]);
   const [isSearching, setIsSearching] = useState(true);
   const [message, setMessage] = useState("");
   const [pairingDeviceIds, setPairingDeviceIds] = useState(new Set());
-
   const socketRef = useRef(null);
   const pairingIdsRef = useRef(new Set());
   const pairedDeviceIdsRef = useRef(new Set());
@@ -51,13 +56,16 @@ export default function DevicesPage() {
       const data = await deviceApi.list();
       setPairedDevices(normalizeList(data));
     } catch {
+      setMessage("");
       setPairedDevices([]);
     }
   }
 
   useEffect(() => {
     loadDevices();
+
     const timerId = window.setInterval(loadDevices, 3000);
+
     return () => window.clearInterval(timerId);
   }, []);
 
@@ -68,46 +76,91 @@ export default function DevicesPage() {
   }, [pairedDevices]);
 
   useEffect(() => {
-    let shouldReconnect = true;
-    if (!isSearching) {
-      socketRef.current?.close();
-      socketRef.current = null;
-      return undefined;
+    if (!isSearching) return undefined;
+
+    let searchActive = true;
+
+    async function startBackendSearch() {
+      try {
+        await deviceApi.setBroadcast("start");
+      } catch (error) {
+        console.warn("啟動廣播失敗 (可能已在執行中):", error);
+      }
     }
+
+    startBackendSearch();
+
+    return () => {
+      searchActive = false;
+      // 離開頁面或是停止搜尋時，嘗試關閉廣播以節省資源
+      deviceApi.setBroadcast("stop").catch(() => {});
+    };
+  }, [isSearching]);
+
+  useEffect(() => {
+    let shouldReconnect = true;
+
     async function connectPairingSocket() {
       if (!shouldReconnect || socketRef.current) return;
+      
+      // 嘗試連線時先清空舊的錯誤訊息
       setMessage("");
+
       let socket;
+
       try {
         socket = await deviceApi.createPairingSocket();
       } catch {
-        if (shouldReconnect) reconnectTimerRef.current = window.setTimeout(connectPairingSocket, 1500);
+        // 靜默處理，不跳出錯誤提示
+        if (shouldReconnect) {
+          reconnectTimerRef.current = window.setTimeout(connectPairingSocket, 1500);
+        }
         return;
       }
-      if (!shouldReconnect) { socket.close(); return; }
+
+      if (!shouldReconnect) {
+        socket.close();
+        return;
+      }
+
       socketRef.current = socket;
+
       socket.onmessage = (event) => {
         try {
           const device = normalizeDiscoveredDevice(parsePairingPayload(event.data));
           if (!device) return;
+
           setPendingDevices((current) => {
             if (current.some((item) => item.chip_id === device.chip_id)) return current;
             if (pairedDeviceIdsRef.current.has(device.chip_id)) return current;
             return [...current, device];
           });
-        } catch { setMessage("Parsing failed"); }
+        } catch {
+          setMessage("配對訊息解析失敗");
+        }
       };
-      socket.onerror = () => { setMessage("Connection failed"); };
+      socket.onerror = () => {
+        setMessage("裝置搜尋連線失敗");
+      };
       socket.onclose = () => {
         socketRef.current = null;
-        if (shouldReconnect) reconnectTimerRef.current = window.setTimeout(connectPairingSocket, 1500);
+
+        if (shouldReconnect) {
+          reconnectTimerRef.current = window.setTimeout(connectPairingSocket, 1500);
+        }
       };
     }
+
     connectPairingSocket();
+
     return () => {
       shouldReconnect = false;
-      if (reconnectTimerRef.current) { window.clearTimeout(reconnectTimerRef.current); reconnectTimerRef.current = null; }
+      if (reconnectTimerRef.current) {
+        window.clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
       socketRef.current?.close();
+      socketRef.current = null;
     };
   }, [isSearching]);
 
@@ -115,21 +168,23 @@ export default function DevicesPage() {
 
   async function registerDevice(device, requestedByUser = false) {
     if (!requestedByUser) return;
+
     if (!device?.chip_id || pairingIdsRef.current.has(device.chip_id) || pairedDeviceIdsRef.current.has(device.chip_id)) return;
     pairingIdsRef.current.add(device.chip_id);
     setPairingDeviceIds((current) => new Set(current).add(device.chip_id));
+
     try {
-      await deviceApi.create({
+      const result = await deviceApi.create({
         id: device.chip_id,
         device_name: device.device_name || getDeviceTypeLabel(device.device_type),
         device_type: device.device_type || "other",
         is_active: true,
       });
-      setMessage(t("pairingSuccess"));
+      setMessage(result?.key ? `配對成功！` : "配對成功");
       setPendingDevices((current) => current.filter((item) => item.chip_id !== device.chip_id));
       loadDevices();
     } catch (error) {
-      setMessage(error.message || t("pairingFailed"));
+      setMessage(error.message || "配對失敗");
     } finally {
       pairingIdsRef.current.delete(device.chip_id);
       setPairingDeviceIds((current) => {
@@ -142,75 +197,91 @@ export default function DevicesPage() {
 
   async function renameDevice(device) {
     const currentName = getDisplayDeviceName(device);
-    const deviceName = window.prompt("New name:", currentName);
+    const deviceName = window.prompt("請輸入新的裝置名稱：", currentName);
     if (!deviceName || deviceName === currentName) return;
     try {
       await deviceApi.update(device.id, { device_name: deviceName });
       loadDevices();
-    } catch (error) { setMessage("Rename failed"); }
+    } catch (error) {
+      setMessage(error.message || "更新名稱失敗");
+    }
   }
 
   async function deleteDevice(device) {
-    if (!window.confirm(`${t("delete")} ${getDisplayDeviceName(device)}?`)) return;
+    if (!window.confirm(`確定刪除 ${getDisplayDeviceName(device)}？`)) return;
     try {
       await deviceApi.delete(device.id);
       loadDevices();
-    } catch (error) { setMessage("Delete failed"); }
+    } catch (error) {
+      setMessage(error.message || "刪除失敗");
+    }
   }
 
   return (
     <>
-      <PageHeader title={t("devices")} />
-
+      <PageHeader title="裝置管理" />
+      
+      {/* 🔮 自定義居中確認視窗 (Dead Center Modal) */}
       {confirmingDevice && (
         <div className="modal-overlay">
           <div className="custom-modal animate-pop">
             <div className="modal-icon"><i className="fa-solid fa-circle-plus"></i></div>
-            <h3>{t("pair")}: {getDeviceTypeLabel(confirmingDevice.device_type)}</h3>
-            <p>{t("confirmPairing")}</p>
+            <h3>發現新設備：{getDeviceTypeLabel(confirmingDevice.device_type)}</h3>
+            <p>是否要將此設備配對到您的帳號？</p>
             <div className="modal-actions">
-              <button className="btn-cancel" onClick={() => setConfirmingDevice(null)}>{t("cancel")}</button>
+              <button className="btn-cancel" onClick={() => setConfirmingDevice(null)}>取消</button>
               <button className="btn-confirm" onClick={() => {
                 registerDevice(confirmingDevice, true);
                 setConfirmingDevice(null);
-              }}>{t("pair")}</button>
+              }}>確定配對</button>
             </div>
           </div>
         </div>
       )}
 
       <section className="device-stats">
-        <div className="card device-stat-card"><div className="stat-info"><p>{t("pairedDevices")}</p><h3>{pairedDevices.length}</h3></div><div className="stat-icon icon-green-bg"><i className="fa-solid fa-wifi" /></div></div>
-        <div className="card device-stat-card"><div className="stat-info"><p>{t("pendingDevices")}</p><h3 className="text-blue">{pendingDevices.length}</h3></div><div className="stat-icon icon-blue-bg"><i className="fa-solid fa-wifi" /></div></div>
-        <div className="card device-stat-card"><div className="stat-info"><p>{t("totalDevices")}</p><h3>{pairedDevices.length + pendingDevices.length}</h3></div><div className="stat-icon icon-gray-bg"><i className="fa-solid fa-wifi" /></div></div>
+        <div className="card device-stat-card"><div className="stat-info"><p>已配對裝置</p><h3>{pairedDevices.length}</h3></div><div className="stat-icon icon-green-bg"><i className="fa-solid fa-wifi" /></div></div>
+        <div className="card device-stat-card"><div className="stat-info"><p>待配對裝置</p><h3 className="text-blue">{pendingDevices.length}</h3></div><div className="stat-icon icon-blue-bg"><i className="fa-solid fa-wifi" /></div></div>
+        <div className="card device-stat-card"><div className="stat-info"><p>總裝置數</p><h3>{pairedDevices.length + pendingDevices.length}</h3></div><div className="stat-icon icon-gray-bg"><i className="fa-solid fa-wifi" /></div></div>
       </section>
 
       {message && <p className="react-inline-message">{message}</p>}
 
       <div className="section-title">
-        <h3>{t("pendingDevices")}</h3>
-        <p>{t("searchHint")}</p>
-        <span className={`badge search-status-badge ${isSearching ? "badge-green pulsate" : "badge-gray"}`}>{isSearching ? t("searching") : t("disconnected")}</span>
+        <div className="flex-between w-full">
+          <h3>待配對裝置</h3>
+          <div className="flex-gap-2">
+            <span className={`badge search-status-badge ${isSearching ? "badge-green" : "badge-gray"}`}>
+              {isSearching ? "搜尋中" : "已停止"}
+            </span>
+            <button 
+              className={`btn-icon-text ${isSearching ? "text-gray" : "text-blue"}`}
+              onClick={() => setIsSearching(!isSearching)}
+              title={isSearching ? "停止搜尋" : "開始搜尋"}
+            >
+              <i className={`fa-solid ${isSearching ? "fa-circle-stop" : "fa-magnifying-glass"}`}></i>
+              {isSearching ? "停止" : "重新搜尋"}
+            </button>
+          </div>
+        </div>
+        <p>偵測到附近裝置後，請按配對完成連接。</p>
       </div>
 
       <div className="devices-grid">
-        {pendingDevices.length === 0 && <p className="react-empty-state">{t("searchHint")}</p>}
+        {pendingDevices.length === 0 && <p className="react-empty-state">正在搜尋附近的裝置...</p>}
         {pendingDevices.map((device) => (
-          <div className="device-card card-blue" key={device.chip_id}>
-            <div className="device-header"><h4 className="device-name">{getDisplayDeviceName(device)}</h4></div>
-            <div className="device-body">
-              <div className="device-row"><span className="label">{t("status")}</span><span className={`badge ${pairingDeviceIds.has(device.chip_id) ? "bg-blue" : "bg-gray"}`}>{pairingDeviceIds.has(device.chip_id) ? t("pairing") : t("pending")}</span></div>
-            </div>
-            <button className="btn-pair bg-blue w-full" type="button" disabled={pairingDeviceIds.has(device.chip_id)} onClick={() => setConfirmingDevice(device)}>
-              {pairingDeviceIds.has(device.chip_id) ? t("pairing") : t("pair")}
-            </button>
-          </div>
+          <PendingDeviceCard
+            device={device}
+            isPairing={pairingDeviceIds.has(device.chip_id)}
+            onPair={(deviceToPair) => setConfirmingDevice(deviceToPair)}
+            key={device.chip_id}
+          />
         ))}
       </div>
 
-      <div className="section-title mt-8"><h3>{t("pairedDevices")}</h3></div>
+      <div className="section-title mt-8"><h3>已配對裝置</h3></div>
       <div className="devices-grid">
-        {pairedDevices.length === 0 && <p className="react-empty-state">{t("noDevices")}</p>}
+        {pairedDevices.length === 0 && <p className="react-empty-state">暫無已配對裝置</p>}
         {pairedDevices.map((device) => {
           const online = Boolean(device.is_online);
           return (
@@ -219,18 +290,34 @@ export default function DevicesPage() {
                 <h4 className="device-name">
                   <span>{getDisplayDeviceName(device)}</span>
                   <span className="react-row-actions">
-                    <button className="btn-edit" type="button" onClick={() => renameDevice(device)} title={t("rename")}><i className="fa-solid fa-pen" /></button>
-                    <button className="btn-edit" type="button" onClick={() => deleteDevice(device)} title={t("delete")}><i className="fa-solid fa-trash" /></button>
+                    <button className="btn-edit" type="button" onClick={() => renameDevice(device)}><i className="fa-solid fa-pen" /></button>
+                    <button className="btn-edit" type="button" onClick={() => deleteDevice(device)}><i className="fa-solid fa-trash" /></button>
                   </span>
                 </h4>
               </div>
               <div className="device-body">
-                <div className="device-row"><span className="label">{t("status")}</span><span className={`badge ${online ? "bg-green" : "bg-gray"}`}>{online ? t("online") : t("offline")}</span></div>
+                <div className="device-row"><span className="label">狀態</span><span className={`badge ${online ? "bg-green" : "bg-gray"}`}>{online ? "裝置連線中" : "已斷開連線"}</span></div>
               </div>
             </div>
           );
         })}
       </div>
     </>
+  );
+}
+
+function PendingDeviceCard({ device, isPairing, onPair }) {
+  return (
+    <div className="device-card card-blue">
+      <div className="device-header">
+        <h4 className="device-name">{getDisplayDeviceName(device)}</h4>
+      </div>
+      <div className="device-body">
+        <div className="device-row"><span className="label">狀態</span><span className={`badge ${isPairing ? "bg-blue" : "bg-gray"}`}>{isPairing ? "配對中" : "等待配對"}</span></div>
+      </div>
+      <button className="btn-pair bg-blue w-full" type="button" disabled={isPairing} onClick={() => onPair(device)}>
+        {isPairing ? "配對中" : "配對"}
+      </button>
+    </div>
   );
 }

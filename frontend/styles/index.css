@@ -52,8 +52,6 @@ body {
 .app-wrapper {
     display: flex;
     min-height: 100vh;
-    padding-left: 260px; /* 留出側邊欄的空間 */
-    justify-content: center; /* 在剩餘空間中置中 */
 }
 
 /* Sidebar */
@@ -195,10 +193,12 @@ body {
 
 /* Main Content */
 .main-content {
-    width: 100%;
+    flex: 1;
+    margin-left: 260px; /* 推開與固定側邊欄相等的寬度 */
     padding: 40px 48px;
     position: relative;
     max-width: 1200px;
+    /* margin: 0 auto;  移除置中，因為我們已經用了 fixed sidebar */
 }
 
 .page-header {
