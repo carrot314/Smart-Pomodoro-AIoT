@@ -32,7 +32,10 @@ export default function DashboardPage() {
       const seconds = Number(localStorage.getItem(`focus_history_${todayKey}`) || localStorage.getItem("totalFocusSeconds") || 0);
       setFocusMinutes(Math.round(seconds / 60));
     }
+    
     load();
+    const timerId = window.setInterval(load, 3000);
+    return () => window.clearInterval(timerId);
   }, []);
 
   return (
