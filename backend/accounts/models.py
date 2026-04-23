@@ -10,12 +10,6 @@ from accounts.validators import ASCIIUserIDValidator
 class User(AbstractUser):
     user_id_validator = ASCIIUserIDValidator()
 
-    username = models.CharField(  # type: ignore[assignment]
-        max_length=150,
-        unique=True,
-        help_text="使用者顯示名稱，支援多語言文字（中文、英文等），長度 150 字以內",
-    )
-
     user_id = models.CharField(
         primary_key=True,
         max_length=20,

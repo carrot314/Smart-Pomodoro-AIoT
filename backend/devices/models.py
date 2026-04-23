@@ -4,7 +4,6 @@ from typing import Any
 
 from accounts.models import User
 from django.db import models
-from django.utils import timezone
 
 
 class Device(models.Model):
@@ -20,7 +19,6 @@ class Device(models.Model):
         key (str): 裝置認證用的 Token。
         is_active (bool): 裝置是否啟用。
     """
-
     # 定義選項類別 (建議使用 TextChoices，語意清晰且易於管理)
     class DeviceType(models.TextChoices):
         POMODORO = "pomodoro", "番茄鐘"
@@ -45,9 +43,8 @@ class Device(models.Model):
     # 認證用的 Token 直接存在這裡
     key = models.CharField(max_length=64, unique=True, db_index=True, editable=False)
     is_active = models.BooleanField(default=True, help_text="是否啟用")
-    is_online = models.BooleanField(default=False, help_text="是否在線")
-    last_seen = models.DateTimeField(default=timezone.now, help_text="最後上線時間")
-    is_provisioned = models.BooleanField(default=False, help_text="設備是否已成功領取Key")
+    is_online = models.BooleanField(default=False, help_text="裝置是否在線")
+    last_seen = models.DateTimeField(null=True, blank=True, help_text="最後在線時間")
 
     class Meta:
         verbose_name = "裝置"
@@ -61,7 +58,7 @@ class Device(models.Model):
         Returns:
             str: 裝置的 ID 字串
         """
-        return self.device_name
+        return str(self.id)
 
     def save(self, *args: Any, **kwargs: Any) -> None:
         """儲存裝置實例

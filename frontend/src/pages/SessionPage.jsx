@@ -140,9 +140,6 @@ export default function SessionPage() {
       </div>
 
       <div className="timer-controls">
-        <button className="btn-icon bg-white outline-muted" type="button" onClick={() => setIsRunning((value) => !value)}>
-          <i className={`fa-solid ${isRunning ? "fa-pause" : "fa-play"}`} />
-        </button>
         <button className="btn-primary btn-large" type="button" onClick={() => setIsRunning((value) => !value)}>
           {isRunning ? "暫停" : isWorkMode ? "開始專注" : "開始休息"}
         </button>

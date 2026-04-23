@@ -4,42 +4,25 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
+
     initial = True
 
-    dependencies = []
+    dependencies = [
+    ]
 
     operations = [
         migrations.CreateModel(
-            name="ImageFile",
+            name='ImageFile',
             fields=[
-                (
-                    "id",
-                    models.BigAutoField(
-                        auto_created=True, primary_key=True, serialize=False, verbose_name="ID"
-                    ),
-                ),
-                (
-                    "file",
-                    models.ImageField(
-                        help_text="圖片文件", upload_to="images/", verbose_name="圖片文件"
-                    ),
-                ),
-                (
-                    "file_hash",
-                    models.CharField(
-                        editable=False,
-                        help_text="圖片哈希",
-                        max_length=64,
-                        unique=True,
-                        verbose_name="圖片哈希",
-                    ),
-                ),
+                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('file', models.ImageField(help_text='圖片文件', upload_to='images/', verbose_name='圖片文件')),
+                ('file_hash', models.CharField(editable=False, help_text='圖片哈希', max_length=64, unique=True, verbose_name='圖片哈希')),
             ],
             options={
-                "verbose_name": "圖片",
-                "verbose_name_plural": "圖片列表",
-                "db_table_comment": "圖片",
-                "ordering": ["id"],
+                'verbose_name': '圖片',
+                'verbose_name_plural': '圖片列表',
+                'db_table_comment': '圖片',
+                'ordering': ['id'],
             },
         ),
     ]

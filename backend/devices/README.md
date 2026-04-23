@@ -15,10 +15,10 @@
 
 3. **雙向狀態同步與即時控制 (WebSocket Status Sync)**
    - **裝置連線端點**: `ws://<host>/devices/ws/status/<device_id>/`
-   - ESP32 等實體設備由此端點建立持久連線，需提供 `X-Device-Key` Header 進行身分驗證。
+   - ESP32 等實體設備由此端點建立持久連線。
    - **時間同步**: 首次連線時伺服器自動下發當前時間供設備校時。
    - **心跳機制 (Ping/Pong)**: 維持連線活躍，並且即時更新 `last_seen`。
-   - **事件處理**: 支援 `stream_info` (攝影機自我註冊) 與 `pomo_state` (番茄鐘生命週期) 上報；透過 Channel Layer 接收 Vision 分析結果，轉譯為 `pomo_cmd` 推送回設備，驅動設備端番茄鐘狀態切換。番茄鐘核心管理邏輯已解耦至 `pomodoros` 模組。
+   - **事件處理**: 接收裝置回傳的 `stream_info` 事件，將攝影機串流位址寫入 Cache，供 `pomodoros` app 在啟動番茄鐘時通知 Vision Manager 啟動視訊解析。番茄鐘相關業務邏輯已解耦，統一由 `pomodoros` 模組負責。
 
 4. **安全配發憑證 (One-time Provisioning)**
    - ESP32 掃描到伺服器後，因為沒有 Token 無法直接註冊，故會以自己的 `chip_id` 輪詢查詢自己的 Key。
@@ -34,7 +34,6 @@
 
 - `models.py`: 核心資料表 (`Device`)，存放裝置名稱、類型、憑證 (Key) 與在線記錄。
 - `serializers.py`: API 資料轉換邏輯。對於剛新增的設備會有特定的防禦機制去隱藏系統自動生成的 Key。
-- `authentication.py`: DRF 自訂認證後端，實作基於 `X-Device-ID` 與 `X-Device-Key` 的身分驗證機制。
 - `filters.py`: 提供裝置列表的查詢過濾器（如依裝置類型、在線狀態過濾）。
 - `views.py`: 涵蓋 RESTful API 端點與特定功能的 API 視圖 (BroadcastControlView, DeviceCheckKeyView)。
 - `consumers.py`: WebSocket 連線邏輯。`DevicePairingConsumer` 負責非阻塞的 UDP Socket 監聽；`DeviceStatusConsumer` 負責心跳維持與攝影機 `stream_info` 自我註冊。
