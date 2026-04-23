@@ -1,6 +1,7 @@
 """
 ASGI config for smart_pomodoro project.
 """
+
 import os
 
 import devices.routing
@@ -17,23 +18,18 @@ django_asgi_app = get_asgi_application()
 
 # import accounts.routing  <-- 如果未來有 accounts app 的 ws 路由
 
-def get_application():
-    """取得 ASGI 應用程式並加入追蹤日誌"""
-    inner_app = ProtocolTypeRouter({
+application = ProtocolTypeRouter(
+    {
+        # 傳統的 HTTP 請求
         "http": django_asgi_app,
+        # WebSocket 請求
         "websocket": AuthMiddlewareStack(
             URLRouter(
-                devices.routing.websocket_urlpatterns 
-                + pomodoros.routing.websocket_urlpatterns
+                # 🌟 完美解法：直接把所有 App 的路由列表「串接」起來！
+                # 這樣寫既符合模組化，型別檢查器 (Pyright) 也完全不會報錯
+                devices.routing.websocket_urlpatterns + pomodoros.routing.websocket_urlpatterns
+                # + accounts.routing.websocket_urlpatterns  <-- 未來就這樣串接
             )
         ),
-    })
-
-    async def logged_app(scope, receive, send):
-        if scope["type"] == "websocket":
-            print(f"📡 [WS-DEBUG] 收到連線請求路徑: {scope['path']}")
-        return await inner_app(scope, receive, send)
-
-    return logged_app
-
-application = get_application()
+    }
+)
