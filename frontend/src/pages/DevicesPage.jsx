@@ -68,14 +68,31 @@ export default function DevicesPage() {
   }, [pairedDevices]);
 
   useEffect(() => {
-    let shouldReconnect = true;
-    if (!isSearching) {
-      socketRef.current?.close();
-      socketRef.current = null;
-      return undefined;
+    if (!isSearching) return undefined;
+
+    let searchActive = true;
+
+    async function startBackendSearch() {
+      try {
+        await deviceApi.setBroadcast("start");
+      } catch (error) {
+        console.warn("啟動廣播失敗 (可能已在執行中):", error);
+      }
     }
+
+    startBackendSearch();
+
+    return () => {
+      searchActive = false;
+      // 離開頁面或是停止搜尋時，嘗試關閉廣播以節省資源
+      deviceApi.setBroadcast("stop").catch(() => {});
+    };
+  }, [isSearching]);
+
+  useEffect(() => {
+    let shouldReconnect = true;
     async function connectPairingSocket() {
-      if (!shouldReconnect || socketRef.current) return;
+      if (!shouldReconnect || socketRef.current || !isSearching) return;
       setMessage("");
       let socket;
       try {
@@ -108,6 +125,7 @@ export default function DevicesPage() {
       shouldReconnect = false;
       if (reconnectTimerRef.current) { window.clearTimeout(reconnectTimerRef.current); reconnectTimerRef.current = null; }
       socketRef.current?.close();
+      socketRef.current = null;
     };
   }, [isSearching]);
 
@@ -188,9 +206,23 @@ export default function DevicesPage() {
       {message && <p className="react-inline-message">{message}</p>}
 
       <div className="section-title">
-        <h3>{t("pendingDevices")}</h3>
+        <div className="flex-between w-full">
+          <h3>{t("pendingDevices")}</h3>
+          <div className="flex-gap-2">
+            <span className={`badge search-status-badge ${isSearching ? "badge-green pulsate" : "badge-gray"}`}>
+              {isSearching ? t("searching") : t("disconnected")}
+            </span>
+            <button 
+              className={`btn-icon-text ${isSearching ? "text-gray" : "text-blue"}`}
+              onClick={() => setIsSearching(!isSearching)}
+              title={isSearching ? t("stopSearch") : t("reSearch")}
+            >
+              <i className={`fa-solid ${isSearching ? "fa-circle-stop" : "fa-magnifying-glass"}`}></i>
+              {isSearching ? t("stop") : t("reSearch")}
+            </button>
+          </div>
+        </div>
         <p>{t("searchHint")}</p>
-        <span className={`badge search-status-badge ${isSearching ? "badge-green pulsate" : "badge-gray"}`}>{isSearching ? t("searching") : t("disconnected")}</span>
       </div>
 
       <div className="devices-grid">

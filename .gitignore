@@ -2,7 +2,6 @@
 _deprecated/
 個人資料/
 # pyrightconfig.json
-docs/dev_logs/
 # Byte-compiled / optimized / DLL files
 __pycache__/
 *.py[codz]
