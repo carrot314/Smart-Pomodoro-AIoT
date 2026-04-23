@@ -26,6 +26,25 @@ class User(AbstractUser):
         help_text="用戶頭圖",
     )
 
+    # ── 生涯統計欄位（由 pomodoros.services.update_user_stats 維護）──
+    total_focus_minutes = models.FloatField(
+        default=0.0,
+        help_text="全部總專注時長（分鐘），每次番茄鐘完成時累加",
+    )
+    current_streak = models.IntegerField(
+        default=0,
+        help_text="目前連續完成天數（連續幾天有至少一筆 is_completed=True 的番茄鐘）",
+    )
+    longest_streak = models.IntegerField(
+        default=0,
+        help_text="歷史連續完成最高紀錄（天數）",
+    )
+    last_completed_date = models.DateField(
+        null=True,
+        blank=True,
+        help_text="最後一次成功完成番茄鐘的日期（用於維護 current_streak）",
+    )
+
     REQUIRED_FIELDS = ["user_id", "email"]
 
     def __str__(self):
