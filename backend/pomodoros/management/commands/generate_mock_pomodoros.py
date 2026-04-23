@@ -12,7 +12,6 @@ import random
 from datetime import datetime, timedelta, timezone
 
 from django.core.management.base import BaseCommand
-from django.db import transaction
 
 from accounts.models import User
 from pomodoros.action_codes import ActionCode
@@ -23,11 +22,32 @@ from pomodoros.services import rebuild_user_stats
 
 _TZ_TAIPEI = timezone(timedelta(hours=8))
 
-# 供隨機抽取的 Tag 詞庫
-_TAG_POOL: list[str] = [
-    "Python", "閱讀", "工作", "英文", "數學",
-    "設計", "回信", "論文", "刷題", "健身計劃",
-    "日語", "筆記整理", "側專案", "開會準備", "複習",
+# Tag 分組詞庫：每個番茄鐘只從同一組中選取 0~5 個 tag
+# ─────────────────────────────────────────────────────────────
+# 分組依據：「在同一個番茄鐘 session 裡會同時涉及的內容」
+# 同一組的 tag 是「一件事的不同角度」，而非「同類型但不同事」
+# ─────────────────────────────────────────────────────────────
+_TAG_GROUPS: list[list[str]] = [
+    # Python/Django Web 後端開發 session
+    ["Python", "Django", "後端開發", "API設計", "資料庫"],
+    # 刷題 / 演算法練習 session
+    ["LeetCode", "刷題", "演算法", "資料結構", "程式設計"],
+    # 英語學習 session（聽說讀寫都圍繞英語）
+    ["英文閱讀", "英文寫作", "英文", "英文聽力", "單字記憶"],
+    # 日語學習 session
+    ["日語", "日文文法", "JLPT備考", "漢字練習", "背單字"],
+    # 學術論文 / 研究 session
+    ["論文", "文獻閱讀", "數學推導", "研究筆記", "學術寫作"],
+    # 職場工作 session（同一工作項目的不同子任務）
+    ["工作規劃", "回信", "開會準備", "會議記錄", "報告撰寫"],
+    # 閱讀 + 整理筆記 session
+    ["閱讀", "書摘", "筆記整理", "複習", "心得撰寫"],
+    # 側專案開發 session
+    ["側專案", "產品規劃", "功能開發", "UI設計", "文件撰寫"],
+    # 冥想 / 正念 session（獨立的心理放鬆活動）
+    ["冥想", "正念練習", "呼吸訓練"],
+    # 健身計劃 session（獨立的體能規劃活動）
+    ["健身計劃", "訓練日誌", "飲食紀錄"],
 ]
 
 # msg 備注池（None 代表只留代碼，不附加備注文字）
@@ -47,6 +67,9 @@ _SUMMARY_POOL: list[str] = [
     "整理會議記錄", "刷了幾道題", "看完那篇論文",
     "今天專注度不錯", "狀態一般，勉強完成", "心情不好，還是完成了",
 ]
+
+# 「未完成」的番茄鐘佔總體的比例
+_INCOMPLETE_RATIO = 0.05
 
 
 class Command(BaseCommand):
@@ -81,24 +104,26 @@ class Command(BaseCommand):
 
     # ── Tag 初始化 ───────────────────────────────────────────────
 
-    def _ensure_tags(self) -> list[Tag]:
-        """確保 Tag 詞庫已存在於資料庫，回傳可供隨機挑選的 Tag 列表。
+    def _ensure_tags(self) -> dict[int, list[Tag]]:
+        """確保 Tag 詞庫已存在於資料庫，回傳依組別索引的 Tag 列表字典。
 
         Returns:
-            list[Tag]: 資料庫中對應的 Tag 物件列表。
+            dict[int, list[Tag]]: 以組別索引為鍵、Tag 物件列表為值的字典。
         """
-        tags: list[Tag] = []
-        for name in _TAG_POOL:
-            tag, _ = Tag.objects.get_or_create(name=name)
-            tags.append(tag)
-        return tags
+        groups: dict[int, list[Tag]] = {}
+        for group_idx, names in enumerate(_TAG_GROUPS):
+            groups[group_idx] = []
+            for name in names:
+                tag, _ = Tag.objects.get_or_create(name=name)
+                groups[group_idx].append(tag)
+        return groups
 
-    # ── History 生成 ─────────────────────────────────────────────
+    # ── History 生成（完整番茄鐘）───────────────────────────────
 
-    def _generate_cycle_history(
+    def _generate_complete_history(
         self, start_time: datetime
     ) -> tuple[list[dict], datetime]:
-        """驅動 PomodoroTimer 核心套件，以事件驅動模式產生仿真歷史紀錄。
+        """驅動 PomodoroTimer 核心套件，以事件驅動模式產生完整完成的番茄鐘紀錄。
 
         採用「跳時間」而非「逐分輪詢」：
 
@@ -146,7 +171,6 @@ class Command(BaseCommand):
                 if is_learning and random.random() < 0.25:
                     # ── 插入暫停事件（每段最多一次）─────────────
                     segment_len = segment_end - mock_ts["ts"]
-                    # 中斷點落在段內 10%~80%，確保兩端有足夠時間
                     pause_at = mock_ts["ts"] + segment_len * random.uniform(0.1, 0.8)
                     mock_ts["ts"] = pause_at
 
@@ -174,7 +198,6 @@ class Command(BaseCommand):
                         msg=ActionCode.build_msg(resume_code, random.choice(_RESUME_NOTES)),
                         timestamp=mock_ts["ts"],
                     )
-                    # 重新取得更新後的 trigger_time
                     trigger_time = timer.context.get("trigger_time")
                     segment_end = trigger_time if trigger_time else mock_ts["ts"] + 60
 
@@ -200,6 +223,59 @@ class Command(BaseCommand):
             timer.context["history"],
             datetime.fromtimestamp(mock_ts["ts"], tz=start_time.tzinfo),
         )
+
+    # ── History 生成（中途放棄）─────────────────────────────────
+
+    def _generate_incomplete_history(
+        self, start_time: datetime
+    ) -> tuple[list[dict], datetime]:
+        """驅動 PomodoroTimer，模擬使用者中途主動停止的未完成番茄鐘紀錄。
+
+        在第一個學習段的 10%~90% 處隨機發送 STOP 信號，
+        代表使用者在專注過程中放棄本次任務。
+
+        Args:
+            start_time (datetime): 番茄鐘模擬的起始時間（含時區）。
+
+        Returns:
+            tuple[list[dict], datetime]: (history 列表, 結束時間)
+        """
+        from unittest.mock import patch
+
+        from pomodoro import PomodoroSignal, PomodoroTimer
+
+        mock_ts: dict[str, float] = {"ts": start_time.timestamp()}
+
+        def mock_time() -> float:
+            return mock_ts["ts"]
+
+        with patch("time.time", mock_time):
+            timer = PomodoroTimer(context={
+                "target_count": random.randint(1, 4),
+                "learning_t": 25,
+                "short_rest_t": 5,
+                "long_rest_t": 15,
+                "long_rest_interval": 4,
+            })
+            timer.start()
+
+            # 取第一段 LEARNING 的結束點
+            trigger_time = timer.context.get("trigger_time", mock_ts["ts"] + 25 * 60)
+            segment_len = trigger_time - mock_ts["ts"]
+
+            # 在 10%~90% 處停止
+            stop_at = mock_ts["ts"] + segment_len * random.uniform(0.1, 0.9)
+            mock_ts["ts"] = stop_at
+
+            stop_notes = [None, "臨時有事", "今天先到這", "狀態太差了", "有急事"]
+            timer.update(
+                signal=PomodoroSignal.STOP,
+                msg=ActionCode.build_msg(ActionCode.USER_STOP, random.choice(stop_notes)),
+                timestamp=mock_ts["ts"],
+            )
+
+        end_time = datetime.fromtimestamp(mock_ts["ts"], tz=start_time.tzinfo)
+        return timer.context["history"], end_time
 
     # ── 主入口 ───────────────────────────────────────────────────
 
@@ -227,12 +303,14 @@ class Command(BaseCommand):
 
         if clear_existing:
             deleted_count, _ = Pomodoro.objects.filter(user=user).delete()
-            self.stdout.write(self.style.WARNING(f"已清除 {deleted_count} 筆舊資料。"))
+            TagCooccurrence.objects.all().delete()
+            self.stdout.write(self.style.WARNING(f"已清除 {deleted_count} 筆舊資料與共現紀錄。"))
 
-        all_tags = self._ensure_tags()
+        tag_groups = self._ensure_tags()
 
         # ── 生成資料 ────────────────────────────────────────────
         created_count = 0
+        incomplete_count = 0
         now = datetime.now(_TZ_TAIPEI)
         self.stdout.write(
             f"開始為使用者 {user.user_id} 產生過去 {days_back} 天的假資料..."
@@ -245,42 +323,63 @@ class Command(BaseCommand):
                 hour=8, minute=0, second=0, microsecond=0
             )
 
-            # NOTE: 包進單一 transaction 減少 SQLite 寫鎖競爭（database is locked）
-            with transaction.atomic():
-                for _ in range(daily_count):
-                    # 隨機間隔再開始下一個番茄鐘（0~60 分鐘）
-                    current_time += timedelta(minutes=random.randint(0, 60))
+            for _ in range(daily_count):
+                # 隨機間隔再開始下一個番茄鐘（0~60 分鐘）
+                current_time += timedelta(minutes=random.randint(0, 60))
 
-                    raw_history, end_time = self._generate_cycle_history(current_time)
+                # 以 5% 機率模擬未完成的番茄鐘
+                is_incomplete = random.random() < _INCOMPLETE_RATIO
 
-                    pomodoro = Pomodoro.objects.create(
-                        user=user,
-                        device=None,
-                        camera=None,
-                        start_time=current_time,
-                        end_time=end_time,
-                        history=raw_history,
-                        summary=random.choice(_SUMMARY_POOL),
-                        is_completed=True,
-                        end_reason="COMPLETED",
+                if is_incomplete:
+                    raw_history, end_time = self._generate_incomplete_history(
+                        current_time
                     )
+                    is_completed = False
+                    end_reason = "USER_STOP"
+                else:
+                    raw_history, end_time = self._generate_complete_history(
+                        current_time
+                    )
+                    is_completed = True
+                    end_reason = "COMPLETED"
 
-                    # 隨機綁定 0~5 個 Tag，並同步更新共現計數
-                    tag_count = random.randint(0, 5)
-                    if tag_count > 0 and all_tags:
-                        chosen = random.sample(all_tags, min(tag_count, len(all_tags)))
-                        pomodoro.tags.set(chosen)
-                        # 直接呼叫（繞過序列化器），需手動同步共現計數
-                        if len(chosen) >= 2:
-                            TagCooccurrence.record_cooccurrence(chosen)
+                pomodoro = Pomodoro.objects.create(
+                    user=user,
+                    device=None,
+                    camera=None,
+                    start_time=current_time,
+                    end_time=end_time,
+                    history=raw_history,
+                    summary=random.choice(_SUMMARY_POOL),
+                    is_completed=is_completed,
+                    end_reason=end_reason,
+                )
 
-                    # 完成後閒置 5~30 分鐘再開始下一輪
-                    current_time = end_time + timedelta(minutes=random.randint(5, 30))
-                    created_count += 1
+                # 隨機綁定 0~5 個同組 Tag（從隨機選定的一個組別中抽取）
+                tag_count = random.randint(0, 5)
+                if tag_count > 0:
+                    # 先隨機選定一個組別，再從該組別中抽取
+                    group = random.choice(list(tag_groups.values()))
+                    chosen = random.sample(group, min(tag_count, len(group)))
+                    pomodoro.tags.set(chosen)
+                    if len(chosen) >= 2:
+                        TagCooccurrence.record_cooccurrence(chosen)
 
-        self.stdout.write(self.style.SUCCESS(f"成功產生 {created_count} 筆假番茄鐘。"))
+                # 完成後閒置 5~30 分鐘再開始下一輪
+                current_time = end_time + timedelta(minutes=random.randint(5, 30))
+                created_count += 1
+                if is_incomplete:
+                    incomplete_count += 1
 
-        # ── 重算生涯統計 ────────────────────────────────────────
+        self.stdout.write(
+            self.style.SUCCESS(
+                f"成功產生 {created_count} 筆番茄鐘"
+                f"（完成 {created_count - incomplete_count} 筆、"
+                f"未完成 {incomplete_count} 筆）。"
+            )
+        )
+
+        # 未完成的番茄鐘不計入生涯統計，重算確保數字正確
         self.stdout.write("正在重算生涯統計...")
         stats = rebuild_user_stats(user.user_id)
         self.stdout.write(self.style.SUCCESS(f"重算完成！最新統計結果：\n{stats}"))
