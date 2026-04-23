@@ -1,0 +1,1564 @@
+﻿
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.agents\rules
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/15  下午 12:51           3900 dev-specs.md                                                         
+-a----          2026/3/9  下午 02:26           2491 git-commit.md                                                        
+-a----          2026/3/9  下午 02:26           1973 pr-report-generator.md                                               
+-a----         2026/4/15  下午 12:51           1349 utc8-timestamp.md                                                    
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.agents\skills\git-commit
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/15  下午 12:51           2661 SKILL.md                                                             
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.agents\skills\pr-report-generator
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/15  下午 12:51           2109 SKILL.md                                                             
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.agents\skills\utc8-timestamp
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/15  下午 12:51           1288 SKILL.md                                                             
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.agents
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/22  下午 03:11           4015 GEMINI.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\basedpyright\dist\typeshed-fallback
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           6404 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\django\contrib\admin\static\admin\css\vendor\se
+    lect2
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           1124 LICENSE-SELECT2.md                                                   
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\django\contrib\admin\static\admin\img
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           3022 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\django\contrib\admin\static\admin\js\vendor\sel
+    ect2
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           1124 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\djangorestframework-3.17.1.dist-info\licenses
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           1537 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\django_stubs-6.0.2.dist-info\licenses
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           1075 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\django_stubs_ext-6.0.2.dist-info\licenses
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           1075 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\idna-3.11.dist-info\licenses
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/3/17  下午 04:20           1541 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\micropython_esp32_stubs-1.27.0.post1.dist-info
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1092 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\micropython_stdlib_stubs-1.27.0.post2.dist-info
+    \licenses
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19          13067 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\corepack
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19          34007 CHANGELOG.md                                                         
+-a----         2026/4/14  上午 10:19           1063 LICENSE.md                                                           
+-a----         2026/4/14  上午 10:19          15614 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\docs\content\
+    commands
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           2888 npm-access.md                                                        
+-a----         2026/4/14  上午 10:19           2033 npm-adduser.md                                                       
+-a----         2026/4/14  上午 10:19          15640 npm-audit.md                                                         
+-a----         2026/4/14  上午 10:19           2997 npm-bugs.md                                                          
+-a----         2026/4/14  上午 10:19           3450 npm-cache.md                                                         
+-a----         2026/4/14  上午 10:19           9770 npm-ci.md                                                            
+-a----         2026/4/14  上午 10:19            907 npm-completion.md                                                    
+-a----         2026/4/14  上午 10:19           4091 npm-config.md                                                        
+-a----         2026/4/14  上午 10:19           9543 npm-dedupe.md                                                        
+-a----         2026/4/14  上午 10:19           2156 npm-deprecate.md                                                     
+-a----         2026/4/14  上午 10:19           8985 npm-diff.md                                                          
+-a----         2026/4/14  上午 10:19           5170 npm-dist-tag.md                                                      
+-a----         2026/4/14  上午 10:19           2975 npm-docs.md                                                          
+-a----         2026/4/14  上午 10:19           5047 npm-doctor.md                                                        
+-a----         2026/4/14  上午 10:19           1091 npm-edit.md                                                          
+-a----         2026/4/14  上午 10:19          11357 npm-exec.md                                                          
+-a----         2026/4/14  上午 10:19           2794 npm-explain.md                                                       
+-a----         2026/4/14  上午 10:19           1006 npm-explore.md                                                       
+-a----         2026/4/14  上午 10:19           6791 npm-find-dupes.md                                                    
+-a----         2026/4/14  上午 10:19           3674 npm-fund.md                                                          
+-a----         2026/4/14  上午 10:19            445 npm-get.md                                                           
+-a----         2026/4/14  上午 10:19            755 npm-help-search.md                                                   
+-a----         2026/4/14  上午 10:19           1003 npm-help.md                                                          
+-a----         2026/4/14  上午 10:19          10213 npm-init.md                                                          
+-a----         2026/4/14  上午 10:19           8083 npm-install-ci-test.md                                               
+-a----         2026/4/14  上午 10:19          11505 npm-install-test.md                                                  
+-a----         2026/4/14  上午 10:19          29238 npm-install.md                                                       
+-a----         2026/4/14  上午 10:19          12386 npm-link.md                                                          
+-a----         2026/4/14  上午 10:19           5686 npm-ll.md                                                            
+-a----         2026/4/14  上午 10:19           2354 npm-login.md                                                         
+-a----         2026/4/14  上午 10:19           1749 npm-logout.md                                                        
+-a----         2026/4/14  上午 10:19           7148 npm-ls.md                                                            
+-a----         2026/4/14  上午 10:19           1974 npm-org.md                                                           
+-a----         2026/4/14  上午 10:19           6910 npm-outdated.md                                                      
+-a----         2026/4/14  上午 10:19           3082 npm-owner.md                                                         
+-a----         2026/4/14  上午 10:19           3832 npm-pack.md                                                          
+-a----         2026/4/14  上午 10:19            769 npm-ping.md                                                          
+-a----         2026/4/14  上午 10:19           8056 npm-pkg.md                                                           
+-a----         2026/4/14  上午 10:19           1206 npm-prefix.md                                                        
+-a----         2026/4/14  上午 10:19           3067 npm-profile.md                                                       
+-a----         2026/4/14  上午 10:19           5737 npm-prune.md                                                         
+-a----         2026/4/14  上午 10:19           8028 npm-publish.md                                                       
+-a----         2026/4/14  上午 10:19           6953 npm-query.md                                                         
+-a----         2026/4/14  上午 10:19           4994 npm-rebuild.md                                                       
+-a----         2026/4/14  上午 10:19           2755 npm-repo.md                                                          
+-a----         2026/4/14  上午 10:19           1444 npm-restart.md                                                       
+-a----         2026/4/14  上午 10:19           1096 npm-root.md                                                          
+-a----         2026/4/14  上午 10:19           7538 npm-run.md                                                           
+-a----         2026/4/14  上午 10:19           8337 npm-sbom.md                                                          
+-a----         2026/4/14  上午 10:19           3463 npm-search.md                                                        
+-a----         2026/4/14  上午 10:19           1433 npm-set.md                                                           
+-a----         2026/4/14  上午 10:19            909 npm-shrinkwrap.md                                                    
+-a----         2026/4/14  上午 10:19           1712 npm-star.md                                                          
+-a----         2026/4/14  上午 10:19            743 npm-stars.md                                                         
+-a----         2026/4/14  上午 10:19           1632 npm-start.md                                                         
+-a----         2026/4/14  上午 10:19           1320 npm-stop.md                                                          
+-a----         2026/4/14  上午 10:19           4084 npm-team.md                                                          
+-a----         2026/4/14  上午 10:19           1213 npm-test.md                                                          
+-a----         2026/4/14  上午 10:19           4905 npm-token.md                                                         
+-a----         2026/4/14  上午 10:19          10096 npm-trust.md                                                         
+-a----         2026/4/14  上午 10:19           1406 npm-undeprecate.md                                                   
+-a----         2026/4/14  上午 10:19           4447 npm-uninstall.md                                                     
+-a----         2026/4/14  上午 10:19           4491 npm-unpublish.md                                                     
+-a----         2026/4/14  上午 10:19           1574 npm-unstar.md                                                        
+-a----         2026/4/14  上午 10:19          12904 npm-update.md                                                        
+-a----         2026/4/14  上午 10:19           8011 npm-version.md                                                       
+-a----         2026/4/14  上午 10:19           7425 npm-view.md                                                          
+-a----         2026/4/14  上午 10:19            800 npm-whoami.md                                                        
+-a----         2026/4/14  上午 10:19           5638 npm.md                                                               
+-a----         2026/4/14  上午 10:19           6286 npx.md                                                               
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\docs\content\
+    configuring-npm
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           7752 folders.md                                                           
+-a----         2026/4/14  上午 10:19           2598 install.md                                                           
+-a----         2026/4/14  上午 10:19           1251 npm-shrinkwrap-json.md                                               
+-a----         2026/4/14  上午 10:19           6377 npmrc.md                                                             
+-a----         2026/4/14  上午 10:19          37222 package-json.md                                                      
+-a----         2026/4/14  上午 10:19          10993 package-lock-json.md                                                 
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\docs\content\
+    using-npm
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19          51622 config.md                                                            
+-a----         2026/4/14  上午 10:19          12292 dependency-selectors.md                                              
+-a----         2026/4/14  上午 10:19           7873 developers.md                                                        
+-a----         2026/4/14  上午 10:19           3894 logging.md                                                           
+-a----         2026/4/14  上午 10:19           2268 orgs.md                                                              
+-a----         2026/4/14  上午 10:19           2874 package-spec.md                                                      
+-a----         2026/4/14  上午 10:19           3484 registry.md                                                          
+-a----         2026/4/14  上午 10:19           1645 removal.md                                                           
+-a----         2026/4/14  上午 10:19           5154 scope.md                                                             
+-a----         2026/4/14  上午 10:19          14576 scripts.md                                                           
+-a----         2026/4/14  上午 10:19           6676 workspaces.md                                                        
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    @npmcli\arborist
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            798 LICENSE.md                                                           
+-a----         2026/4/14  上午 10:19          16361 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    @npmcli\config
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           9700 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    @npmcli\fs
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            798 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    @npmcli\installed-package-contents
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           4190 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    @npmcli\map-workspaces
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            798 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    balanced-match
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1155 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    cacache
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            755 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    chownr
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1764 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    common-ancestor-path
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1552 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    cssesc
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           6585 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    diff
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            984 CONTRIBUTING.md                                                      
+-a----         2026/4/14  上午 10:19          38046 release-notes.md                                                     
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    fastest-levenshtein
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1072 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    glob
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1764 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    init-package-json
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            717 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    isexe
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1552 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    json-parse-even-better-errors
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1209 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmaccess
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           3207 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmdiff
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           3558 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmexec
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           2398 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmfund
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           3980 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmorg
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           4271 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmpack
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1776 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmpublish
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           4494 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmsearch
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           5138 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmteam
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           4405 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    libnpmversion
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           6037 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    lru-cache
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1552 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    minimatch
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1550 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    minipass
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1552 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    ms
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1079 license.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    negotiator
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           2619 HISTORY.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    node-gyp\gyp\docs
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           6291 GypVsCMake.md                                                        
+-a----         2026/4/14  上午 10:19           1185 Hacking.md                                                           
+-a----         2026/4/14  上午 10:19          39057 InputFormatReference.md                                              
+-a----         2026/4/14  上午 10:19          22149 LanguageSpecification.md                                             
+-a----         2026/4/14  上午 10:19           1143 README.md                                                            
+-a----         2026/4/14  上午 10:19          11874 Testing.md                                                           
+-a----         2026/4/14  上午 10:19          25796 UserDocumentation.md                                                 
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    node-gyp
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19         121239 CHANGELOG.md                                                         
+-a----         2026/4/14  上午 10:19            207 CODE_OF_CONDUCT.md                                                   
+-a----         2026/4/14  上午 10:19           1774 CONTRIBUTING.md                                                      
+-a----         2026/4/14  上午 10:19          12285 README.md                                                            
+-a----         2026/4/14  上午 10:19            151 SECURITY.md                                                          
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    nopt
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           7983 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    npm-pick-manifest
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            755 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    npm-profile
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            798 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    npm-registry-fetch
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            798 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    pacote
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19          12984 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    parse-conflict-json
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            798 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    path-scurry
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1552 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    postcss-selector-parser
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19          21096 API.md                                                               
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    qrcode-terminal
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1870 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    safer-buffer
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19          12794 Porting-Buffer.md                                                    
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    semver
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19          24808 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    smart-buffer\docs
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19              0 ROADMAP.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    socks\docs\examples\javascript
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           3274 associateExample.md                                                  
+-a----         2026/4/14  上午 10:19           2772 bindExample.md                                                       
+-a----         2026/4/14  上午 10:19           7567 connectExample.md                                                    
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    socks\docs\examples\typescript
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           3337 associateExample.md                                                  
+-a----         2026/4/14  上午 10:19           2838 bindExample.md                                                       
+-a----         2026/4/14  上午 10:19           7738 connectExample.md                                                    
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    socks\docs\examples
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            354 index.md                                                             
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    socks\docs
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            129 index.md                                                             
+-a----         2026/4/14  上午 10:19           2629 migratingFromV1.md                                                   
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    ssri
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            760 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    tar
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1552 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    tiny-relative-date
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1068 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    util-deprecate
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            282 History.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    which
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1377 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    write-file-atomic
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            733 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm\node_modules\
+    yallist
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           1764 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\nodejs_wheel\lib\node_modules\npm
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19           3352 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\numpy\random
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           3582 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\pyparsing\ai
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           8472 best_practices.md                                                    
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\scipy\fft\_pocketfft
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18           1523 LICENSE.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\stdlib\asyncio
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:19            357 readme.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\.venv\Lib\site-packages\_sounddevice_data\portaudio-binaries
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/14  上午 10:18            974 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\backend\accounts
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/15  下午 12:51           4748 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\backend\common
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/15  下午 12:51           4640 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\backend\devices
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/23  上午 10:08           4590 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\backend\filesmanage
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/15  下午 12:51           5034 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\backend\pomodoros
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/23  上午 10:08           3397 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\docs\dev_logs
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 09:11           1686 20260330_094505_impl_device_ws_status.md                             
+-a----         2026/4/16  上午 08:53            567 20260416_085315_resolve_merge_conflict.md                            
+-a----         2026/4/22  下午 02:29           1230 20260422_142943_integrate_backend_from_dev.md                        
+-a----         2026/4/22  下午 02:32            697 20260422_143217_remove_ai_report_from_frontend_arch.md               
+-a----         2026/4/22  下午 02:37            830 20260422_143720_update_startup_manual_with_scripts.md                
+-a----         2026/4/22  下午 02:41            919 20260422_144118_fix_windows_compatibility_and_env_setup.md           
+-a----         2026/4/23  上午 10:08            768 20260423_083513_merge_chenzhiyu_modules.md                           
+-a----         2026/4/23  上午 10:08            812 20260423_092226_sync_demo_to_yu_pei_chen.md                          
+-a----         2026/4/23  上午 11:46           1072 20260423_114559_resolve_conflicts_and_restore_i18n.md                
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\docs\management
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----          2026/3/9  下午 02:26           6907 project_outline.md                                                   
+-a----          2026/3/9  下午 02:26          32116 project_proposal.md                                                  
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\docs\requirements\use_cases
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----          2026/3/9  下午 02:26           2494 uc01_04_detail.md                                                    
+-a----          2026/3/9  下午 02:26           3970 uc05_06_detail.md                                                    
+-a----          2026/3/9  下午 02:26           4603 uc07_08_.md                                                          
+-a----          2026/3/9  下午 02:26           3161 uc07_08_detail_table.md                                              
+-a----          2026/3/9  下午 02:26           2192 uc09_detail.md                                                       
+-a----          2026/3/9  下午 02:26           2190 uc_diagram.md                                                        
+-a----          2026/3/9  下午 02:26           2942 uc_list.md                                                           
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\docs\requirements
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----          2026/3/9  下午 02:26           5124 feature_analysis.md                                                  
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\docs\research
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----          2026/3/9  下午 02:26           8882 django_channels.md                                                   
+-a----          2026/3/9  下午 02:26           1200 udp_discovery.md                                                     
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\docs
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 09:11           1969 a.md                                                                 
+-a----         2026/4/20  上午 09:11           5941 vision_ai_integration.md                                             
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\firmware_esp\lib\pomodoro
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/22  下午 03:11           8592 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\firmware_esp
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/22  下午 03:13           4554 ESP32_mpremote自動偵測COM操作手冊.md                                         
+-a----         2026/4/22  下午 03:11           2784 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\code-frame
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            353 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\compat-data
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            326 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\core
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            420 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\generator
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            453 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helper-compilation-targets
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            395 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helper-globals
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            349 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helper-module-imports
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            374 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helper-module-transforms
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            406 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helper-plugin-utils
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            351 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helper-string-parser
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            354 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helper-validator-identifier
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            388 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helper-validator-option
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            365 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\helpers
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            321 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\parser
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          39311 CHANGELOG.md                                                         
+-a----         2026/4/20  上午 11:22            431 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\plugin-transform-react-jsx-self
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            422 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\plugin-transform-react-jsx-source
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            434 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\template
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            463 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\traverse
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            544 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@babel\types
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            465 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@esbuild\win32-x64
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            146 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@jridgewell\gen-mapping
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           7733 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@jridgewell\remapping
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           7522 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@jridgewell\resolve-uri
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           2866 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@jridgewell\sourcemap-codec
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          10315 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@jridgewell\trace-mapping
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          14765 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@kurkle\color
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/22  下午 03:16           1085 LICENSE.md                                                           
+-a----         2026/4/22  下午 03:16           1755 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@rolldown\pluginutils
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           2347 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@rollup\rollup-win32-x64-gnu
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22             95 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@rollup\rollup-win32-x64-msvc
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22             97 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@types\babel__core
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1045 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@types\babel__generator
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            708 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@types\babel__template
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            783 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@types\babel__traverse
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            893 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@types\estree
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            458 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\@vitejs\plugin-react
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           5448 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\baseline-browser-mapping
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          22378 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\browserslist
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           2491 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\caniuse-lite
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            170 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\chart.js
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/22  下午 03:16           1093 LICENSE.md                                                           
+-a----         2026/4/22  下午 03:16           2605 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\convert-source-map
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           7627 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\cookie
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          12560 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\debug
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          22596 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\electron-to-chromium
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           6513 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\esbuild
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1090 LICENSE.md                                                           
+-a----         2026/4/20  上午 11:22            178 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\escalade
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           7204 readme.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\fdir
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           3942 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\gensync
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           5546 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\js-tokens
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           4632 CHANGELOG.md                                                         
+-a----         2026/4/20  上午 11:22           7628 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\jsesc
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          14637 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\json5
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1168 LICENSE.md                                                           
+-a----         2026/4/20  上午 11:22          10701 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\lru-cache
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           6153 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\ms
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1100 license.md                                                           
+-a----         2026/4/20  上午 11:22           1945 readme.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\nanoid
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1591 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\node-releases
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            517 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\picocolors
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            643 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\picomatch
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          29081 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\postcss
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1184 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\react
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1195 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\react-chartjs-2
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/22  下午 03:16           1070 LICENSE.md                                                           
+-a----         2026/4/22  下午 03:16           2218 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\react-dom
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1156 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\react-refresh
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            589 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\react-router
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22         128792 CHANGELOG.md                                                         
+-a----         2026/4/20  上午 11:22           1184 LICENSE.md                                                           
+-a----         2026/4/20  上午 11:22            121 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\react-router-dom
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           1184 LICENSE.md                                                           
+-a----         2026/4/20  上午 11:22            298 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\rollup
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          35910 LICENSE.md                                                           
+-a----         2026/4/20  上午 11:22          10133 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\scheduler
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            355 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\semver
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          17417 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\set-cookie-parser
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           7499 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\source-map-js
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22          26805 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\tinyglobby
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            957 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\update-browserslist-db
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22            886 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\vite
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22         103302 LICENSE.md                                                           
+-a----         2026/4/20  上午 11:22           1172 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend\node_modules\yallist
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 11:22           4921 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\frontend
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/23  上午 11:46         167401 dev_commit_tracker.md                                                
+-a----         2026/4/23  上午 11:46           3474 todo_list.md                                                         
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\libs\pomodoro
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/15  下午 12:51           8592 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT\libs\vision_utils
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----         2026/4/20  上午 09:11           2513 README.md                                                            
+
+
+    目錄: C:\Users\職前\Desktop\Smart-Pomodoro-AIoT
+
+
+Mode                 LastWriteTime         Length Name                                                                 
+----                 -------------         ------ ----                                                                 
+-a----          2026/3/9  下午 02:26           5108 README.md                                                            
+-a----         2026/4/23  上午 10:08          10334 前端架構.md                                                              
+-a----         2026/4/15  下午 12:51           9261 開發規範.md                                                              
+
+

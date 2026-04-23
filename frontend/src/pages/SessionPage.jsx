@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
 import { normalizeList } from "../services/api.js";
 import { deviceApi } from "../services/deviceApi.js";
+import { pomodoroApi } from "../services/pomodoroApi.js";
+import { useLanguage } from "../state/LanguageContext.jsx";
 
 function readMinutes(key, fallback) {
   const value = Number(localStorage.getItem(key) || fallback);
@@ -20,29 +22,33 @@ function getDeviceTypeLabel(deviceType) {
   return deviceType || "other";
 }
 
-function getDisplayDeviceName(device) {
-  if (!device) return "尚未配對";
-
-  const typeLabel = getDeviceTypeLabel(device.device_type);
-  const suffix = `-${device.id}`;
-  const name = device.device_name || typeLabel;
-
-  return name.endsWith(suffix) ? typeLabel : name;
-}
-
 export default function SessionPage() {
+  const { t } = useLanguage();
   const [devices, setDevices] = useState([]);
   const [isRunning, setIsRunning] = useState(false);
   const [isWorkMode, setIsWorkMode] = useState(true);
-  const [workMinutes] = useState(() => readMinutes("pomodoroWorkMinutes", 25));
-  const [breakMinutes] = useState(() => readMinutes("pomodoroShortBreakMinutes", 5));
-  const [timeLeft, setTimeLeft] = useState(() => readMinutes("pomodoroWorkMinutes", 25) * 60);
+  
+  // 基礎設定
+  const workMinutes = useMemo(() => readMinutes("pomodoroWorkMinutes", 25), []);
+  const breakMinutes = useMemo(() => readMinutes("pomodoroShortBreakMinutes", 5), []);
+  
+  // 狀態變數
+  const [timeLeft, setTimeLeft] = useState(workMinutes * 60);
+  const [ws, setWs] = useState(null);
+  const [concentration, setConcentration] = useState(0);
+  const [aiStatusText, setAiStatusText] = useState(t("waitingDetection"));
 
-  const camera = useMemo(() => devices.find((device) => device.device_type === "camera"), [devices]);
-  const pomodoro = useMemo(() => devices.find((device) => device.device_type === "pomodoro"), [devices]);
+  // 衍生運算
+  const camera = useMemo(() => Array.isArray(devices) ? devices.find(d => d.device_type === "camera") : null, [devices]);
+  const pomodoro = useMemo(() => Array.isArray(devices) ? devices.find(d => d.device_type === "pomodoro") : null, [devices]);
   const totalTime = (isWorkMode ? workMinutes : breakMinutes) * 60;
-  const minutes = String(Math.floor(timeLeft / 60)).padStart(2, "0");
-  const seconds = String(timeLeft % 60).padStart(2, "0");
+  
+  const displayTime = useMemo(() => {
+    const totalSeconds = Number.isFinite(timeLeft) ? timeLeft : 0;
+    const m = String(Math.floor(totalSeconds / 60)).padStart(2, "0");
+    const s = String(totalSeconds % 60).padStart(2, "0");
+    return `${m}:${s}`;
+  }, [timeLeft]);
 
   useEffect(() => {
     async function loadDevices() {
@@ -53,70 +59,102 @@ export default function SessionPage() {
         setDevices([]);
       }
     }
-    
-    // 初始載入
     loadDevices();
-
-    // 🌟 每 3 秒自動同步一次連線狀態
-    const timerId = window.setInterval(loadDevices, 3000);
-
-    return () => window.clearInterval(timerId);
   }, []);
 
   useEffect(() => {
-    if (isRunning) {
-      updateSidebarStatus(isWorkMode ? "專注模式中" : "休息模式中", "#10b981");
-      return;
-    }
+    const socket = pomodoroApi.createTimerSocket();
+    
+    socket.onmessage = (event) => {
+      try {
+        const data = JSON.parse(event.data);
+        if (data.type === "status" || data.type === "started") {
+          const s = data.status;
+          if (s) {
+            setTimeLeft(s.time_left);
+            setIsRunning(s.state !== "PAUSE" && s.state !== "IDLE");
+            setIsWorkMode(s.sub_state === "WORK");
+          }
+        }
+        
+        if (data.ai_event) {
+          const eventName = data.ai_event;
+          setAiStatusText(`${t("physicalDetection")}${eventName}`);
+          if (eventName === "Normal") setConcentration(100);
+          else if (eventName === "Yawning") setConcentration(70);
+          else if (eventName === "Sleeping" || eventName === "No_Face") setConcentration(0);
+        }
+      } catch (e) {
+        console.error("WS parsing error:", e);
+      }
+    };
 
-    if (timeLeft < totalTime) {
-      updateSidebarStatus("暫停中", "#f59e0b");
-      return;
-    }
-
-    updateSidebarStatus("待機中", "#9ca3af");
-  }, [isRunning, isWorkMode, timeLeft, totalTime]);
+    setWs(socket);
+    return () => socket.close();
+  }, [t]);
 
   useEffect(() => {
-    if (!isRunning) return undefined;
-    const timer = setInterval(() => {
-      setTimeLeft((current) => {
-        if (current > 1) return current - 1;
-        const nextIsWork = !isWorkMode;
-        setIsWorkMode(nextIsWork);
-        setIsRunning(false);
-        if (isWorkMode) {
-          const count = Number(localStorage.getItem("completedPomodoros") || 0) + 1;
-          localStorage.setItem("completedPomodoros", String(count));
-          localStorage.setItem(`pomodoroCompleteHistory_${new Date().toDateString()}`, String(count));
+    try {
+      if (isRunning) {
+        updateSidebarStatus(isWorkMode ? t("focusModeStatus") : t("restModeStatus"), "#10b981");
+      } else if (timeLeft < totalTime) {
+        updateSidebarStatus(t("pausedStatus"), "#f59e0b");
+      } else {
+        updateSidebarStatus(t("idleStatus"), "#9ca3af");
+      }
+    } catch (e) {
+      console.warn("Sidebar update failed");
+    }
+  }, [isRunning, isWorkMode, timeLeft, totalTime, t]);
+
+  function handleToggle() {
+    if (!ws) return;
+    if (!isRunning && timeLeft >= totalTime) {
+      ws.send(JSON.stringify({
+        action: "start",
+        camera: camera?.id,
+        device: pomodoro?.id,
+        context: {
+          learning_t: workMinutes,
+          short_rest_t: breakMinutes
         }
-        return (nextIsWork ? workMinutes : breakMinutes) * 60;
-      });
-    }, 1000);
-    return () => clearInterval(timer);
-  }, [breakMinutes, isRunning, isWorkMode, workMinutes]);
+      }));
+    } else {
+      ws.send(JSON.stringify({ action: isRunning ? "pause" : "resume" }));
+    }
+  }
 
   function resetTimer() {
+    if (ws) ws.send(JSON.stringify({ action: "stop" }));
     setIsRunning(false);
     setIsWorkMode(true);
     setTimeLeft(workMinutes * 60);
-    updateSidebarStatus("待機中", "#9ca3af");
+    setConcentration(0);
+    setAiStatusText(t("detectionStopped"));
+  }
+
+  function getDisplayDeviceName(device) {
+    if (!device) return t("notPaired");
+    const typeLabel = getDeviceTypeLabel(device.device_type);
+    const suffix = `-${device.id}`;
+    const name = device.device_name || typeLabel;
+    return name.endsWith(suffix) ? typeLabel : name;
   }
 
   function renderDeviceStatus(type, device) {
     const online = Boolean(device && (device.is_online ?? device.is_active));
     return (
-      <div className="card setting-card device-status-card">
+      <div className="card setting-card device-status-card" key={type}>
         <div className="setting-layout">
           <div className={`setting-icon ${type === "camera" ? "text-blue" : "text-gray"}`}>
             <i className={`fa-solid ${type === "camera" ? "fa-camera" : "fa-microchip"}`} />
           </div>
           <div className="setting-content">
-            <p className="setting-label">{type === "camera" ? "Camera" : "Pomodoros"} 連線狀態</p>
+            <p className="setting-label">{type === "camera" ? "Camera" : "Pomodoros"} {t("connectionStatus")}</p>
             <h3 className="device-status-name">{getDisplayDeviceName(device)}</h3>
           </div>
           <div className="setting-status">
-            <span className={`badge ${online ? "badge-green" : "badge-gray"}`}>{online ? "已連線" : "未連線"}</span>
+            <span className={`badge ${online ? "badge-green" : "badge-gray"}`}>{online ? t("online") : t("disconnected")}</span>
           </div>
         </div>
       </div>
@@ -125,7 +163,7 @@ export default function SessionPage() {
 
   return (
     <>
-      <PageHeader title="番茄鐘" subtitle={`專注 ${workMinutes}m | 休息 ${breakMinutes}m`} center />
+      <PageHeader title={t("pomodoro")} subtitle={`${t("focus")} ${workMinutes}m | ${t("rest")} ${breakMinutes}m`} center />
       <div className="timer-container">
         <div className="timer-circle">
           <svg className="progress-ring" width="340" height="340">
@@ -133,15 +171,18 @@ export default function SessionPage() {
             <circle className="progress-ring__circle" cx="170" cy="170" r="150" stroke="#10b981" strokeWidth="24" strokeLinecap="round" fill="transparent" style={{ strokeDasharray: 942, strokeDashoffset: 942 - (timeLeft / totalTime) * 942 }} />
           </svg>
           <div className="timer-text">
-            <h1>{minutes}:{seconds}</h1>
-            <p>{isWorkMode ? "專注模式" : "休息模式"}</p>
+            <h1>{displayTime}</h1>
+            <p>{isWorkMode ? t("focusMode") : t("restMode")}</p>
           </div>
         </div>
       </div>
 
       <div className="timer-controls">
-        <button className="btn-primary btn-large" type="button" onClick={() => setIsRunning((value) => !value)}>
-          {isRunning ? "暫停" : isWorkMode ? "開始專注" : "開始休息"}
+        <button className="btn-icon bg-white outline-muted" type="button" onClick={handleToggle}>
+          <i className={`fa-solid ${isRunning ? "fa-pause" : "fa-play"}`} />
+        </button>
+        <button className="btn-primary btn-large" type="button" onClick={handleToggle}>
+          {isRunning ? t("pause") : isWorkMode ? t("startFocus") : t("startRest")}
         </button>
         <button className="btn-icon bg-blue text-white" type="button" onClick={resetTimer}>
           <i className="fa-solid fa-rotate-right" />
@@ -157,13 +198,13 @@ export default function SessionPage() {
           <div className="setting-layout">
             <div className="setting-icon text-blue"><i className="fa-solid fa-camera" /></div>
             <div className="setting-content w-full">
-              <p className="setting-label">AI 攝影機疲勞偵測</p>
+              <p className="setting-label">{t("aiFatigueDetection")}</p>
               <div className="progress-row">
-                <span className="pl-label">專注度</span>
-                <span className="text-green font-bold text-sm">0%</span>
+                <span className="pl-label">{t("concentration")}</span>
+                <span className="text-green font-bold text-sm">{concentration}%</span>
               </div>
-              <div className="progress-bar-container"><div className="progress-bar" style={{ width: "0%" }} /></div>
-              <p className="status-text text-gray text-xs mt-2"><span className="dot-indicator green inline-dot" /> 番茄鐘 WebSocket 已列入 API 文件，前端待接入即時控制</p>
+              <div className="progress-bar-container"><div className="progress-bar" style={{ width: `${concentration}%` }} /></div>
+              <p className="status-text text-gray text-xs mt-2"><span className={`dot-indicator ${concentration > 50 ? "green" : "red"} inline-dot`} /> {aiStatusText}</p>
             </div>
           </div>
         </div>

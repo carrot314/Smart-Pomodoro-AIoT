@@ -6,7 +6,6 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-
     initial = True
 
     dependencies = [
@@ -15,14 +14,24 @@ class Migration(migrations.Migration):
 
     operations = [
         migrations.CreateModel(
-            name='Device',
+            name="Device",
             fields=[
-                ('id', models.BigAutoField(primary_key=True, serialize=False)),
-                ('device_name', models.CharField(help_text='裝置名稱', max_length=255)),
-                ('device_type', models.CharField(help_text='裝置類型', max_length=255)),
-                ('key', models.CharField(db_index=True, editable=False, max_length=64, unique=True)),
-                ('is_active', models.BooleanField(default=True, help_text='是否啟用')),
-                ('owner', models.ForeignKey(help_text='裝置所屬用戶', on_delete=django.db.models.deletion.CASCADE, to=settings.AUTH_USER_MODEL)),
+                ("id", models.BigAutoField(primary_key=True, serialize=False)),
+                ("device_name", models.CharField(help_text="裝置名稱", max_length=255)),
+                ("device_type", models.CharField(help_text="裝置類型", max_length=255)),
+                (
+                    "key",
+                    models.CharField(db_index=True, editable=False, max_length=64, unique=True),
+                ),
+                ("is_active", models.BooleanField(default=True, help_text="是否啟用")),
+                (
+                    "owner",
+                    models.ForeignKey(
+                        help_text="裝置所屬用戶",
+                        on_delete=django.db.models.deletion.CASCADE,
+                        to=settings.AUTH_USER_MODEL,
+                    ),
+                ),
             ],
         ),
     ]
