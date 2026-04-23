@@ -236,5 +236,6 @@ __marimo__/
 node_modules/
 frontend/node_modules/
 frontend/dev_commit_tracker.md
+frontend/demo/
 
 
