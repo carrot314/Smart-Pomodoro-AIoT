@@ -129,15 +129,18 @@ export default function FocusGalaxy() {
     });
 
     const isMobile = width < 768;
-    const nodeBaseR = isMobile ? 15 : 20;
-    const nodeGrowth = isMobile ? 8 : 12;
+    const nodeBaseR = isMobile ? 12 : 18;
+    const nodeGrowth = isMobile ? 6 : 10;
     const getRadius = (count: number) => Math.sqrt(count) * nodeGrowth + nodeBaseR;
 
     const simulation = d3.forceSimulation(nodes as any)
-      .force("link", d3.forceLink(links).id((d: any) => d.id).distance(isMobile ? 120 : 200))
-      .force("charge", d3.forceManyBody().strength(isMobile ? -400 : -1000))
+      .force("link", d3.forceLink(links).id((d: any) => d.id).distance(isMobile ? 60 : 100))
+      .force("charge", d3.forceManyBody().strength(isMobile ? -150 : -400))
       .force("center", d3.forceCenter(width / 2, height / 2))
-      .force("collision", d3.forceCollide().radius((d: any) => getRadius(d.occurrence_count) + (isMobile ? 10 : 20)));
+      .force("collision", d3.forceCollide().radius((d: any) => getRadius(d.occurrence_count) + (isMobile ? 5 : 10)))
+      // 加入向心力，確保沒有連線的孤立「星團」也會被拉向中心，避免漂走
+      .force("x", d3.forceX(width / 2).strength(isMobile ? 0.08 : 0.05))
+      .force("y", d3.forceY(height / 2).strength(isMobile ? 0.08 : 0.05));
 
     const link = container.append("g")
       .selectAll("line")
