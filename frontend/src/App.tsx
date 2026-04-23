@@ -6,6 +6,7 @@ import RegisterScreen from './views/RegisterScreen';
 import DashboardLayout from './layouts/DashboardLayout';
 import TimerScreen from './views/TimerScreen';
 import StatsScreen from './views/StatsScreen';
+import HistoryEditScreen from './views/HistoryEditScreen';
 import DevicesScreen from './views/DevicesScreen';
 import ProfileScreen from './views/ProfileScreen';
 
@@ -26,6 +27,7 @@ export default function App() {
             <Route index element={<Navigate to="/timer" replace />} />
             <Route path="timer" element={<TimerScreen />} />
             <Route path="stats" element={<StatsScreen />} />
+            <Route path="stats/:id" element={<HistoryEditScreen />} />
             <Route path="devices" element={<DevicesScreen />} />
             <Route path="profile" element={<ProfileScreen />} />
             <Route path="*" element={<Navigate to="/timer" replace />} />

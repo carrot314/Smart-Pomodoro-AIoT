@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { createPortal } from 'react-dom';
 import { Play, Pause, Square, Clock, Camera, AlertCircle, BrainCircuit, Settings2, AlertTriangle, X } from 'lucide-react';
 import { useTimerStore } from '../store/timerStore';
 import { useTimerSocket } from '../hooks/useTimerSocket';
