@@ -115,7 +115,7 @@ export default function TimerScreen() {
               </div>
             </div>
             <div className="flex justify-between items-center">
-              <div className="text-[10px] text-slate-400 font-mono font-bold flex items-center gap-2">
+              <div className="text-xs text-slate-400 font-mono font-bold flex items-center gap-2">
                 <div className="w-1.5 h-1.5 rounded-full bg-emerald-500"></div>
                 SYSTEM READY
               </div>
@@ -129,21 +129,22 @@ export default function TimerScreen() {
           </div>
         ) : (
           <div className="animate-in fade-in zoom-in-95 duration-500 flex flex-col items-center text-slate-300">
-             <div className="text-[10px] font-black uppercase tracking-[0.3em] mb-2">Session in progress</div>
+             <div className="text-xs font-black uppercase tracking-[0.3em] mb-2">Session in progress</div>
              <div className="h-1 w-12 bg-indigo-100 rounded-full"></div>
           </div>
         )}
       </div>
 
-      {/* 2. AI 警告 */}
+      {/* 2. AI 警告 (隱藏 Normal) */}
       <div className="h-20 w-full flex items-center justify-center relative z-10">
-        {status.ai_event && (
+        {status.ai_event && status.ai_event !== 'Normal' && (
           <div className="w-full max-w-md bg-amber-50 border border-amber-200 p-4 rounded-2xl flex items-start gap-3 shadow-xl animate-in slide-in-from-top-4">
             <BrainCircuit size={20} className="text-amber-500" />
             <div className="flex-1">
-              <p className="text-amber-800 text-xs font-bold text-sm">偵測到：{status.ai_event}</p>
+              <p className="text-amber-800 text-xs font-bold">
+                AI 視覺介入：偵測到 <span className="underline decoration-2 decoration-amber-400">{status.ai_event}</span>，已自動暫停計時。
+              </p>
             </div>
-            <button onClick={handleResume} className="text-xs bg-amber-200 text-amber-900 px-3 py-1 rounded-lg font-bold transition hover:bg-amber-300">恢復</button>
           </div>
         )}
       </div>
@@ -152,7 +153,7 @@ export default function TimerScreen() {
       <div className="flex-1 flex flex-col items-center justify-center w-full">
         <div className={`relative flex items-center justify-center w-80 h-80 md:w-[400px] md:h-[400px] rounded-full ring-[16px] ${currentUI.ring} ${currentUI.bg} transition-all duration-700 shadow-2xl mb-12`}>
           <div className="text-center px-4">
-            <div className="text-slate-400 font-black tracking-[0.2em] text-[10px] md:text-xs mb-3 uppercase">
+            <div className="text-slate-400 font-black tracking-[0.2em] text-xs md:text-xs mb-3 uppercase">
               {status.sub_state === 'REST' ? (status.rest_type === 'LONG_REST' ? '長休息中' : '短休息中') : currentUI.text}
             </div>
             <div className={`text-8xl md:text-[120px] font-black font-mono tracking-tighter ${currentUI.color} transition-colors duration-500 leading-none`}>
@@ -173,7 +174,7 @@ export default function TimerScreen() {
               className="w-24 h-24 flex flex-col items-center justify-center rounded-full bg-red-500 text-white shadow-2xl shadow-red-200 transition transform hover:scale-110 active:scale-95"
             >
               <Square fill="currentColor" size={32} />
-              <span className="text-[10px] font-black mt-1 uppercase">STOP</span>
+              <span className="text-xs font-black mt-1 uppercase">STOP</span>
             </button>
           )}
           
@@ -187,12 +188,12 @@ export default function TimerScreen() {
             {(status.state === 'PAUSE' || status.state === 'IDLE') ? (
               <>
                 <Play fill="currentColor" size={36} className="ml-1" />
-                <span className="text-[10px] font-black mt-1">START</span>
+                <span className="text-xs font-black mt-1">START</span>
               </>
             ) : (
               <>
                 <Pause fill="currentColor" size={36} />
-                <span className="text-[10px] font-black mt-1">PAUSE</span>
+                <span className="text-xs font-black mt-1">PAUSE</span>
               </>
             )}
           </button>
@@ -211,7 +212,7 @@ export default function TimerScreen() {
             </div>
             <div className="p-8 grid grid-cols-2 gap-8">
               <div className="space-y-2">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">專注時長 (分鐘)</label>
+                <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">專注時長 (分鐘)</label>
                 <input 
                   type="number" 
                   value={config.learning_t} 
@@ -224,7 +225,7 @@ export default function TimerScreen() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">目標輪次</label>
+                <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">目標輪次</label>
                 <input 
                   type="number" 
                   value={config.target_count} 
@@ -237,7 +238,7 @@ export default function TimerScreen() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">短休息 (分鐘)</label>
+                <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">短休息 (分鐘)</label>
                 <input 
                   type="number" 
                   value={config.short_rest_t} 
@@ -246,11 +247,20 @@ export default function TimerScreen() {
                 />
               </div>
               <div className="space-y-2">
-                <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest">長休息 (分鐘)</label>
+                <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">長休息 (分鐘)</label>
                 <input 
                   type="number" 
                   value={config.long_rest_t} 
                   onChange={e => setConfig({...config, long_rest_t: Math.max(1, Number(e.target.value))})} 
+                  className="w-full bg-slate-50 px-4 py-3 rounded-2xl border-2 border-transparent focus:border-indigo-500 focus:bg-white transition-all font-bold text-slate-700 outline-none" 
+                />
+              </div>
+              <div className="space-y-2">
+                <label className="block text-xs font-black text-slate-400 uppercase tracking-widest">長休息間隔 (輪次)</label>
+                <input 
+                  type="number" 
+                  value={config.long_rest_interval} 
+                  onChange={e => setConfig({...config, long_rest_interval: Math.max(1, Number(e.target.value))})} 
                   className="w-full bg-slate-50 px-4 py-3 rounded-2xl border-2 border-transparent focus:border-indigo-500 focus:bg-white transition-all font-bold text-slate-700 outline-none" 
                 />
               </div>

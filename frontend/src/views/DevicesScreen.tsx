@@ -86,7 +86,7 @@ export default function DevicesScreen() {
           {/* 伺服器廣播開關 */}
           <div className="flex items-center gap-3 bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm">
             <div className="flex flex-col">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider">伺服器廣播</span>
+              <span className="text-xs font-black text-slate-400 uppercase tracking-wider">伺服器廣播</span>
               <span className={`text-xs font-bold ${isBroadcasting ? 'text-indigo-600' : 'text-slate-500'}`}>
                 {isBroadcasting ? '發送中' : '已關閉'}
               </span>
@@ -168,7 +168,7 @@ function DeviceCard({ device, onEdit, onDelete }: { device: Device, onEdit: () =
       <h3 className="font-bold text-lg text-slate-800">{device.device_name}</h3>
       <div className="space-y-1 mt-1">
         <p className="text-xs text-slate-400 uppercase font-mono tracking-tighter">CHIP ID: {device.id}</p>
-        <p className="text-[10px] text-slate-400 uppercase font-bold tracking-wider">最後活動: {new Date(device.last_seen).toLocaleString()}</p>
+        <p className="text-xs text-slate-400 uppercase font-bold tracking-wider">最後活動: {new Date(device.last_seen).toLocaleString()}</p>
       </div>
       
       <div className="mt-auto pt-6 flex justify-between items-center border-t border-slate-50 mt-6">
@@ -333,9 +333,9 @@ function PairingModal({ onClose }: { onClose: () => void }) {
               <p className="text-slate-500 mb-8">設備已成功與您的帳號關聯。</p>
               
               <div className="bg-slate-900 text-indigo-400 p-6 rounded-2xl mb-8 text-left relative group">
-                <p className="text-[10px] font-bold text-indigo-500/50 uppercase tracking-widest mb-2">Device Secret Key (僅顯示一次)</p>
+                <p className="text-xs font-bold text-indigo-500/50 uppercase tracking-widest mb-2">Device Secret Key (僅顯示一次)</p>
                 <code className="block font-mono text-sm break-all leading-relaxed">{generatedKey}</code>
-                <p className="mt-4 text-[10px] text-slate-500 italic">請務必將此 Key 燒錄至您的設備中，若遺失需重新配對。</p>
+                <p className="mt-4 text-xs text-slate-500 italic">請務必將此 Key 燒錄至您的設備中，若遺失需重新配對。</p>
               </div>
               
               <button onClick={onClose} className="w-full border-2 border-slate-200 text-slate-700 py-3 rounded-2xl font-bold hover:bg-slate-50 transition">返回列表</button>

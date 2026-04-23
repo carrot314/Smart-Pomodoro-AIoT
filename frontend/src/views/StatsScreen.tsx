@@ -1,14 +1,25 @@
 import { useState, useEffect } from 'react';
-import { Activity, Flame, Zap, Calendar, ChevronRight, Clock, CheckCircle2, History as HistoryIcon, ChevronLeft } from 'lucide-react';
+import { 
+  Activity, Flame, Zap, Calendar, ChevronRight, Clock, CheckCircle2, 
+  History as HistoryIcon, ChevronLeft, Filter, Layers, MoreHorizontal
+} from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { pomodorosApi, type PomodoroRecord, type StreakStats } from '../api/pomodoros';
 
+type DateFilterType = 'today' | 'week' | 'month' | 'all';
+
 export default function StatsScreen() {
   const navigate = useNavigate();
+  
   const [streak, setStreak] = useState<StreakStats | null>(null);
   const [history, setHistory] = useState<PomodoroRecord[]>([]);
   const [heatmapData, setHeatmapData] = useState<number[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [isListLoading, setIsListLoading] = useState(false);
+  
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [dateFilter, setDateFilter] = useState<DateFilterType>('today');
   
   const [hoveredDay, setHoveredDay] = useState<{index: number, mins: number, x: number, y: number} | null>(null);
   
@@ -16,26 +27,55 @@ export default function StatsScreen() {
   const [viewDate, setViewDate] = useState({ year: now.getFullYear(), month: now.getMonth() + 1 });
 
   useEffect(() => {
-    fetchInitialData();
+    fetchStreakData();
   }, []);
+
+  useEffect(() => {
+    fetchHistoryList();
+  }, [page, dateFilter]);
 
   useEffect(() => {
     fetchHeatmap();
   }, [viewDate]);
 
-  const fetchInitialData = async () => {
+  const fetchStreakData = async () => {
     try {
       setIsLoading(true);
-      const [streakRes, historyRes] = await Promise.all([
-        pomodorosApi.getStreak(),
-        pomodorosApi.getHistory({ page_size: 10 })
-      ]);
+      // 先觸發後端重算統計
+      try { await pomodorosApi.rebuildStats(); } catch(e) { console.warn(e); }
+
+      const streakRes = await pomodorosApi.getStreak();
       setStreak(streakRes);
-      setHistory(historyRes.results);
     } catch (err) {
-      console.error('Failed to fetch stats data', err);
+      console.error('Failed to fetch streak', err);
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const fetchHistoryList = async () => {
+    setIsListLoading(true);
+    try {
+      const params: any = { 
+        page, 
+        page_size: 10,
+        ordering: '-id'
+      };
+
+      if (dateFilter !== 'all') {
+        const date = new Date();
+        if (dateFilter === 'week') date.setDate(date.getDate() - 7);
+        else if (dateFilter === 'month') date.setMonth(date.getMonth() - 1);
+        params.start_time_after = date.toISOString().split('T')[0];
+      }
+
+      const res = await pomodorosApi.getHistory(params);
+      setHistory(res.results);
+      setTotalPages(Math.ceil(res.count / 10));
+    } catch (err) {
+      console.error('Failed to fetch history', err);
+    } finally {
+      setIsListLoading(false);
     }
   };
 
@@ -48,9 +88,7 @@ export default function StatsScreen() {
     }
   };
 
-  const handleShowDetail = (id: number) => {
-    navigate(`/stats/${id}`);
-  };
+  const handleShowDetail = (id: number) => navigate(`/stats/${id}`);
 
   const calculateDuration = (start: string, end: string | null) => {
     if (!end) return 0;
@@ -61,7 +99,7 @@ export default function StatsScreen() {
   const getHeatmapColor = (minutes: number) => {
     if (minutes === 0) return 'bg-slate-200/50';
     if (minutes < 25) return 'bg-indigo-200';
-    if (minutes < 100) return 'bg-indigo-300';
+    if (minutes < 100) return 'bg-indigo-400';
     if (minutes < 200) return 'bg-indigo-600';
     return 'bg-indigo-800';
   };
@@ -74,12 +112,42 @@ export default function StatsScreen() {
     setViewDate({ year: newYear, month: newMonth });
   };
 
+  const getTagStyle = (name: string) => {
+    const colors = [
+      'bg-blue-100 text-blue-700 border-blue-200',
+      'bg-purple-100 text-purple-700 border-purple-200',
+      'bg-pink-100 text-pink-700 border-pink-200',
+      'bg-indigo-100 text-indigo-700 border-indigo-200',
+      'bg-cyan-100 text-cyan-700 border-cyan-200',
+      'bg-emerald-100 text-emerald-700 border-emerald-200'
+    ];
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    return colors[Math.abs(hash) % colors.length];
+  };
+
+  const getPageNumbers = () => {
+    const pages = [];
+    if (totalPages <= 7) {
+      for (let i = 1; i <= totalPages; i++) pages.push(i);
+    } else {
+      pages.push(1);
+      if (page > 4) pages.push('...');
+      const start = Math.max(2, page - 1);
+      const end = Math.min(totalPages - 1, page + 1);
+      for (let i = start; i <= end; i++) pages.push(i);
+      if (page < totalPages - 3) pages.push('...');
+      pages.push(totalPages);
+    }
+    return pages;
+  };
+
   if (isLoading) {
     return <div className="flex items-center justify-center h-64 text-slate-400 font-bold animate-pulse text-lg tracking-widest uppercase">Syncing stats...</div>;
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8 pb-12 animate-in fade-in duration-700">
+    <div className="max-w-5xl mx-auto space-y-8 pb-20 animate-in fade-in duration-700">
       <div className="flex items-center gap-4">
         <div className="bg-indigo-600 p-3 rounded-2xl text-white shadow-lg shadow-indigo-200">
           <Activity size={28} />
@@ -90,7 +158,6 @@ export default function StatsScreen() {
         </div>
       </div>
       
-      {/* 1. 生涯統計卡片 */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <StatsCard 
           icon={<Clock size={20} />} 
@@ -119,7 +186,7 @@ export default function StatsScreen() {
           label="最高連續紀錄" 
           value={`${streak?.longest_streak || 0}`}
           unit="天"
-          subValue="All-time high"
+          subValue="Personal best"
           colorClass="text-purple-600"
           bgClass="bg-purple-100/80 border-purple-200"
           accentBg="bg-purple-600"
@@ -127,7 +194,6 @@ export default function StatsScreen() {
         />
       </div>
 
-      {/* 2. 月度熱力圖 */}
       <div className="bg-white p-10 rounded-[40px] border border-slate-100 shadow-xl shadow-slate-200/50 relative">
         <div className="flex justify-between items-center mb-10">
           <div>
@@ -144,20 +210,27 @@ export default function StatsScreen() {
         </div>
         
         <div className="flex flex-wrap gap-3 justify-center md:justify-start">
-          {heatmapData.map((mins, i) => (
-            <div 
-              key={i} 
-              onMouseEnter={(e) => {
-                const rect = e.currentTarget.getBoundingClientRect();
-                setHoveredDay({ index: i, mins, x: rect.left + rect.width / 2, y: rect.top - 15 });
-              }}
-              onMouseLeave={() => setHoveredDay(null)}
-              className={`w-10 h-10 md:w-12 md:h-12 rounded-2xl ${getHeatmapColor(mins)} transition-all duration-300 transform hover:scale-110 hover:shadow-lg cursor-pointer`}
-            ></div>
-          ))}
+          {heatmapData.map((mins, i) => {
+            const isToday = now.getFullYear() === viewDate.year && 
+                            (now.getMonth() + 1) === viewDate.month && 
+                            now.getDate() === (i + 1);
+            
+            return (
+              <div 
+                key={i} 
+                onMouseEnter={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setHoveredDay({ index: i, mins, x: rect.left + rect.width / 2, y: rect.top - 15 });
+                }}
+                onMouseLeave={() => setHoveredDay(null)}
+                className={`w-10 h-10 md:w-12 md:h-12 rounded-2xl ${getHeatmapColor(mins)} transition-all duration-300 transform hover:scale-110 hover:shadow-lg cursor-pointer ${
+                  isToday ? 'ring-4 ring-amber-400 shadow-md z-10' : ''
+                }`}
+              ></div>
+            );
+          })}
         </div>
 
-        {/* Custom Tooltip */}
         {hoveredDay && (
           <div 
             className="fixed z-[200] pointer-events-none transform -translate-x-1/2 -translate-y-full bg-slate-900/90 backdrop-blur-md text-white px-4 py-2.5 rounded-2xl shadow-2xl border border-white/10 animate-in fade-in zoom-in-95 duration-200"
@@ -178,20 +251,39 @@ export default function StatsScreen() {
         </div>
       </div>
 
-      {/* 3. 歷史紀錄清單 */}
       <div className="bg-white rounded-[40px] border border-slate-100 shadow-xl shadow-slate-200/50 overflow-hidden">
-        <div className="p-10 border-b border-slate-50 flex justify-between items-center bg-slate-50/30">
+        <div className="p-10 border-b border-slate-50 flex flex-col md:flex-row md:justify-between md:items-center gap-6 bg-slate-50/30">
           <div>
             <h3 className="text-xl font-black text-slate-800 flex items-center gap-2">
-              <HistoryIcon size={24} className="text-slate-500" /> 最近專注紀錄
+              <HistoryIcon size={24} className="text-slate-500" /> 專注紀錄清單
             </h3>
-            <p className="text-slate-400 text-xs font-bold uppercase mt-1">Focus Session History</p>
+            <div className="flex items-center gap-2 mt-1">
+               <Layers size={12} className="text-slate-400"/>
+               <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest">History Management</p>
+            </div>
           </div>
-          <span className="text-[10px] font-black bg-white px-4 py-1.5 rounded-full border border-slate-100 text-slate-500 tracking-widest shadow-sm">RECENT 10</span>
+          
+          <div className="flex bg-white p-1 rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            {(['today', 'week', 'month', 'all'] as const).map((f) => (
+              <button
+                key={f}
+                onClick={() => { setDateFilter(f); setPage(1); }}
+                className={`px-4 py-2 text-[10px] font-black uppercase tracking-widest transition-all rounded-xl ${
+                  dateFilter === f ? 'bg-indigo-600 text-white shadow-md' : 'text-slate-400 hover:text-slate-600'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
         </div>
-        <div className="divide-y divide-slate-50">
+
+        <div className={`divide-y divide-slate-50 transition-opacity duration-300 ${isListLoading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}>
           {history.length === 0 ? (
-            <div className="p-20 text-center text-slate-300 font-black uppercase tracking-[0.2em]">No records found</div>
+            <div className="p-24 text-center">
+               <Filter size={48} className="mx-auto text-slate-100 mb-4" />
+               <p className="text-slate-300 font-black uppercase tracking-[0.2em]">No records found</p>
+            </div>
           ) : (
             history.map((record) => {
               const duration = record.duration || calculateDuration(record.start_time, record.end_time);
@@ -206,16 +298,19 @@ export default function StatsScreen() {
                       {record.is_completed ? <CheckCircle2 size={28} /> : <Activity size={28} />}
                     </div>
                     <div className="flex flex-col">
-                      <span className="text-lg font-black text-slate-800 group-hover:text-indigo-600 transition-colors">
-                        專注時段 #{record.id}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-lg font-black text-slate-800 group-hover:text-indigo-600 transition-colors">
+                          專注時段 #{record.id}
+                        </span>
+                        {record.is_completed && <span className="bg-emerald-500 text-white text-xs font-black px-1.5 py-0.5 rounded uppercase">Done</span>}
+                      </div>
                       <div className="flex items-center gap-4 mt-1.5">
                         <span className="text-xs font-bold text-slate-400 font-mono tracking-tighter uppercase">{new Date(record.start_time).toLocaleString()}</span>
                         <span className="w-1 h-1 bg-slate-300 rounded-full"></span>
                         <span className="text-xs font-black text-indigo-500">{duration} MINS</span>
                         <div className="flex gap-1.5">
                           {(record.tags as any[]).map((tag: any) => (
-                            <span key={tag.id || tag} className="bg-white border border-slate-200 text-slate-500 text-[9px] px-2.5 py-0.5 rounded-full font-black uppercase tracking-tighter">
+                            <span key={tag.id || tag} className={`border text-[9px] px-2.5 py-0.5 rounded-full font-black uppercase tracking-tighter shadow-sm ${getTagStyle(tag.name || tag)}`}>
                               {tag.name || tag}
                             </span>
                           ))}
@@ -231,8 +326,64 @@ export default function StatsScreen() {
             })
           )}
         </div>
+
+        {totalPages > 1 && (
+          <div className="p-10 bg-slate-50/50 border-t border-slate-100 flex flex-col items-center justify-center gap-6">
+             <div className="flex items-center gap-3">
+                <PaginationButton 
+                  disabled={page === 1} 
+                  onClick={() => setPage(page - 1)}
+                  icon={<ChevronLeft size={20}/>}
+                />
+                
+                <div className="flex items-center gap-2">
+                  {getPageNumbers().map((p, idx) => (
+                    typeof p === 'number' ? (
+                      <button
+                        key={idx}
+                        onClick={() => setPage(p)}
+                        className={`w-11 h-11 rounded-xl font-black text-sm transition-all border-2 ${
+                          page === p 
+                            ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-200 border-indigo-600' 
+                            : 'bg-white text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 border-slate-300 shadow-sm'
+                        }`}
+                      >
+                        {p}
+                      </button>
+                    ) : (
+                      <div key={idx} className="w-8 flex justify-center text-slate-400">
+                        <MoreHorizontal size={18} />
+                      </div>
+                    )
+                  ))}
+                </div>
+
+                <PaginationButton 
+                  disabled={page === totalPages} 
+                  onClick={() => setPage(page + 1)}
+                  icon={<ChevronRight size={20}/>}
+                />
+             </div>
+
+             <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] bg-white px-4 py-1.5 rounded-full border border-slate-200 shadow-inner">
+               Page {page} of {totalPages}
+             </div>
+          </div>
+        )}
       </div>
     </div>
+  );
+}
+
+function PaginationButton({ disabled, onClick, icon }: any) {
+  return (
+    <button
+      disabled={disabled}
+      onClick={onClick}
+      className="p-3 bg-white border-2 border-slate-300 rounded-xl text-slate-400 hover:text-indigo-600 hover:border-indigo-600 disabled:opacity-20 shadow-sm transition-all active:scale-95 flex items-center justify-center"
+    >
+      {icon}
+    </button>
   );
 }
 

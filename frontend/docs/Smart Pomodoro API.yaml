@@ -1386,9 +1386,17 @@ paths:
   /pomodoros/tags/:
     get:
       operationId: pomodoros_tags_list
-      description: 取得所有已建立的標籤名稱與 ID。
+      description: |-
+        取得所有已建立的標籤名稱與 ID。
+
+        支援透過 `name` 參數進行模糊遍尋（不區分大小寫）。
       summary: 查詢標籤列表
       parameters:
+      - in: query
+        name: name
+        schema:
+          type: string
+        description: 依標籤名稱模糊遍尋（不區分大小寫），例如 `?name=python` 將匹配所有包含 python 的標籤
       - name: page
         required: false
         in: query
