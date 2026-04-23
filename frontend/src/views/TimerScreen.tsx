@@ -149,51 +149,51 @@ export default function TimerScreen() {
         )}
       </div>
 
-      {/* 3. 計時展示 */}
-      <div className="flex-1 flex flex-col items-center justify-center w-full">
-        <div className={`relative flex items-center justify-center w-80 h-80 md:w-[400px] md:h-[400px] rounded-full ring-[16px] ${currentUI.ring} ${currentUI.bg} transition-all duration-700 shadow-2xl mb-12`}>
+      {/* 3. 計時展示 (自適應尺寸) */}
+      <div className="flex-1 flex flex-col items-center justify-center w-full px-4">
+        <div className={`relative flex items-center justify-center w-64 h-64 sm:w-80 sm:h-80 md:w-[400px] md:h-[400px] rounded-full ring-[12px] md:ring-[16px] ${currentUI.ring} ${currentUI.bg} transition-all duration-700 shadow-2xl mb-8 md:mb-12`}>
           <div className="text-center px-4">
-            <div className="text-slate-400 font-black tracking-[0.2em] text-xs md:text-xs mb-3 uppercase">
+            <div className="text-slate-400 font-black tracking-[0.15em] md:tracking-[0.2em] text-[10px] md:text-xs mb-2 md:mb-3 uppercase">
               {status.sub_state === 'REST' ? (status.rest_type === 'LONG_REST' ? '長休息中' : '短休息中') : currentUI.text}
             </div>
-            <div className={`text-8xl md:text-[120px] font-black font-mono tracking-tighter ${currentUI.color} transition-colors duration-500 leading-none`}>
+            <div className={`text-6xl sm:text-8xl md:text-[120px] font-black font-mono tracking-tighter ${currentUI.color} transition-colors duration-500 leading-none`}>
               {formatTime(status.countdown)}
             </div>
-            <div className="mt-8 text-slate-500 font-bold bg-white/80 backdrop-blur-sm inline-flex items-center gap-2 px-6 py-2 rounded-full text-xs border border-slate-200 shadow-sm">
-              <span className={`w-2 h-2 rounded-full ${status.state === 'WORK' ? 'bg-indigo-500 animate-pulse' : 'bg-slate-300'}`}></span>
+            <div className="mt-6 md:mt-8 text-slate-500 font-bold bg-white/80 backdrop-blur-sm inline-flex items-center gap-2 px-4 py-1.5 md:px-6 md:py-2 rounded-full text-[10px] md:text-xs border border-slate-200 shadow-sm">
+              <span className={`w-1.5 h-1.5 md:w-2 md:h-2 rounded-full ${status.state === 'WORK' ? 'bg-indigo-500 animate-pulse' : 'bg-slate-300'}`}></span>
               第 {status.current_count} / {status.target_count} 輪
             </div>
           </div>
         </div>
 
-        {/* 4. 底部按鈕 */}
-        <div className="h-32 flex items-center gap-10">
+        {/* 4. 底部控制區 (手機端縮小按鈕) */}
+        <div className="h-28 md:h-32 flex items-center gap-6 md:gap-10">
           {status.state !== 'IDLE' && (
             <button 
               onClick={() => setShowStopConfirm(true)}
-              className="w-24 h-24 flex flex-col items-center justify-center rounded-full bg-red-500 text-white shadow-2xl shadow-red-200 transition transform hover:scale-110 active:scale-95"
+              className="w-16 h-16 md:w-24 md:h-24 flex flex-col items-center justify-center rounded-full bg-red-500 text-white shadow-xl shadow-red-200 transition transform hover:scale-105 active:scale-95 group"
             >
-              <Square fill="currentColor" size={32} />
-              <span className="text-xs font-black mt-1 uppercase">STOP</span>
+              <Square fill="currentColor" className="w-5 h-5 md:w-8 md:h-8" />
+              <span className="text-[9px] md:text-[10px] font-black mt-1 uppercase">STOP</span>
             </button>
           )}
           
           <button 
             onClick={status.state === 'IDLE' ? handleStart : (status.state === 'PAUSE' ? handleResume : handlePause)}
             disabled={!isConnected && status.state === 'IDLE'}
-            className={`w-24 h-24 flex flex-col items-center justify-center rounded-full shadow-2xl transition transform hover:scale-110 active:scale-95 disabled:opacity-30 ${
+            className={`w-20 h-20 md:w-24 md:h-24 flex flex-col items-center justify-center rounded-full shadow-2xl transition transform hover:scale-105 active:scale-95 disabled:opacity-30 ${
               (status.state === 'PAUSE' || status.state === 'IDLE') ? 'bg-indigo-600 shadow-indigo-200 text-white' : 'bg-amber-500 shadow-amber-200 text-white'
             }`}
           >
             {(status.state === 'PAUSE' || status.state === 'IDLE') ? (
               <>
-                <Play fill="currentColor" size={36} className="ml-1" />
-                <span className="text-xs font-black mt-1">START</span>
+                <Play fill="currentColor" className="w-6 h-6 md:w-9 md:h-9 ml-1" />
+                <span className="text-[9px] md:text-[10px] font-black mt-1 uppercase">START</span>
               </>
             ) : (
               <>
-                <Pause fill="currentColor" size={36} />
-                <span className="text-xs font-black mt-1">PAUSE</span>
+                <Pause fill="currentColor" className="w-6 h-6 md:w-9 md:h-9" />
+                <span className="text-[9px] md:text-[10px] font-black mt-1 uppercase">PAUSE</span>
               </>
             )}
           </button>
