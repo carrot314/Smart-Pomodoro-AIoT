@@ -16,12 +16,13 @@ from .docs import (
     TagSchema,
 )
 from .filters import PomodoroFilter, TagFilter
-from .models import EndReason, Pomodoro, Tag
+from .models import EndReason, Pomodoro, Tag, TagCooccurrence
 from .serializers import (
     PomodoroCreateSerializer,
     PomodoroListSerializer,
     PomodoroSerializer,
     TagSerializer,
+    TagStatsSerializer,
 )
 from .services import rebuild_user_stats
 
@@ -185,6 +186,75 @@ class DeviceUploadPomodoroView(APIView):
 
 
 # ── 儀表板統計 API ──────────────────────────────────────────────────
+
+
+class TagStatsView(APIView):
+    """標籤統計 API。
+
+    回傳所有標籤的出現次數，以及與各標籤共現次數最多的前 10 個標籤。
+    使用 2 次 DB query 完成資料組裝，避免 N+1 查詢問題。
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    @TagSchema.stats_schema
+    def get(self, request: Request) -> Response:
+        """取得所有標籤的統計資料。
+
+        Returns:
+            Response: 標籤統計列表，每筆包含：
+                - id, name: 標籤基本資訊
+                - occurrence_count: 出現在多少個番茄鐘中
+                - top_cooccurrences: 共現次數最多的前 10 個標籤
+        """
+        from collections import defaultdict
+
+        from django.db.models import Count, Q
+
+        # Query 1：取得所有 tag 並標註出現次數與完成次數
+        tags = list(
+            Tag.objects.annotate(
+                occurrence_count=Count("pomodoro", distinct=True),
+                completed_count=Count(
+                    "pomodoro",
+                    filter=Q(pomodoro__is_completed=True),
+                    distinct=True,
+                ),
+            ).order_by("name")
+        )
+        tag_ids = [t.pk for t in tags]
+
+        # Query 2：一次撈出所有涉及這些 tag 的共現紀錄
+        cooccurrences = TagCooccurrence.objects.filter(
+            Q(tag_a_id__in=tag_ids) | Q(tag_b_id__in=tag_ids)
+        ).select_related("tag_a", "tag_b").order_by("-count")
+
+        # 在 Python 層分組：每個 tag_id → 已排序的共現列表（取前 10）
+        cooccurrence_map: dict[int, list[dict]] = defaultdict(list)
+        for record in cooccurrences:
+            a_id, b_id = record.tag_a_id, record.tag_b_id  # type: ignore[attr-defined]
+            item_for_a = {
+                "tag_id": b_id,
+                "tag_name": record.tag_b.name,
+                "count": record.count,
+            }
+            item_for_b = {
+                "tag_id": a_id,
+                "tag_name": record.tag_a.name,
+                "count": record.count,
+            }
+            # 因已按 -count 排序，直接 append；最後截斷至 10 筆即可
+            if len(cooccurrence_map[a_id]) < 10:
+                cooccurrence_map[a_id].append(item_for_a)
+            if len(cooccurrence_map[b_id]) < 10:
+                cooccurrence_map[b_id].append(item_for_b)
+
+        serializer = TagStatsSerializer(
+            tags,
+            many=True,
+            context={"cooccurrence_map": dict(cooccurrence_map)},
+        )
+        return Response(serializer.data)
 
 
 class PomodoroSummaryView(APIView):

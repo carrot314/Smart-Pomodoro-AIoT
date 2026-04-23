@@ -12,10 +12,11 @@ import random
 from datetime import datetime, timedelta, timezone
 
 from django.core.management.base import BaseCommand
+from django.db import transaction
 
 from accounts.models import User
 from pomodoros.action_codes import ActionCode
-from pomodoros.models import Pomodoro, Tag
+from pomodoros.models import Pomodoro, Tag, TagCooccurrence
 from pomodoros.services import rebuild_user_stats
 
 # ── 常數 ────────────────────────────────────────────────────────
@@ -244,33 +245,38 @@ class Command(BaseCommand):
                 hour=8, minute=0, second=0, microsecond=0
             )
 
-            for _ in range(daily_count):
-                # 隨機間隔再開始下一個番茄鐘（0~60 分鐘）
-                current_time += timedelta(minutes=random.randint(0, 60))
+            # NOTE: 包進單一 transaction 減少 SQLite 寫鎖競爭（database is locked）
+            with transaction.atomic():
+                for _ in range(daily_count):
+                    # 隨機間隔再開始下一個番茄鐘（0~60 分鐘）
+                    current_time += timedelta(minutes=random.randint(0, 60))
 
-                raw_history, end_time = self._generate_cycle_history(current_time)
+                    raw_history, end_time = self._generate_cycle_history(current_time)
 
-                pomodoro = Pomodoro.objects.create(
-                    user=user,
-                    device=None,
-                    camera=None,
-                    start_time=current_time,
-                    end_time=end_time,
-                    history=raw_history,
-                    summary=random.choice(_SUMMARY_POOL),
-                    is_completed=True,
-                    end_reason="COMPLETED",
-                )
+                    pomodoro = Pomodoro.objects.create(
+                        user=user,
+                        device=None,
+                        camera=None,
+                        start_time=current_time,
+                        end_time=end_time,
+                        history=raw_history,
+                        summary=random.choice(_SUMMARY_POOL),
+                        is_completed=True,
+                        end_reason="COMPLETED",
+                    )
 
-                # 隨機綁定 0~5 個 Tag
-                tag_count = random.randint(0, 5)
-                if tag_count > 0 and all_tags:
-                    chosen = random.sample(all_tags, min(tag_count, len(all_tags)))
-                    pomodoro.tags.set(chosen)
+                    # 隨機綁定 0~5 個 Tag，並同步更新共現計數
+                    tag_count = random.randint(0, 5)
+                    if tag_count > 0 and all_tags:
+                        chosen = random.sample(all_tags, min(tag_count, len(all_tags)))
+                        pomodoro.tags.set(chosen)
+                        # 直接呼叫（繞過序列化器），需手動同步共現計數
+                        if len(chosen) >= 2:
+                            TagCooccurrence.record_cooccurrence(chosen)
 
-                # 完成後閒置 5~30 分鐘再開始下一輪
-                current_time = end_time + timedelta(minutes=random.randint(5, 30))
-                created_count += 1
+                    # 完成後閒置 5~30 分鐘再開始下一輪
+                    current_time = end_time + timedelta(minutes=random.randint(5, 30))
+                    created_count += 1
 
         self.stdout.write(self.style.SUCCESS(f"成功產生 {created_count} 筆假番茄鐘。"))
 

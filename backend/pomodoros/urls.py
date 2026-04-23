@@ -4,6 +4,7 @@ from django.views.generic import TemplateView
 from rest_framework.routers import DefaultRouter
 
 from . import views
+from .views import TagStatsView
 
 app_name = "pomodoros"
 
@@ -53,6 +54,12 @@ urlpatterns += [
         "rebuild-stats/",
         views.PomodoroRebuildStatsView.as_view(),
         name="rebuild-stats",
+    ),
+    # ── 標籤統計 API ─────────────────────
+    path(
+        "tags/stats/",
+        TagStatsView.as_view(),
+        name="tag-stats",
     ),
     path("", include(router.urls)),
 ]

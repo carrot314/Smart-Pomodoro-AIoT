@@ -1551,6 +1551,31 @@ paths:
       responses:
         '204':
           description: No response body
+  /pomodoros/tags/stats/:
+    get:
+      operationId: pomodoros_tags_stats_retrieve
+      description: |
+        回傳所有標籤的統計資料。
+
+        每筆資料包含：
+        - `id`, `name`: 標籤基本資訊
+        - `occurrence_count`: 此標籤出現在多少個番茄鐘中（含未完成）
+        - `completed_count`: 此標籤出現在多少個**已完成**（`is_completed=True`）的番茄鐘中
+        - `top_cooccurrences`: 與此標籤同時出現次數最多的前 10 個標籤（陣列）
+      summary: 取得標籤統計資料（出現次數與共現排名）
+      tags:
+      - 標籤
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TagStats'
+          description: 標籤統計資料列表
   /pomodoros/ws-doc/timer/:
     get:
       operationId: pomodoros_ws_doc_timer_retrieve
@@ -2523,6 +2548,56 @@ components:
           maxLength: 255
       required:
       - name
+    TagStats:
+      type: object
+      description: |-
+        標籤統計序列化器
+
+        在 TagSerializer 基礎上附加：
+        - occurrence_count: 此標籤出現在多少個番茄鐘中
+        - top_cooccurrences: 與此標籤共現次數最多的前 10 個標籤
+
+        為避免 N+1 查詢，View 層須預先將共現資料以 dict 形式
+        注入 serializer context 的 ``cooccurrence_map`` 鍵中。
+
+        context 格式::
+
+            {
+                "cooccurrence_map": {
+                    tag_id: [
+                        {"tag_id": int, "tag_name": str, "count": int},
+                        ...  # 最多 10 筆，已依 count 降冪排序
+                    ]
+                }
+            }
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        occurrence_count:
+          type: integer
+          readOnly: true
+          description: 此標籤出現在多少個番茄鐘中（含未完成）
+        completed_count:
+          type: integer
+          readOnly: true
+          description: 此標籤出現在多少個已完成（is_completed=True）的番茄鐘中
+        top_cooccurrences:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: 共現次數最多的前 10 個標籤
+          readOnly: true
+      required:
+      - completed_count
+      - id
+      - name
+      - occurrence_count
+      - top_cooccurrences
     User:
       type: object
       properties:

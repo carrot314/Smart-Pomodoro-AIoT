@@ -1,6 +1,6 @@
 from django.contrib import admin
 
-from .models import Pomodoro, Tag
+from .models import Pomodoro, Tag, TagCooccurrence
 
 
 @admin.register(Tag)
@@ -23,3 +23,9 @@ class PomodoroAdmin(admin.ModelAdmin):
     search_fields = ("user__username", "device__id", "summary")
     filter_horizontal = ("tags",)
     readonly_fields = ("start_time",)
+
+@admin.register(TagCooccurrence)
+class TagCooccurrenceAdmin(admin.ModelAdmin):
+    list_display = ("tag_a", "tag_b", "count")
+    list_filter = ("tag_a", "tag_b")
+    search_fields = ("tag_a__name", "tag_b__name")

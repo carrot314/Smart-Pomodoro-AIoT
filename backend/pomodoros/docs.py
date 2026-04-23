@@ -14,6 +14,7 @@ from pomodoros.serializers import (
     PomodoroListSerializer,
     PomodoroSerializer,
     TagSerializer,
+    TagStatsSerializer,
 )
 
 # ──────────────────────────────────────────────
@@ -634,6 +635,25 @@ class TagSchema:
             description="刪除標籤。注意：這不會刪除已關聯該標籤的番茄鐘紀錄，但會解除關聯。",
             responses={status.HTTP_204_NO_CONTENT: None},
         ),
+    )
+
+    stats_schema = extend_schema(
+        tags=[VIEW_OBJ],
+        summary="取得標籤統計資料（出現次數與共現排名）",
+        description=(
+            "回傳所有標籤的統計資料。\n\n"
+            "每筆資料包含：\n"
+            "- `id`, `name`: 標籤基本資訊\n"
+            "- `occurrence_count`: 此標籤出現在多少個番茄鐘中（含未完成）\n"
+            "- `completed_count`: 此標籤出現在多少個**已完成**（`is_completed=True`）的番茄鐘中\n"
+            "- `top_cooccurrences`: 與此標籤同時出現次數最多的前 10 個標籤（陣列）\n"
+        ),
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                response=TagStatsSerializer(many=True),
+                description="標籤統計資料列表",
+            )
+        },
     )
 
 
