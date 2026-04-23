@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import { useAuth } from "../state/AuthContext.jsx";
-import { useLanguage } from "../state/LanguageContext.jsx";
 
 const navItems = [
-  { to: "/dashboard", icon: "fa-border-all", key: "dashboard" },
-  { to: "/session", icon: "fa-stopwatch", key: "pomodoro" },
-  { to: "/devices", icon: "fa-microchip", key: "devices" },
-  { to: "/history", icon: "fa-chart-line", key: "history" },
-  { to: "/settings", icon: "fa-gear", key: "settings" },
+  { to: "/dashboard", icon: "fa-border-all", label: "儀表板" },
+  { to: "/session", icon: "fa-stopwatch", label: "番茄鐘" },
+  { to: "/devices", icon: "fa-microchip", label: "裝置管理" },
+  { to: "/history", icon: "fa-chart-line", label: "歷史與統計" },
+
+  { to: "/settings", icon: "fa-gear", label: "個人設定" },
 ];
 
 function readPomodoroStatus() {
@@ -19,12 +19,11 @@ function readPomodoroStatus() {
     localStorage.removeItem("pomodoroStatus");
   }
 
-  return { text: "idleStatus", isKey: true, color: "#9ca3af" };
+  return { text: "待機中", color: "#9ca3af" };
 }
 
 export default function AppLayout() {
   const { user, logout } = useAuth();
-  const { t } = useLanguage();
   const navigate = useNavigate();
   const [pomodoroStatus, setPomodoroStatus] = useState(readPomodoroStatus);
 
@@ -34,6 +33,7 @@ export default function AppLayout() {
         setPomodoroStatus(event.detail);
         return;
       }
+
       setPomodoroStatus(readPomodoroStatus());
     }
 
@@ -74,7 +74,7 @@ export default function AppLayout() {
               </div>
             )}
             <div className="user-info">
-              <p className="user-name">{user?.username || user?.user_id || "User"}</p>
+              <p className="user-name">{user?.username || user?.user_id || "使用者"}</p>
               <p className="user-status"><span className="status-dot" style={{ backgroundColor: pomodoroStatus.color }} /> {pomodoroStatus.text}</p>
             </div>
           </div>
@@ -84,13 +84,13 @@ export default function AppLayout() {
           {navItems.map((item) => (
             <NavLink key={item.to} to={item.to} className={({ isActive }) => `nav-item${isActive ? " active" : ""}`}>
               <i className={`fa-solid ${item.icon}`} />
-              <span>{t(item.key)}</span>
+              <span>{item.label}</span>
             </NavLink>
           ))}
         </nav>
 
         <div className="sidebar-footer">
-          <button className="auth-text-button sidebar-logout" type="button" onClick={handleLogout}>{t("logout")}</button>
+          <button className="auth-text-button sidebar-logout" type="button" onClick={handleLogout}>登出</button>
           <p>v1.0.0 &copy; 2026 Smart Pomodoro</p>
         </div>
       </aside>
