@@ -361,6 +361,11 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
             content (dict[str, Any]): 解碼後的 JSON 訊息內容。
             **kwargs (Any): 其他額外關鍵字參數。
         """
+        # 防護機制：如果在 connect 階段認證失敗，device 不會被建立。
+        # 此時應直接忽略在斷線前收到的任何多餘訊息，防止發生後續錯誤。
+        if not hasattr(self, "device"):
+            return
+
         message_type = content.get("type")
 
         if message_type == "ping":
