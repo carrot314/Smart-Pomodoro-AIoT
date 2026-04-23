@@ -586,7 +586,22 @@ class TagSchema:
         list=extend_schema(
             tags=[VIEW_OBJ],
             summary=f"查詢{VIEW_OBJ}列表",
-            description="取得所有已建立的標籤名稱與 ID。",
+            description=(
+                "取得所有已建立的標籤名稱與 ID。\n\n"
+                "支援透過 `name` 參數進行模糊遍尋（不區分大小寫）。"
+            ),
+            parameters=[
+                OpenApiParameter(
+                    name="name",
+                    type=str,
+                    location=OpenApiParameter.QUERY,
+                    description=(
+                        "依標籤名稱模糊遍尋（不區分大小寫），"
+                        "例如 `?name=python` 將匹配所有包含 python 的標籤"
+                    ),
+                    required=False,
+                ),
+            ],
             responses={status.HTTP_200_OK: TagSerializer(many=True)},
         ),
         retrieve=extend_schema(

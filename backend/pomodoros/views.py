@@ -15,7 +15,7 @@ from .docs import (
     PomodoroWsSchema,
     TagSchema,
 )
-from .filters import PomodoroFilter
+from .filters import PomodoroFilter, TagFilter
 from .models import EndReason, Pomodoro, Tag
 from .serializers import (
     PomodoroCreateSerializer,
@@ -71,6 +71,7 @@ class TagView(viewsets.ModelViewSet):
 
     queryset = Tag.objects.all()
     serializer_class = TagSerializer
+    filterset_class = TagFilter
 
     permission_classes = [IsAuthenticatedOrReadOnly]
 
