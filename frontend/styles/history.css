@@ -47,19 +47,19 @@
 /* Heatmap */
 .heatmap-container {
     display: flex;
-    gap: 5px;
+    gap: 6px;
     overflow-x: auto;
-    padding-bottom: 8px;
+    padding-bottom: 12px;
 }
 .heatmap-col {
     display: flex;
     flex-direction: column;
-    gap: 5px;
+    gap: 6px;
 }
 .heatmap-cell {
-    width: 14px;
-    height: 14px;
-    border-radius: 4px;
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
     background-color: var(--border-color); /* 淺灰色背景 */
     cursor: pointer;
     transition: transform 0.1s;
@@ -78,9 +78,9 @@
     color: var(--text-secondary);
 }
 .legend-color {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
+    width: 18px;
+    height: 18px;
+    border-radius: 3px;
 }
 
 /* Charts */
