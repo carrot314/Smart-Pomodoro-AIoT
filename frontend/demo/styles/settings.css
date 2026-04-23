@@ -1,0 +1,202 @@
+/* Utility margins & padding */
+.mb-24 { margin-bottom: 24px; }
+.mb-32 { margin-bottom: 32px; }
+.mb-16 { margin-bottom: 16px; }
+.mt-24 { margin-top: 24px; }
+.mt-16 { margin-top: 16px; }
+.mt-8 { margin-top: 8px; }
+.pt-16 { padding-top: 16px; }
+.pt-24 { padding-top: 24px; }
+
+/* Settings Card Component */
+.settings-card {
+    padding: 32px;
+}
+.settings-card-title {
+    font-size: 18px;
+    font-weight: 600;
+    color: var(--text-main);
+    display: flex;
+    align-items: center;
+    border-bottom: 1px solid var(--border-color);
+    padding-bottom: 24px;
+    margin-bottom: 24px;
+}
+
+/* Profile specific */
+.settings-profile-row {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 32px;
+}
+.settings-avatar {
+    width: 80px;
+    height: 80px;
+    border-radius: 50%;
+    object-fit: cover;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+}
+.settings-avatar-placeholder {
+    display: grid;
+    place-items: center;
+    background: var(--bg-input);
+    color: var(--text-secondary);
+    font-size: 28px;
+}
+.settings-hint {
+    font-size: 13px;
+    color: var(--text-secondary);
+    margin-top: 12px;
+}
+.settings-btn-outline {
+    background: transparent;
+    border: 1px solid var(--border-muted);
+    padding: 8px 16px;
+    border-radius: 6px;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s;
+    color: var(--text-main);
+}
+.settings-btn-outline:hover {
+    background: var(--bg-input);
+    border-color: var(--text-secondary);
+}
+
+/* Forms */
+.settings-form-row {
+    display: flex;
+    gap: 24px;
+    margin-bottom: 24px;
+}
+.flex-1 { flex: 1; }
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+}
+.form-group label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    margin-bottom: 8px;
+}
+.settings-input {
+    width: 100%;
+    padding: 12px 16px;
+    border: 1px solid var(--border-muted);
+    border-radius: 8px;
+    background-color: var(--bg-input);
+    font-family: inherit;
+    font-size: 15px;
+    color: var(--text-main);
+    transition: all 0.2s;
+}
+.settings-input:focus {
+    outline: none;
+    border-color: var(--primary-color);
+    background-color: var(--bg-card);
+    box-shadow: 0 0 0 3px var(--primary-light);
+}
+
+.settings-btn-save {
+    background-color: var(--primary-color);
+    color: white;
+    border: none;
+    padding: 12px 24px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.settings-btn-save:hover {
+    background-color: #0d9488;
+}
+
+/* Toggles & Switch */
+.divider-top {
+    border-top: 1px solid var(--border-color);
+}
+.settings-toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+.toggle-info h4 {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 4px;
+    color: var(--text-main);
+}
+.toggle-info p {
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.toggle-switch {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+}
+.toggle-switch input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+.toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background-color: var(--border-muted);
+    transition: .3s;
+    border-radius: 24px;
+}
+.toggle-slider:before {
+    position: absolute;
+    content: "";
+    height: 20px;
+    width: 20px;
+    left: 2px;
+    bottom: 2px;
+    background-color: white;
+    transition: .3s;
+    border-radius: 50%;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+}
+input:checked + .toggle-slider {
+    background-color: var(--primary-color); 
+}
+input:checked + .toggle-slider:before {
+    transform: translateX(20px);
+}
+
+/* Action Buttons (Bottom) */
+.settings-btn-action {
+    display: block;
+    width: 100%;
+    padding: 16px;
+    background: transparent;
+    border: 1px solid var(--border-muted);
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--text-main);
+    text-align: left;
+    cursor: pointer;
+    transition: all 0.2s;
+}
+.settings-btn-action:hover {
+    background-color: var(--bg-input);
+    border-color: var(--text-secondary);
+}
+.action-danger {
+    color: #ef4444;
+}
+.action-danger:hover {
+    background-color: #fef2f2;
+    border-color: #fecaca;
+}

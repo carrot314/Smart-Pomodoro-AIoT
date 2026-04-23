@@ -1,0 +1,34 @@
+{
+  "hash": "bf1645ed",
+  "configHash": "479c3542",
+  "lockfileHash": "5292cd3a",
+  "browserHash": "f8ac92eb",
+  "optimized": {
+    "react-dom/client": {
+      "src": "../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "796f5659",
+      "needsInterop": true
+    },
+    "react-router-dom": {
+      "src": "../../node_modules/react-router-dom/dist/index.mjs",
+      "file": "react-router-dom.js",
+      "fileHash": "f129b8ea",
+      "needsInterop": false
+    },
+    "react": {
+      "src": "../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "906feba7",
+      "needsInterop": true
+    }
+  },
+  "chunks": {
+    "chunk-HLODDY67": {
+      "file": "chunk-HLODDY67.js"
+    },
+    "chunk-PDL7GMJA": {
+      "file": "chunk-PDL7GMJA.js"
+    }
+  }
+}

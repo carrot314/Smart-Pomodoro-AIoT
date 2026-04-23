@@ -89,7 +89,7 @@ export default function LoginPage({ initialPanel = "login" }) {
     showMessage("登入中...");
     try {
       await login({
-        id_or_email: form.get("id_or_email"),
+        username: form.get("id_or_email"),
         password: form.get("password"),
       });
       showMessage("登入成功，正在前往儀表板。");
