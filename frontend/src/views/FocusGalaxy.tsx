@@ -2,17 +2,69 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import * as d3 from 'd3';
 import { 
-  RotateCcw, TrendingUp, Zap, X, Tag as TagIcon, 
-  Target, History, ChevronRight, MousePointer2, ArrowLeft
+  RotateCcw, TrendingUp, X, Tag as TagIcon, 
+  ChevronRight, MousePointer2, ArrowLeft, Activity
 } from 'lucide-react';
-import { createPortal } from 'react-dom';
+
+/**
+ * @spec TagStats
+ * 標籤統計數據合約
+ */
+interface TagCooccurrence {
+  tag_id: number;
+  tag_name: string;
+  count: number;
+}
 
 interface TagStats {
   id: number;
   name: string;
   occurrence_count: number;
   completed_count: number;
-  top_cooccurrences: { tag_id: number; tag_name: string; count: number }[];
+  top_cooccurrences: TagCooccurrence[];
+}
+
+/**
+ * 環形成功率圖表組件
+ */
+function SuccessRateRing({ rate, size = 120 }: { rate: number; size?: number }) {
+  const radius = size * 0.4;
+  const center = size / 2;
+  const circumference = 2 * Math.PI * radius;
+  const offset = circumference - (rate * circumference);
+
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg width={size} height={size} className="transform -rotate-90">
+        {/* 背景環 */}
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="transparent"
+          stroke="rgba(255,255,255,0.1)"
+          strokeWidth="8"
+        />
+        {/* 進度環 */}
+        <circle
+          cx={center}
+          cy={center}
+          r={radius}
+          fill="transparent"
+          stroke="currentColor"
+          strokeWidth="8"
+          strokeDasharray={circumference}
+          strokeDashoffset={offset}
+          strokeLinecap="round"
+          className="transition-all duration-1000 ease-out"
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-2xl font-black">{Math.round(rate * 100)}%</span>
+        <span className="text-[10px] font-bold opacity-60 uppercase tracking-tighter">完成率</span>
+      </div>
+    </div>
+  );
 }
 
 export default function FocusGalaxy() {
@@ -35,7 +87,7 @@ export default function FocusGalaxy() {
       const res = await (await import('../api/axios')).default.get('/pomodoros/tags/stats/');
       setData(res.data);
     } catch (err) {
-      console.error('Failed to fetch tag stats', err);
+      console.error('無法獲取標籤統計數據', err);
     } finally {
       setIsLoading(false);
     }
@@ -86,8 +138,14 @@ export default function FocusGalaxy() {
       .selectAll("line")
       .data(links)
       .join("line")
-      .attr("stroke", "#4f46e5")
-      .attr("stroke-opacity", 0.15)
+      .attr("stroke", (d: any) => {
+        // 四擋位顏色邏輯
+        if (d.value > 10) return "#818cf8"; // Indigo 400
+        if (d.value > 5) return "#6366f1";  // Indigo 500
+        if (d.value > 2) return "#4f46e5";  // Indigo 600
+        return "#3730a3"; // Indigo 800
+      })
+      .attr("stroke-opacity", (d: any) => d.value > 1 ? 0.4 : 0.1)
       .attr("stroke-width", d => Math.sqrt(d.value) * 2);
 
     const node = container.append("g")
@@ -159,7 +217,7 @@ export default function FocusGalaxy() {
         .ease(d3.easeExpInOut)
         .call(zoomRef.current.transform, transform);
     }
-    setTimeout(() => setSelectedTag(tag), 200);
+    setTimeout(() => setSelectedTag(tag), 300);
   };
 
   const handleResetZoom = () => {
@@ -174,129 +232,140 @@ export default function FocusGalaxy() {
   };
 
   if (isLoading) {
-    return <div className="flex items-center justify-center h-full text-slate-500 font-black animate-pulse tracking-[0.4em] uppercase bg-slate-950">Generating Galaxy...</div>;
+    return (
+      <div className="flex flex-col items-center justify-center h-full text-white font-black bg-slate-950 gap-6">
+        <div className="w-16 h-16 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
+        <div className="animate-pulse tracking-[0.4em] uppercase text-sm">星系生成中...</div>
+      </div>
+    );
   }
 
+  const successRate = selectedTag ? selectedTag.completed_count / selectedTag.occurrence_count : 0;
+  const tagColor = selectedTag ? getTagHexColor(successRate) : '#6366f1';
+
   return (
-    <div className="h-[calc(100vh-6rem)] w-full relative bg-slate-950 rounded-[45px] overflow-hidden shadow-2xl border border-white/5 font-sans">
+    <div className="h-[calc(100vh-6rem)] w-full relative bg-slate-950 rounded-[45px] overflow-hidden shadow-2xl border border-white/5 font-sans group">
+      {/* 畫布 */}
       <svg 
         ref={svgRef} 
-        className={`w-full h-full cursor-move transition-all duration-1000 ${selectedTag ? 'blur-2xl opacity-20 scale-125' : 'blur-0'}`}
+        className={`w-full h-full cursor-move transition-all duration-1000 ${selectedTag ? 'blur-3xl opacity-30 scale-110' : 'blur-0'}`}
         onContextMenu={(e) => e.preventDefault()}
       >
         <g ref={gRef}></g>
       </svg>
 
-      {/* 頂部與重置按鈕 (選中時消失) */}
-      <div className={`absolute top-10 left-10 transition-all duration-700 ${selectedTag ? 'opacity-0 -translate-y-10' : 'opacity-100'}`}>
-        <h2 className="text-3xl font-black text-white flex items-center gap-4 tracking-tighter">
-          <div className="bg-indigo-600 p-2.5 rounded-2xl shadow-2xl shadow-indigo-500/40"><TrendingUp size={28} /></div>
-          Focus Galaxy
-        </h2>
-        <p className="text-slate-500 text-[11px] font-black uppercase tracking-[0.5em] mt-3 ml-1">Spatial Tag Explorer</p>
+      {/* 導航 HUD / 返回按鈕 */}
+      <div className="absolute top-10 left-10 transition-all duration-700 z-[60]">
+        {selectedTag ? (
+          <button 
+            onClick={handleResetZoom}
+            className="p-4 bg-white/10 hover:bg-white/20 backdrop-blur-md text-white rounded-2xl border border-white/10 transition-all active:scale-95 flex items-center gap-2 font-black text-xs tracking-widest shadow-2xl group pointer-events-auto animate-in slide-in-from-left-4 duration-500"
+          >
+            <ArrowLeft size={18} className="group-hover:-translate-x-1 transition-transform"/> 返回星系
+          </button>
+        ) : (
+          <div className="pointer-events-none">
+            <h2 className="text-3xl font-black text-white flex items-center gap-4 tracking-tighter">
+              <div className="bg-indigo-600 p-2.5 rounded-2xl shadow-2xl shadow-indigo-500/40"><TrendingUp size={28} /></div>
+              專注星系
+            </h2>
+            <p className="text-slate-500 text-[11px] font-black uppercase tracking-[0.5em] mt-3 ml-1">空間標籤探索器</p>
+          </div>
+        )}
       </div>
 
       <div className={`absolute bottom-10 right-10 transition-all duration-700 ${selectedTag ? 'opacity-0 translate-y-10' : 'opacity-100'}`}>
-        <button onClick={handleResetZoom} className="p-5 bg-white/5 backdrop-blur-xl text-white rounded-3xl hover:bg-white/10 border border-white/10 shadow-2xl"><RotateCcw size={24} /></button>
+        <button 
+          onClick={handleResetZoom} 
+          className="p-5 bg-white/5 backdrop-blur-xl text-white rounded-3xl hover:bg-white/10 border border-white/10 shadow-2xl transition-all active:scale-90"
+        >
+          <RotateCcw size={24} />
+        </button>
       </div>
 
-      {/* 「星球內部」儀表板 (Planet Core UI) */}
-      {selectedTag && createPortal(
-        <div className="fixed inset-0 z-[500] flex items-center justify-center p-4 pointer-events-none">
-          {/* 背景點擊退出 */}
-          <div className="absolute inset-0 pointer-events-auto bg-black/40 backdrop-blur-sm" onClick={handleResetZoom}></div>
-          
-          {/* 星球實體元件 - 自適應寬高 */}
-          <div 
-            className="relative w-full max-w-3xl max-h-[90vh] md:aspect-square pointer-events-auto animate-in zoom-in-75 fade-in duration-700 ease-out overflow-y-auto md:overflow-hidden rounded-[40px] md:rounded-full shadow-[0_50px_100px_-20px_rgba(0,0,0,0.5)] border border-white/20"
-          >
-            {/* 星球發光底色 (與標籤色一致) */}
-            <div 
-               className="relative min-h-full w-full transition-colors duration-1000"
-               style={{ backgroundColor: getTagHexColor(selectedTag.completed_count / selectedTag.occurrence_count) }}
-            >
-               {/* 內部流動紋理效果 */}
-               <div className="absolute inset-0 opacity-20 bg-[radial-gradient(circle_at_30%_30%,#ffffff_0%,transparent_70%)]"></div>
-               
-               <div className="relative h-full w-full flex flex-col items-center justify-center p-12 text-white text-center">
-                  
-                  {/* 頂部標籤名 */}
-                  <div className="mb-8">
-                     <div className="bg-white/20 backdrop-blur-md px-6 py-2 rounded-full inline-flex items-center gap-2 mb-4 border border-white/10">
-                        <TagIcon size={16}/>
-                        <span className="text-xs font-black uppercase tracking-widest">Active Entity</span>
-                     </div>
-                     <h3 className="text-6xl md:text-7xl font-black tracking-tighter drop-shadow-2xl">{selectedTag.name}</h3>
-                  </div>
-
-                  {/* 核心環形數據 */}
-                  <div className="grid grid-cols-2 gap-12 w-full max-w-md">
-                     <div className="flex flex-col items-center">
-                        <div className="text-[10px] font-black text-white/60 uppercase tracking-[0.2em] mb-2">Total Impact</div>
-                        <div className="flex items-baseline gap-1">
-                           <span className="text-5xl font-black leading-none">{selectedTag.occurrence_count}</span>
-                           <span className="text-xs font-bold opacity-70">times</span>
-                        </div>
-                     </div>
-                     <div className="flex flex-col items-center">
-                        <div className="text-[10px] font-black text-white/60 uppercase tracking-[0.2em] mb-2">Success Rate</div>
-                        <div className="flex items-baseline gap-1">
-                           <span className="text-5xl font-black leading-none">{Math.round((selectedTag.completed_count / selectedTag.occurrence_count) * 100)}%</span>
-                        </div>
-                        {/* 迷你進度條 */}
-                        <div className="w-24 h-1.5 bg-black/20 rounded-full mt-4 overflow-hidden">
-                           <div className="h-full bg-white rounded-full" style={{ width: `${(selectedTag.completed_count / selectedTag.occurrence_count) * 100}%` }}></div>
-                        </div>
-                     </div>
-                  </div>
-
-                  {/* 共現關聯 (漂浮在內部的感覺) */}
-                  <div className="mt-12 w-full">
-                     <p className="text-[10px] font-black text-white/50 uppercase tracking-[0.3em] mb-6">Cosmic Synchronicity</p>
-                     <div className="flex flex-wrap justify-center gap-3">
-                        {selectedTag.top_cooccurrences.slice(0, 5).map(co => (
-                          <div key={co.tag_id} className="bg-white/10 backdrop-blur-md px-4 py-2 rounded-2xl border border-white/10 flex items-center gap-3 hover:bg-white/20 transition-all">
-                             <span className="font-bold text-sm">{co.tag_name}</span>
-                             <span className="text-[10px] font-black bg-black/20 px-2 py-0.5 rounded-lg">{co.count}</span>
-                          </div>
-                        ))}
-                     </div>
-                  </div>
-
-                  {/* 跳轉按鈕 */}
-                  <div className="mt-12 flex gap-4">
-                     <button 
-                        onClick={handleResetZoom}
-                        className="p-4 bg-white text-slate-900 rounded-2xl font-black text-xs tracking-widest flex items-center gap-2 hover:bg-slate-100 transition-all active:scale-95 shadow-xl"
-                     >
-                        <ArrowLeft size={16}/> BACK
-                     </button>
-                     <button 
-                        onClick={() => navigate('/stats')}
-                        className="p-4 bg-black/30 backdrop-blur-md text-white border border-white/20 rounded-2xl font-black text-xs tracking-widest flex items-center gap-2 hover:bg-black/50 transition-all active:scale-95"
-                     >
-                        EXPLORE SESSIONS <ChevronRight size={16}/>
-                     </button>
-                  </div>
-
-               </div>
+      {/* 星球詳情 HUD (取代 Portal) */}
+      <div 
+        className={`absolute inset-0 z-50 flex items-center justify-center pointer-events-none transition-all duration-700 ${selectedTag ? 'opacity-100 scale-100' : 'opacity-0 scale-95'}`}
+      >
+        {selectedTag && (
+          <div className="w-full max-w-4xl p-8 pointer-events-auto flex flex-col md:flex-row gap-8 items-center">
+            
+            {/* 左側：星球視覺與核心指標 */}
+            <div className="flex-shrink-0 relative">
+              <div 
+                className="w-64 h-64 md:w-80 md:h-80 rounded-full shadow-[0_0_100px_-20px_rgba(0,0,0,0.5)] flex items-center justify-center relative overflow-hidden transition-colors duration-1000"
+                style={{ backgroundColor: tagColor }}
+              >
+                {/* 內部光暈 */}
+                <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_30%,#ffffff_30%,transparent_70%)] opacity-20"></div>
+                <div className="absolute inset-0 bg-[conic-gradient(from_0deg,transparent,rgba(255,255,255,0.1),transparent)] animate-[spin_10s_linear_infinite]"></div>
+                
+                <SuccessRateRing rate={successRate} size={200} />
+              </div>
             </div>
 
-            {/* 右上角關閉按鈕 */}
-            <button 
-               onClick={handleResetZoom}
-               className="absolute top-8 right-8 p-4 bg-white/10 text-white rounded-full hover:bg-white/20 transition-all border border-white/10 backdrop-blur-md"
-            >
-               <X size={24}/>
-            </button>
-          </div>
-        </div>,
-        document.body
-      )}
+            {/* 右側：數據面板 (Ink 風格) */}
+            <div className="flex-1 bg-white/5 backdrop-blur-2xl border border-white/10 rounded-[40px] p-10 text-white shadow-3xl">
+              <div className="flex items-start justify-between mb-8">
+                <div>
+                  <div className="flex items-center gap-2 text-indigo-400 mb-2">
+                    <TagIcon size={14}/>
+                    <span className="text-[10px] font-black uppercase tracking-[0.3em]">活動標籤實體</span>
+                  </div>
+                  <h3 className="text-5xl font-black tracking-tighter">{selectedTag.name}</h3>
+                </div>
+                <div className="bg-white/10 px-4 py-2 rounded-xl border border-white/5 flex flex-col items-end">
+                   <span className="text-[9px] font-black opacity-40 uppercase">識別碼</span>
+                   <span className="text-xs font-mono font-bold">#{selectedTag.id.toString().padStart(4, '0')}</span>
+                </div>
+              </div>
 
-      {/* 底部指導 */}
+              <div className="grid grid-cols-2 gap-6 mb-10">
+                <div className="bg-black/20 p-6 rounded-3xl border border-white/5">
+                  <div className="text-[10px] font-black opacity-40 uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <Activity size={12}/> 累計專注次數
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-4xl font-black">{selectedTag.occurrence_count}</span>
+                    <span className="text-xs font-bold opacity-40">次</span>
+                  </div>
+                </div>
+                <div className="bg-black/20 p-6 rounded-3xl border border-white/5">
+                  <div className="text-[10px] font-black opacity-40 uppercase tracking-widest mb-2 flex items-center gap-2">
+                    <TrendingUp size={12}/> 成功達成目標
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-4xl font-black">{selectedTag.completed_count}</span>
+                    <span className="text-xs font-bold opacity-40">次</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* 共現關聯 */}
+              <div>
+                <p className="text-[10px] font-black opacity-40 uppercase tracking-[0.2em] mb-4">標籤共現關聯 (同步能量)</p>
+                <div className="flex flex-wrap gap-2">
+                  {selectedTag.top_cooccurrences.length > 0 ? (
+                    selectedTag.top_cooccurrences.slice(0, 5).map(co => (
+                      <div key={co.tag_id} className="bg-white/5 hover:bg-white/10 px-4 py-2 rounded-xl border border-white/5 flex items-center gap-3 transition-colors group/item cursor-default">
+                         <span className="font-bold text-sm text-white/80 group-hover/item:text-white">{co.tag_name}</span>
+                         <span className="text-[10px] font-black bg-indigo-500/20 text-indigo-300 px-2 py-0.5 rounded-lg border border-indigo-500/20">{co.count}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="text-xs opacity-30 italic">尚無關聯數據</span>
+                  )}
+                </div>
+              </div>
+            </div>
+
+          </div>
+        )}
+      </div>
+
+      {/* 底部指導文字 */}
       <div className={`absolute bottom-10 left-10 text-white/20 text-[10px] font-black uppercase tracking-[0.4em] flex items-center gap-3 transition-opacity duration-700 ${selectedTag ? 'opacity-0' : 'opacity-100'}`}>
-         <MousePointer2 size={12}/> Navigate the Tag Galaxy • Click Nodes to Descend
+         <MousePointer2 size={12}/> 導航標籤星系 • 點擊星球以進入內部
       </div>
     </div>
   );
