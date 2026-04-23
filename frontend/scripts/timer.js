@@ -94,7 +94,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const timeDisplay = document.getElementById('timeDisplay');
     const modeDisplay = document.getElementById('modeDisplay');
     const mainActionBtn = document.getElementById('mainActionBtn');
-    const playBtn = document.getElementById('playBtn');
     const resetBtn = document.getElementById('resetBtn');
 
     // console.html 的「完成」統計（若不是在 console.html 頁面，這些元素會是 null）
@@ -182,7 +181,6 @@ document.addEventListener('DOMContentLoaded', () => {
             clearInterval(timerInterval);
             mainActionBtn.textContent = isWorkMode ? '繼續專注' : '繼續休息';
             mainActionBtn.style.backgroundColor = '#f59e0b'; // Amber color for pause
-            playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
             updateSidebarStatus(false);
         } else {
             updateSidebarStatus(isWorkMode);
@@ -260,7 +258,6 @@ document.addEventListener('DOMContentLoaded', () => {
                     updateDisplay();
                     mainActionBtn.textContent = isWorkMode ? '開始專注' : '開始休息';
                     isRunning = false;
-                    playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
                     mainActionBtn.style.backgroundColor = '';
                     
                     updateSidebarStatus(false);
@@ -270,7 +267,6 @@ document.addEventListener('DOMContentLoaded', () => {
             }, 1000);
             mainActionBtn.textContent = '暫停';
             mainActionBtn.style.backgroundColor = '#ef4444'; // Red color for stop/pause
-            playBtn.innerHTML = '<i class="fa-solid fa-pause"></i>';
         }
         isRunning = !isRunning;
     }
@@ -308,15 +304,11 @@ document.addEventListener('DOMContentLoaded', () => {
         if (modeDisplay) {
             modeDisplay.textContent = '專注模式';
         }
-        if (playBtn) {
-            playBtn.innerHTML = '<i class="fa-solid fa-play"></i>';
-        }
         updateSidebarStatus(false);
     }
 
     // Event Listeners
     if (mainActionBtn) mainActionBtn.addEventListener('click', toggleTimer);
-    if (playBtn) playBtn.addEventListener('click', toggleTimer);
     if (resetBtn) resetBtn.addEventListener('click', () => {
         // 重置動畫
         resetBtn.style.transform = 'rotate(360deg)';
