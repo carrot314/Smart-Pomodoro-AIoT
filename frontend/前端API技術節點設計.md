@@ -9,8 +9,9 @@
 目前後端 port 以後端檔案為準：
 
 ```text
-backend/run.sh
+backend/run.
 uv run python manage.py runserver 8080
+
 ```
 
 ```text

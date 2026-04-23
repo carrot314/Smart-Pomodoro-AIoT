@@ -76,13 +76,29 @@ export default function DevicesPage() {
   }, [pairedDevices]);
 
   useEffect(() => {
-    let shouldReconnect = true;
+    if (!isSearching) return undefined;
 
-    if (!isSearching) {
-      socketRef.current?.close();
-      socketRef.current = null;
-      return undefined;
+    let searchActive = true;
+
+    async function startBackendSearch() {
+      try {
+        await deviceApi.setBroadcast("start");
+      } catch (error) {
+        console.warn("啟動廣播失敗 (可能已在執行中):", error);
+      }
     }
+
+    startBackendSearch();
+
+    return () => {
+      searchActive = false;
+      // 離開頁面或是停止搜尋時，嘗試關閉廣播以節省資源
+      deviceApi.setBroadcast("stop").catch(() => {});
+    };
+  }, [isSearching]);
+
+  useEffect(() => {
+    let shouldReconnect = true;
 
     async function connectPairingSocket() {
       if (!shouldReconnect || socketRef.current) return;
@@ -232,9 +248,23 @@ export default function DevicesPage() {
       {message && <p className="react-inline-message">{message}</p>}
 
       <div className="section-title">
-        <h3>待配對裝置</h3>
+        <div className="flex-between w-full">
+          <h3>待配對裝置</h3>
+          <div className="flex-gap-2">
+            <span className={`badge search-status-badge ${isSearching ? "badge-green" : "badge-gray"}`}>
+              {isSearching ? "搜尋中" : "已停止"}
+            </span>
+            <button 
+              className={`btn-icon-text ${isSearching ? "text-gray" : "text-blue"}`}
+              onClick={() => setIsSearching(!isSearching)}
+              title={isSearching ? "停止搜尋" : "開始搜尋"}
+            >
+              <i className={`fa-solid ${isSearching ? "fa-circle-stop" : "fa-magnifying-glass"}`}></i>
+              {isSearching ? "停止" : "重新搜尋"}
+            </button>
+          </div>
+        </div>
         <p>偵測到附近裝置後，請按配對完成連接。</p>
-        <span className={`badge search-status-badge ${isSearching ? "badge-green" : "badge-gray"}`}>{isSearching ? "搜尋中" : "未連線"}</span>
       </div>
 
       <div className="devices-grid">

@@ -7,7 +7,7 @@ import "../styles/auth.css";
 import "../styles/console.css";
 import "../styles/devices.css";
 import "../styles/history.css";
-import "../styles/report.css";
+
 import "../styles/settings.css";
 import "./styles/react.css";
 
