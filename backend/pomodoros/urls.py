@@ -28,5 +28,31 @@ urlpatterns += [
         views.PomodoroTimerWsDoc.as_view(),
         name="ws-doc-timer",
     ),
+    path(
+        "device-upload/",
+        views.DeviceUploadPomodoroView.as_view(),
+        name="device-upload",
+    ),
+    # ── 儀表板統計 API ──────────────────────────────────
+    path(
+        "summary/",
+        views.PomodoroSummaryView.as_view(),
+        name="summary",
+    ),
+    path(
+        "streak/",
+        views.PomodoroStreakView.as_view(),
+        name="streak",
+    ),
+    path(
+        "heatmap/",
+        views.PomodoroHeatmapView.as_view(),
+        name="heatmap",
+    ),
+    path(
+        "rebuild-stats/",
+        views.PomodoroRebuildStatsView.as_view(),
+        name="rebuild-stats",
+    ),
     path("", include(router.urls)),
 ]

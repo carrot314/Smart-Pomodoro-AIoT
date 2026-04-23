@@ -73,6 +73,7 @@ INSTALLED_APPS = [
     "filesmanage",
     "accounts",
     "devices",
+    "pomodoros",
     # 第三方套件
     "django_cleanup",
 ]

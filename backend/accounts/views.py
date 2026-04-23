@@ -405,3 +405,50 @@ class UserIsActive(APIView):
         if user.is_active:
             return Response(status=status.HTTP_200_OK)
         return Response(status=status.HTTP_403_FORBIDDEN)
+
+class ForgotPasswordView(APIView):
+    """
+    處理使用者忘記密碼請求的 API 視圖。
+    """
+
+    permission_classes = [AllowAny]
+
+    @extend_schema(
+        tags=["賬號"],
+        summary="忘記密碼",
+        description="提交註冊時使用的 Email，系統將發送重設密碼連結（目前為模擬回應）。",
+        request=inline_serializer(
+            name="忘記密碼請求",
+            fields={
+                "email": serializers.EmailField(),
+            },
+        ),
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                response=inline_serializer(
+                    name="忘記密碼成功回應",
+                    fields={
+                        "message": serializers.CharField(),
+                    },
+                ),
+                description="重設指令發送成功訊息",
+            ),
+            status.HTTP_400_BAD_REQUEST: OpenApiResponse(description="Email 格式錯誤"),
+        },
+    )
+    def post(self, request: Request) -> Response:
+        """
+        處理 POST 請求，發送重設密碼資訊。
+
+        Args:
+            request (Request): 包含 email 的請求。
+
+        Returns:
+            Response: 成功回傳 200 與提示訊息。
+        """
+        email = request.data.get("email")
+        if not email:
+            return Response(data={"error": "請提供 Email"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # TODO: 整合 SMTP 發送真實郵件
+        return Response(data={"message": "重設密碼連結已寄出"}, status=status.HTTP_200_OK)

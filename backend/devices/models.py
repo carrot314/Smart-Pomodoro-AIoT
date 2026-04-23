@@ -43,6 +43,8 @@ class Device(models.Model):
     # 認證用的 Token 直接存在這裡
     key = models.CharField(max_length=64, unique=True, db_index=True, editable=False)
     is_active = models.BooleanField(default=True, help_text="是否啟用")
+    is_online = models.BooleanField(default=False, help_text="裝置是否在線")
+    last_seen = models.DateTimeField(null=True, blank=True, help_text="最後在線時間")
 
     class Meta:
         verbose_name = "裝置"
