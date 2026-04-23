@@ -237,3 +237,7 @@ frontend/node_modules/
 
 # Demo
 frontend/demo/
+
+frontend/dev_commit_tracker.md
+
+docs/dev_logs/
