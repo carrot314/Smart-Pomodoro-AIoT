@@ -131,7 +131,7 @@ export default function ProfileScreen() {
   }
 
   return (
-    <div className="max-w-3xl mx-auto space-y-6">
+    <div className="max-w-3xl mx-auto space-y-6 p-4 md:p-8 lg:p-10">
       <h2 className="text-2xl font-bold text-slate-800">個人設定</h2>
       
       {error && !isEditing && (

@@ -76,17 +76,17 @@ export default function TimerScreen() {
   const currentUI = stateConfig[activeStateKey] || stateConfig.IDLE;
 
   return (
-    <div className="max-w-4xl mx-auto h-full flex flex-col items-center py-4 min-h-[calc(100vh-6rem)] relative overflow-hidden">
+    <div className="max-w-4xl mx-auto w-full flex-1 flex flex-col items-center justify-center relative overflow-hidden px-4 md:px-8 lg:px-10 py-6 md:py-8">
       
       {/* 1. 頂部區域 */}
-      <div className="w-full h-48 flex flex-col items-center justify-center">
+      <div className="w-full flex flex-col items-center justify-center shrink-0">
         {!isConnected ? (
-          <div className="mb-4 text-xs font-bold text-red-500 bg-red-50 px-4 py-2 rounded-full animate-pulse border border-red-100 shadow-sm flex items-center gap-2">
+          <div className="mb-2 text-xs font-bold text-red-500 bg-red-50 px-4 py-2 rounded-full animate-pulse border border-red-100 shadow-sm flex items-center gap-2">
             <AlertCircle size={14} /> WebSocket 連線中斷...
           </div>
         ) : status.state === 'IDLE' ? (
-          <div className="w-full max-w-2xl space-y-4 animate-in fade-in duration-500">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="w-full max-w-2xl space-y-3 animate-in fade-in duration-500">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
               <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-2 shadow-sm">
                 <Clock size={16} className="text-slate-400 shrink-0" />
                 <select 
@@ -136,8 +136,8 @@ export default function TimerScreen() {
       </div>
 
       {/* 2. AI 警告 (隱藏 Normal) */}
-      <div className="h-20 w-full flex items-center justify-center relative z-10">
-        {status.ai_event && status.ai_event !== 'Normal' && (
+      {status.ai_event && status.ai_event !== 'Normal' && (
+        <div className="w-full flex items-center justify-center relative z-10 mb-4 shrink-0">
           <div className="w-full max-w-md bg-amber-50 border border-amber-200 p-4 rounded-2xl flex items-start gap-3 shadow-xl animate-in slide-in-from-top-4">
             <BrainCircuit size={20} className="text-amber-500" />
             <div className="flex-1">
@@ -146,8 +146,8 @@ export default function TimerScreen() {
               </p>
             </div>
           </div>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* 3. 計時展示 (自適應尺寸) */}
       <div className="flex-1 flex flex-col items-center justify-center w-full px-4">

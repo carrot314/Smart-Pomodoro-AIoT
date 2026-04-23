@@ -132,7 +132,7 @@ export default function HistoryEditScreen() {
   if (!record) return <div className="p-10 text-center text-red-500 font-bold">{error}</div>;
 
   return (
-    <div className="max-w-6xl mx-auto pb-20 animate-in fade-in duration-500">
+    <div className="max-w-6xl mx-auto pb-20 animate-in fade-in duration-500 p-4 md:p-8 lg:p-10">
       {showSuccess && createPortal(
         <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-md z-[500] flex items-center justify-center p-4 animate-in fade-in">
            <div className="bg-white p-8 md:p-12 rounded-3xl md:rounded-[50px] shadow-2xl flex flex-col items-center border border-white animate-in zoom-in-95">

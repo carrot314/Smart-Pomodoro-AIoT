@@ -94,7 +94,7 @@ export default function DashboardLayout() {
       )}
 
       {/* Main Content - 使用 pt-16 在行動端預留 Header 空間 */}
-      <main className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-slate-50 pt-16 md:pt-0">
+      <main className="flex-1 h-full overflow-y-auto relative scroll-smooth bg-slate-50 pt-16 md:pt-0 flex flex-col">
         {isLocked && (
           <div className="absolute top-4 left-4 z-[20] animate-in slide-in-from-left-4">
              <div className="bg-amber-500 text-white px-3 py-1.5 rounded-lg shadow-lg flex items-center gap-2 text-xs font-black uppercase tracking-widest">
@@ -102,7 +102,7 @@ export default function DashboardLayout() {
              </div>
           </div>
         )}
-        <div className="p-4 md:p-8 lg:p-10">
+        <div className="flex-1 flex flex-col">
           <Outlet />
         </div>
       </main>

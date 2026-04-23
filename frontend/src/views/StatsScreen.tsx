@@ -145,7 +145,7 @@ export default function StatsScreen() {
   }
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6 md:space-y-8 pb-20 animate-in fade-in duration-700">
+    <div className="max-w-5xl mx-auto space-y-6 md:space-y-8 pb-20 animate-in fade-in duration-700 p-4 md:p-8 lg:p-10">
       <div className="flex items-center gap-4">
         <div className="bg-indigo-600 p-3 rounded-2xl text-white shadow-lg shadow-indigo-200 shrink-0">
           <Activity size={24} />
