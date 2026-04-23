@@ -1,13 +1,9 @@
-import logging
-from datetime import date
 from typing import Any
 
 from asgiref.sync import sync_to_async
 
 from .models import Pomodoro
 from .serializers import PomodoroCreateSerializer, PomodoroSerializer
-
-logger = logging.getLogger(__name__)
 
 # ── Async 操作橋樑（供 WebSocket Consumer 使用）──────────────────────
 
@@ -74,7 +70,7 @@ async def astart_vision_processing(device_instance) -> dict[str, Any] | None:
     """
     from channels.layers import get_channel_layer
     from django.core.cache import cache
-    print(f"DEBUG: 啟動影像解析，設備: {device_instance}")
+
     cam_id = str(device_instance.id)
     cache_key = f"cam_stream_{cam_id}"
 
@@ -100,33 +96,6 @@ async def astart_vision_processing(device_instance) -> dict[str, Any] | None:
     return task_data
 
 
-async def astop_vision_processing(cam_id: str) -> None:
-    """通知 Vision Manager 停止指定相機的視訊分析。
-
-    向 ``vision_manager_events`` 群組發送 ``unregister`` 事件，
-    Vision Manager 收到後將終止對應的分析子程序。
-
-    AI 分析的生命週期應與啟動它的番茄鐘任務綁定，
-    因此在番茄鐘正常完成、手動停止或 WebSocket 斷線時均需呼叫此函式。
-
-    Args:
-        cam_id (str): 要停止分析的相機裝置 UUID 字串。
-    """
-    from channels.layers import get_channel_layer
-
-    channel_layer = get_channel_layer()
-    if channel_layer:
-        await channel_layer.group_send(
-            "vision_manager_events",
-            {
-                "type": "vision_manager_event",
-                "action": "unregister",
-                "cam_id": cam_id,
-            },
-        )
-        logger.info("已發送相機 [%s] 停止解析請求給 Vision Manager", cam_id)
-
-
 async def aprocess_camera_event(device_instance, event_data: dict[str, Any]) -> None:
     """依據 AI 傳回的狀態結果，執行相關的二次業務邏輯處理。
 
@@ -143,158 +112,3 @@ async def aprocess_camera_event(device_instance, event_data: dict[str, Any]) -> 
         pass
     elif event_code == 20:  # No Face
         pass
-
-
-# ── 使用者生涯統計維護 ───────────────────────────────────────────
-
-
-def update_user_stats(user_id: str, added_focus_minutes: float) -> None:
-    """更新使用者的生涯統計欄位（同步版）。
-
-    每當番茄鐘被成功完成（``is_completed=True``）時呼叫，負責維護：
-
-    - ``total_focus_minutes``：累加本次的專注分鐘數
-    - ``current_streak``：若今日（UTC+8）尚未完成過番茄鐘則 +1；若昨日無記錄則重置為 1
-    - ``longest_streak``：若 current_streak 超過歷史最高則更新
-    - ``last_completed_date``：更新為今日
-
-    使用 ``select_for_update()`` 鎖定行記錄，避免並發時的競態條件。
-
-    Args:
-        user_id (str): 使用者的 user_id（主鍵）。
-        added_focus_minutes (float): 本次要累加的專注分鐘數。
-    """
-    from django.db import transaction
-
-    from accounts.models import User
-
-    today = date.today()
-
-    with transaction.atomic():
-        user = User.objects.select_for_update().get(pk=user_id)
-
-        # 累加總專注時長
-        user.total_focus_minutes = round(user.total_focus_minutes + added_focus_minutes, 2)
-
-        # 維護 streak
-        last = user.last_completed_date
-        if last is None or (today - last).days > 1:
-            # 初次完成，或中斷超過一天 → 重置為 1
-            user.current_streak = 1
-        elif (today - last).days == 1:
-            # 昨天有完成，今天繼續 → streak +1
-            user.current_streak += 1
-        # else: last == today，同一天重複完成，streak 不變
-
-        # 更新歷史最高
-        if user.current_streak > user.longest_streak:
-            user.longest_streak = user.current_streak
-
-        # 更新最後完成日期
-        user.last_completed_date = today
-
-        user.save(update_fields=[
-            "total_focus_minutes",
-            "current_streak",
-            "longest_streak",
-            "last_completed_date",
-        ])
-        logger.info(
-            "使用者 [%s] 統計更新：+%.2f 分鐘，streak=%d，longest=%d",
-            user_id, added_focus_minutes, user.current_streak, user.longest_streak,
-        )
-
-
-def rebuild_user_stats(user_id: str) -> dict:
-    """從過往歷史資料重新計算並寫回使用者的全部生涯統計欄位。
-
-    掃描該使用者所有 ``is_completed=True`` 的番茄鐘，從零重算：
-
-    - ``total_focus_minutes``：所有完成番茄鐘的 ``focus_minutes`` 總和
-    - ``last_completed_date``：最後一筆完成番茄鐘的日期
-    - ``current_streak``：從今天往回數的連續有完成紀錄的天數
-    - ``longest_streak``：歷史連續完成最高紀錄
-
-    Args:
-        user_id (str): 使用者的 user_id（主鍵）。
-
-    Returns:
-        dict: 重新計算後的統計結果，包含：
-            - total_focus_minutes (float)
-            - current_streak (int)
-            - longest_streak (int)
-            - last_completed_date (date | None)
-            - rebuilt_count (int): 掃描的完成番茄鐘數量
-    """
-    from django.db import transaction
-
-    from accounts.models import User
-
-    from .history_utils import compute_stats
-
-    completed_pomodoros = (
-        Pomodoro.objects.filter(user_id=user_id, is_completed=True)
-        .order_by("start_time")
-    )
-
-    total_focus = 0.0
-    completed_dates: list[date] = []
-
-    for p in completed_pomodoros:
-        stats = compute_stats(p.history or [])
-        total_focus += stats["focus_minutes"]
-        if p.start_time:
-            completed_dates.append(p.start_time.astimezone().date())
-
-    # 去除重複日期並排序
-    unique_dates = sorted(set(completed_dates))
-
-    # 計算 longest_streak：掃描所有日期連續段
-    longest = 0
-    current = 0
-    for i, d in enumerate(unique_dates):
-        if i == 0 or (d - unique_dates[i - 1]).days == 1:
-            current += 1
-        else:
-            current = 1
-        longest = max(longest, current)
-
-    # 計算 current_streak：從今天往回，找到連續的段
-    today = date.today()
-    current_streak = 0
-    if unique_dates:
-        last_date = unique_dates[-1]
-        # 若最後一筆離今天超過一天，則 current_streak = 0
-        if (today - last_date).days <= 1:
-            # 從最後一筆向前數連續天
-            current_streak = 1
-            for i in range(len(unique_dates) - 1, 0, -1):
-                if (unique_dates[i] - unique_dates[i - 1]).days == 1:
-                    current_streak += 1
-                else:
-                    break
-
-    last_completed_date = unique_dates[-1] if unique_dates else None
-
-    with transaction.atomic():
-        user = User.objects.select_for_update().get(pk=user_id)
-        user.total_focus_minutes = round(total_focus, 2)
-        user.current_streak = current_streak
-        user.longest_streak = longest
-        user.last_completed_date = last_completed_date
-        user.save(update_fields=[
-            "total_focus_minutes",
-            "current_streak",
-            "longest_streak",
-            "last_completed_date",
-        ])
-
-    result = {
-        "total_focus_minutes": round(total_focus, 2),
-        "current_streak": current_streak,
-        "longest_streak": longest,
-        "last_completed_date": last_completed_date.isoformat() if last_completed_date else None,
-        "rebuilt_count": len(completed_pomodoros),
-    }
-    logger.info("使用者 [%s] 生涯統計重新計算完成：%s", user_id, result)
-    return result

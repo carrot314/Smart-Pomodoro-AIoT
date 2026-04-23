@@ -39,7 +39,9 @@ from accounts.models import User
 
 class UserSerializer(serializers.ModelSerializer):
     # 確保與下方 get_ 方法名稱對應
-    profile_picture: serializers.SerializerMethodField = serializers.SerializerMethodField()
+    profile_picture: serializers.SerializerMethodField = (
+        serializers.SerializerMethodField()
+    )
     profile_picture_id = serializers.PrimaryKeyRelatedField(
         queryset=ImageFile.objects.all(),
         write_only=True,
@@ -117,7 +119,9 @@ class UserSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.URLField(allow_null=True))
     def get_profile_picture(self, obj: User) -> str | None:  # 名稱修正
-        if getattr(obj, "profile_picture", None) and hasattr(obj.profile_picture, "file"):
+        if getattr(obj, "profile_picture", None) and hasattr(
+            obj.profile_picture, "file"
+        ):
             try:
                 return obj.profile_picture.file.url
             except ValueError:  # 防止有資料庫記錄但實體檔案遺失的情況

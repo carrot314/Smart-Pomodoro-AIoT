@@ -1,6 +1,5 @@
 ﻿<!DOCTYPE html>
 <html lang="zh-TW">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -22,7 +21,6 @@
     <link rel="stylesheet" href="./styles/index.css">
     <link rel="stylesheet" href="./styles/history.css">
 </head>
-
 <body>
     <div class="app-wrapper">
         <!-- 左側側邊欄 -->
@@ -34,7 +32,7 @@
                     <p>AIoT Dashboard</p>
                 </div>
             </div>
-
+            
             <a href="settings.html" class="user-profile-link">
                 <div class="user-profile">
                     <div class="avatar avatar-placeholder"><i class="fa-regular fa-user"></i></div>
@@ -44,7 +42,7 @@
                     </div>
                 </div>
             </a>
-
+            
             <nav class="sidebar-nav">
                 <a href="dashboard.html" class="nav-item">
                     <i class="fa-solid fa-border-all"></i>
@@ -71,7 +69,7 @@
                     <span>個人設定</span>
                 </a>
             </nav>
-
+            
             <div class="sidebar-footer">
                 <p>v1.0.0 &copy; 2026 Smart Pomodoro</p>
             </div>
@@ -84,29 +82,29 @@
                 <p>追蹤您的專注歷程與習慣</p>
             </header>
 
-            <div class="history-range-toggle mb-24" aria-label="歷史統計範圍切換">
-                <button class="range-btn" id="history-range-today" data-range="today" type="button">今日</button>
-                <button class="range-btn" id="history-range-week" data-range="week" type="button">本週</button>
-                <button class="range-btn" id="history-range-month" data-range="month" type="button">本月</button>
-            </div>
+        <div class="history-range-toggle mb-24" aria-label="歷史統計範圍切換">
+            <button class="range-btn" id="history-range-today" data-range="today" type="button">今日</button>
+            <button class="range-btn" id="history-range-week" data-range="week" type="button">本週</button>
+            <button class="range-btn" id="history-range-month" data-range="month" type="button">本月</button>
+        </div>
 
             <!-- Top Stats -->
             <section class="history-stats">
                 <div class="card stat-card-simple">
                     <p>總專注時間</p>
-                    <h3 id="history-total-focus">0h 0m</h3>
+                <h3 id="history-total-focus">0h 0m</h3>
                 </div>
                 <div class="card stat-card-simple">
                     <p>完成番茄鐘</p>
-                    <h3 id="history-total-pomodoros">0 個</h3>
+                <h3 id="history-total-pomodoros">0 個</h3>
                 </div>
                 <div class="card stat-card-simple">
                     <p>平均專注時間</p>
-                    <h3 id="history-average-focus">0h/天</h3>
+                <h3 id="history-average-focus">0h/天</h3>
                 </div>
                 <div class="card stat-card-simple">
                     <p>連續天數</p>
-                    <h3 id="history-streak-days"><span class="text-green">0 天</span> 🔥</h3>
+                <h3 id="history-streak-days"><span class="text-green">0 天</span> 🔥</h3>
                 </div>
             </section>
 
@@ -169,5 +167,5 @@
     <script src="./scripts/global.js"></script>
     <script src="./scripts/history.js"></script>
 </body>
-
 </html>
+

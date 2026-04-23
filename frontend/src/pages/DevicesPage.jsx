@@ -46,7 +46,6 @@ export default function DevicesPage() {
   const [isSearching, setIsSearching] = useState(true);
   const [message, setMessage] = useState("");
   const [pairingDeviceIds, setPairingDeviceIds] = useState(new Set());
-
   const socketRef = useRef(null);
   const pairingIdsRef = useRef(new Set());
   const pairedDeviceIdsRef = useRef(new Set());
@@ -57,6 +56,7 @@ export default function DevicesPage() {
       const data = await deviceApi.list();
       setPairedDevices(normalizeList(data));
     } catch {
+      setMessage("");
       setPairedDevices([]);
     }
   }
@@ -65,6 +65,7 @@ export default function DevicesPage() {
     loadDevices();
 
     const timerId = window.setInterval(loadDevices, 3000);
+
     return () => window.clearInterval(timerId);
   }, []);
 
@@ -85,7 +86,7 @@ export default function DevicesPage() {
 
     async function connectPairingSocket() {
       if (!shouldReconnect || socketRef.current) return;
-
+      
       // 嘗試連線時先清空舊的錯誤訊息
       setMessage("");
 
@@ -203,7 +204,7 @@ export default function DevicesPage() {
   return (
     <>
       <PageHeader title="裝置管理" />
-
+      
       {/* 🔮 自定義居中確認視窗 (Dead Center Modal) */}
       {confirmingDevice && (
         <div className="modal-overlay">
@@ -233,7 +234,7 @@ export default function DevicesPage() {
       <div className="section-title">
         <h3>待配對裝置</h3>
         <p>偵測到附近裝置後，請按配對完成連接。</p>
-        <span className={`badge search-status-badge ${isSearching ? "badge-green pulsate" : "badge-gray"}`}>{isSearching ? "搜尋中" : "未連線"}</span>
+        <span className={`badge search-status-badge ${isSearching ? "badge-green" : "badge-gray"}`}>{isSearching ? "搜尋中" : "未連線"}</span>
       </div>
 
       <div className="devices-grid">

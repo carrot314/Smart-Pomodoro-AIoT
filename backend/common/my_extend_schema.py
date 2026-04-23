@@ -16,7 +16,6 @@ def get_details_extend_schema(
     response_serializer: Any,
     view_obj: str,
     key: tuple[str, type],
-    operation_id: str | None = None,
 ) -> Any:
     """產生用於 GET 詳細資料 API 的 extend_schema 裝飾器
 
@@ -27,7 +26,6 @@ def get_details_extend_schema(
         response_serializer (Any): 回應所使用的 DRF Serializer 類別或實例
         view_obj (str): API 文件中顯示的物件名稱（如「賬號」）
         key (tuple[str, type]): 路徑參數 (參數名, 參數型別) 的元組
-        operation_id (str | None): 自定義的 operationId，預設為 None（由 drf-spectacular 自動生成）
 
     Returns:
         Any: drf-spectacular 的 extend_schema 裝飾器
@@ -35,7 +33,6 @@ def get_details_extend_schema(
     param_name, param_type = key
 
     return extend_schema(
-        operation_id=operation_id,
         tags=[view_obj],
         summary=f"獲得特定 {view_obj} 的信息",
         description=f"傳入一個 {view_obj} 的 ID，獲得其公開信息",
@@ -140,7 +137,6 @@ def get_list_extend_schema(
     response_serializer: Any,
     extra_parameters: list[OpenApiParameter] | None = None,
     ordering_fields: list[str] | None = None,
-    operation_id: str | None = None,
 ) -> Any:
     """產生用於 GET 列表 API 的 extend_schema 裝飾器
 
@@ -151,7 +147,6 @@ def get_list_extend_schema(
         response_serializer (Any): 回應所使用的 DRF Serializer 類別或實例
         extra_parameters (list[OpenApiParameter] | None): 額外的查詢參數列表，預設為 None
         ordering_fields (list[str] | None): 支援排序的欄位名稱列表，預設為 None
-        operation_id (str | None): 自定義的 operationId，預設為 None（由 drf-spectacular 自動生成）
 
     Returns:
         Any: drf-spectacular 的 extend_schema 裝飾器
@@ -189,7 +184,6 @@ def get_list_extend_schema(
         )
 
     return extend_schema(
-        operation_id=operation_id,
         tags=[view_obj],
         summary=f"查詢{view_obj}列表",
         description="支持通過傳參進行過濾查詢，並支援分頁與排序",
@@ -201,7 +195,9 @@ def get_list_extend_schema(
                     fields={
                         "count": serializers.IntegerField(),
                         "next": serializers.URLField(required=False, allow_null=True),
-                        "previous": serializers.URLField(required=False, allow_null=True),
+                        "previous": serializers.URLField(
+                            required=False, allow_null=True
+                        ),
                         "results": response_serializer,
                     },
                 ),
