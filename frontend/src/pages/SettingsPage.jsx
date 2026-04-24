@@ -113,6 +113,7 @@ export default function SettingsPage() {
   const handleThemeChange = (newTheme) => {
     setSettings((curr) => ({ ...curr, theme: newTheme }));
     applyTheme(newTheme);
+    localStorage.setItem("appTheme", newTheme); // 立即存檔，防止重整後跳掉
   };
 
   function savePomodoroSettings() {
@@ -212,7 +213,6 @@ export default function SettingsPage() {
           >
             <option value="light">淺色</option>
             <option value="dark">深色</option>
-            <option value="auto">跟隨系統</option>
           </select>
         </div>
       </div>

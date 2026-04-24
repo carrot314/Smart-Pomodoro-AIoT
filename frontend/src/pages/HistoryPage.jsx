@@ -5,8 +5,6 @@ import {
 } from "recharts";
 
 import PageHeader from "../components/PageHeader.jsx";
-import { ConfirmModal } from "../components/ConfirmModal.jsx";
-import { TagEditModal } from "../components/TagEditModal.jsx";
 import { ToastContainer, useToast } from "../components/Toast.jsx";
 import { normalizeList } from "../services/api.js";
 import { pomodoroApi } from "../services/pomodoroApi.js";
@@ -51,82 +49,80 @@ function getRangeBounds(range) {
   return { start, end };
 }
 
+function formatDateParam(date) {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function getRangeParams(range) {
+  const { start, end } = getRangeBounds(range);
+  return {
+    start_time_after: formatDateParam(start),
+    start_time_before: formatDateParam(end),
+  };
+}
+
 const HEATMAP_COLORS = ["#ebedf0", "#c6e48b", "#7bc96f", "#239a3b", "#196127"];
 
 export default function HistoryPage() {
-  const [sessions, setSessions] = useState([]);
   const [allSessions, setAllSessions] = useState([]);
-  const [page, setPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(1);
-  const [isLoading, setIsLoading] = useState(true);
-  const [deleteTarget, setDeleteTarget] = useState(null);
-  const [editTagTarget, setEditTagTarget] = useState(null);
+  const [heatmapSessions, setHeatmapSessions] = useState([]);
   const [range, setRange] = useState("month");
   const { toasts, show: showToast } = useToast();
-
-  const loadCurrentPage = async () => {
-    setIsLoading(true);
-    try {
-      const pageData = await pomodoroApi.list({ page });
-      setSessions(normalizeList(pageData));
-      setTotalPages(pageData?.count ? Math.ceil(pageData.count / 10) : 1);
-    } catch (error) {
-      showToast(error.message || "目前無法取得番茄鐘歷史紀錄。", "error");
-      setSessions([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const loadAllSessions = async () => {
     let all = [];
     let p = 1;
     let hasNext = true;
+    try {
+      while (hasNext) {
+        const res = await pomodoroApi.list({ page: p, ...getRangeParams(range) });
+        all = all.concat(normalizeList(res));
+        hasNext = !!(res && res.next);
+        p++;
+      }
+      setAllSessions(all);
+    } catch (error) {
+      showToast(error.message || "目前無法取得番茄鐘統計資料。", "error");
+      setAllSessions([]);
+    }
+  };
+
+  const loadHeatmapSessions = async () => {
+    const end = new Date();
+    const start = new Date();
+    start.setDate(start.getDate() - (52 * 7 - 1));
+    let all = [];
+    let p = 1;
+    let hasNext = true;
     while (hasNext) {
-      const res = await pomodoroApi.list({ page: p });
+      const res = await pomodoroApi.list({
+        page: p,
+        start_time_after: formatDateParam(start),
+        start_time_before: formatDateParam(end),
+      });
       all = all.concat(normalizeList(res));
       hasNext = !!(res && res.next);
       p++;
     }
-    setAllSessions(all);
+    setHeatmapSessions(all);
   };
-
-  useEffect(() => {
-    loadCurrentPage();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page]);
 
   useEffect(() => {
     loadAllSessions().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [range]);
+
+  useEffect(() => {
+    loadHeatmapSessions().catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const confirmDelete = async () => {
-    const id = deleteTarget;
-    setDeleteTarget(null);
-    try {
-      await pomodoroApi.delete(id);
-      showToast("紀錄已刪除", "success");
-      loadCurrentPage();
-      loadAllSessions().catch(() => {});
-    } catch (e) {
-      showToast("刪除失敗：" + (e.message || "未知錯誤"), "error");
-    }
-  };
-
-  const confirmEditTag = async (newTagValue) => {
-    const { id } = editTagTarget;
-    setEditTagTarget(null);
-    const tagsArray = newTagValue.split(",").map(t => t.trim()).filter(Boolean);
-    try {
-      await pomodoroApi.patch(id, { tags: tagsArray });
-      showToast("標籤已更新", "success");
-      loadCurrentPage();
-      loadAllSessions().catch(() => {});
-    } catch (e) {
-      showToast("編輯失敗：" + (e.message || "未知錯誤"), "error");
-    }
-  };
+  function selectQuickRange(nextRange) {
+    setRange(nextRange);
+  }
 
   const statsByDate = useMemo(() => {
     const map = {};
@@ -167,6 +163,18 @@ export default function HistoryPage() {
     };
   }, [statsByDate, range]);
 
+  const heatmapStatsByDate = useMemo(() => {
+    const map = {};
+    heatmapSessions.forEach(s => {
+      if (!s.start_time) return;
+      const key = new Date(s.start_time).toDateString();
+      if (!map[key]) map[key] = { seconds: 0, count: 0 };
+      map[key].seconds += sessionDurationSeconds(s);
+      map[key].count += 1;
+    });
+    return map;
+  }, [heatmapSessions]);
+
   const heatmapCols = useMemo(() => {
     const WEEKS = 52;
     const cols = [];
@@ -176,7 +184,7 @@ export default function HistoryPage() {
         const target = new Date();
         target.setDate(target.getDate() - ((WEEKS - w - 1) * 7 + (6 - d)));
         const key = target.toDateString();
-        const minutes = Math.floor((statsByDate[key]?.seconds || 0) / 60);
+        const minutes = Math.floor((heatmapStatsByDate[key]?.seconds || 0) / 60);
         let intensity = 0;
         if (minutes > 120) intensity = 4;
         else if (minutes > 60) intensity = 3;
@@ -187,7 +195,7 @@ export default function HistoryPage() {
       cols.push(cells);
     }
     return cols;
-  }, [statsByDate]);
+  }, [heatmapStatsByDate]);
 
   const barData = useMemo(() => {
     const labels = ["00-06", "06-09", "09-12", "12-14", "14-18", "18-21", "21-24"];
@@ -204,7 +212,7 @@ export default function HistoryPage() {
       else if (hour < 21) sums[5] += dur;
       else sums[6] += dur;
     });
-    return labels.map((name, i) => ({ name, 分鐘: sums[i] }));
+    return labels.map((name, i) => ({ name, value: sums[i] }));
   }, [allSessions]);
 
   const radarData = useMemo(() => {
@@ -223,25 +231,6 @@ export default function HistoryPage() {
     <>
       <ToastContainer toasts={toasts} />
 
-      {deleteTarget && (
-        <ConfirmModal
-          title="確認刪除"
-          body="確定要刪除這筆番茄鐘紀錄嗎？此操作無法復原。"
-          confirmLabel="刪除"
-          danger
-          onConfirm={confirmDelete}
-          onCancel={() => setDeleteTarget(null)}
-        />
-      )}
-
-      {editTagTarget && (
-        <TagEditModal
-          currentTags={editTagTarget.tags}
-          onSave={confirmEditTag}
-          onCancel={() => setEditTagTarget(null)}
-        />
-      )}
-
       <PageHeader title="歷史與統計" subtitle="追蹤您的專注歷程與習慣" />
 
       <div className="history-range-toggle mb-24">
@@ -249,7 +238,7 @@ export default function HistoryPage() {
           <button
             key={key}
             className={`range-btn${range === key ? " active" : ""}`}
-            onClick={() => setRange(key)}
+            onClick={() => selectQuickRange(key)}
           >
             {label}
           </button>
@@ -281,7 +270,6 @@ export default function HistoryPage() {
             <h3>年度專注力熱力圖</h3>
             <p>過去 52 週的每日專注分布</p>
           </div>
-          <i className="fa-regular fa-calendar text-gray" />
         </div>
         <div className="heatmap-container">
           {heatmapCols.map((cells, wi) => (
@@ -314,12 +302,33 @@ export default function HistoryPage() {
           </div>
         </div>
         <div className="chart-wrapper pb-4">
-          <ResponsiveContainer width="99%" height="100%">
+          <ResponsiveContainer width="100%" height={300} minWidth={0}>
             <BarChart data={barData} margin={{ top: 4, right: 8, left: -16, bottom: 0 }}>
-              <XAxis dataKey="name" tick={{ fontSize: 12 }} />
-              <YAxis tick={{ fontSize: 12 }} />
-              <Tooltip formatter={(v) => [`${v} 分鐘`, "專注時長"]} />
-              <Bar dataKey="分鐘" fill="#10b981" radius={[4, 4, 0, 0]} />
+              <XAxis 
+                dataKey="name" 
+                tick={{ fontSize: 12, fill: "var(--chart-text)" }} 
+                axisLine={{ stroke: "var(--chart-line)" }}
+                tickLine={{ stroke: "var(--chart-line)" }}
+              />
+              <YAxis 
+                tick={{ fontSize: 12, fill: "var(--chart-text)" }} 
+                axisLine={{ stroke: "var(--chart-line)" }}
+                tickLine={{ stroke: "var(--chart-line)" }}
+              />
+              <Tooltip 
+                contentStyle={{ 
+                  backgroundColor: "var(--tooltip-bg)", 
+                  borderColor: "var(--border-color)", 
+                  borderRadius: "12px",
+                  backdropFilter: "blur(12px)",
+                  boxShadow: "var(--shadow-md)",
+                  border: "1px solid var(--border-color)"
+                }}
+                itemStyle={{ color: "var(--primary-color)", fontWeight: "bold" }}
+                labelStyle={{ color: "var(--text-secondary)", marginBottom: "4px" }}
+                formatter={(v) => [`${v} 分鐘`, "專注時長"]} 
+              />
+              <Bar dataKey="value" fill="#10b981" radius={[4, 4, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -333,10 +342,10 @@ export default function HistoryPage() {
           </div>
         </div>
         <div className="chart-wrapper radar-wrapper">
-          <ResponsiveContainer width="99%" height="100%">
+          <ResponsiveContainer width="100%" height={340} minWidth={0}>
             <RadarChart data={radarData} margin={{ top: 8, right: 32, bottom: 8, left: 32 }}>
-              <PolarGrid gridType="polygon" stroke="rgba(0,0,0,0.06)" />
-              <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12 }} />
+              <PolarGrid gridType="polygon" stroke="var(--chart-line)" />
+              <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12, fill: "var(--chart-text)" }} />
               <Radar
                 dataKey="效率"
                 stroke="#10b981"
@@ -344,63 +353,23 @@ export default function HistoryPage() {
                 fillOpacity={0.2}
                 dot={{ fill: "#10b981", r: 3 }}
               />
-              <Tooltip formatter={(v) => [`${v}`, "效率分"]} />
+              <Tooltip 
+                contentStyle={{ 
+                  backgroundColor: "var(--tooltip-bg)", 
+                  borderColor: "var(--border-color)", 
+                  borderRadius: "12px",
+                  backdropFilter: "blur(12px)",
+                  boxShadow: "var(--shadow-md)"
+                }}
+                itemStyle={{ color: "var(--primary-color)", fontWeight: "bold" }}
+                labelStyle={{ color: "var(--text-secondary)", marginBottom: "4px" }}
+                formatter={(v) => [`${v}`, "效率分"]} 
+              />
             </RadarChart>
           </ResponsiveContainer>
         </div>
       </div>
 
-      <section className="card">
-        <div className="card-header-flex">
-          <div>
-            <h3>Session 紀錄</h3>
-            <p>資料來源：後端 /pomodoros/</p>
-          </div>
-        </div>
-        <div className="react-session-list">
-          {isLoading && <p className="react-empty-state">載入中...</p>}
-          {!isLoading && sessions.length === 0 && (
-            <p className="react-empty-state">目前沒有番茄鐘紀錄</p>
-          )}
-          {sessions.map((session) => (
-            <div className="react-session-item" key={session.id}>
-              <div style={{ flex: 1 }}>
-                <strong>{session.summary || "番茄鐘紀錄"}</strong>
-                <span style={{ marginLeft: "10px", fontSize: "0.9em", color: "#888" }}>
-                  {session.start_time ? new Date(session.start_time).toLocaleString() : `#${session.id}`}
-                </span>
-                <div style={{ fontSize: "0.85em", color: "#666", marginTop: "4px" }}>
-                  標籤：{(session.tags && session.tags.length > 0)
-                    ? session.tags.map(t => typeof t === "object" ? t.name : t).join(", ")
-                    : "無"}
-                </div>
-              </div>
-              <div style={{ display: "flex", gap: "8px", flexShrink: 0 }}>
-                <button
-                  className="btn-secondary"
-                  onClick={() => setEditTagTarget({ id: session.id, tags: session.tags || [] })}
-                >
-                  <i className="fa-solid fa-tag" /> 編輯標籤
-                </button>
-                <button
-                  className="btn-danger-outline"
-                  onClick={() => setDeleteTarget(session.id)}
-                >
-                  <i className="fa-solid fa-trash" /> 刪除
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        {totalPages > 1 && (
-          <div style={{ display: "flex", justifyContent: "center", alignItems: "center", gap: "10px", marginTop: "1.5rem" }}>
-            <button className="btn-secondary" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>上一頁</button>
-            <span style={{ color: "#666" }}>{page} / {totalPages}</span>
-            <button className="btn-secondary" disabled={page >= totalPages} onClick={() => setPage(p => p + 1)}>下一頁</button>
-          </div>
-        )}
-      </section>
     </>
   );
 }

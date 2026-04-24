@@ -265,11 +265,56 @@
 }
 
 @media (max-width: 768px) {
+    .timer-container {
+        margin-bottom: 28px;
+    }
+
+    .timer-circle {
+        width: min(78vw, 300px);
+        height: min(78vw, 300px);
+    }
+
+    .timer-text h1 {
+        font-size: clamp(48px, 16vw, 72px);
+        letter-spacing: 0;
+    }
+
+    .timer-controls {
+        flex-wrap: wrap;
+        gap: 16px;
+        margin-bottom: 36px;
+    }
+
+    .btn-large {
+        width: 100%;
+        justify-content: center;
+        padding: 16px 24px;
+    }
+
+    .settings-cards {
+        max-width: none;
+    }
+
     .device-status-grid {
         grid-template-columns: 1fr;
     }
 
     .device-status-card .setting-layout {
         align-items: flex-start;
+    }
+
+    .stats-row {
+        flex-direction: column;
+        padding: 0;
+    }
+
+    .stat-col {
+        border-right: none;
+        border-bottom: 1px solid var(--border-color);
+        padding: 18px;
+    }
+
+    .stat-col:last-child {
+        border-bottom: none;
     }
 }

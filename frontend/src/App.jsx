@@ -5,7 +5,6 @@ import DashboardPage from "./pages/DashboardPage.jsx";
 import DevicesPage from "./pages/DevicesPage.jsx";
 import HistoryPage from "./pages/HistoryPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
-
 import SessionPage from "./pages/SessionPage.jsx";
 import SettingsPage from "./pages/SettingsPage.jsx";
 

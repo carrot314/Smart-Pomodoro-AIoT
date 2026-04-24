@@ -182,6 +182,29 @@
     .section-title h3 {
         font-size: 18px;
     }
+
+    .devices-grid {
+        gap: 16px;
+    }
+
+    .device-card {
+        padding: 18px;
+    }
+
+    .device-header h4,
+    .device-row {
+        gap: 10px;
+    }
+
+    .device-row {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .device-row .value {
+        max-width: 100%;
+        overflow-wrap: anywhere;
+    }
 }
 
 /* 🖥️ Large Display Optimization */

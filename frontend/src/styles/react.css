@@ -142,20 +142,6 @@
   color: var(--primary-color);
 }
 
-.react-session-list {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.react-session-item {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid var(--border-color);
-  padding-bottom: 12px;
-}
-
 .react-narrow-field {
   max-width: 220px;
   padding-top: 16px;
@@ -360,6 +346,25 @@
 .btn-secondary:hover:not(:disabled) { background: var(--bg-main, #f3f4f6); }
 .btn-secondary:disabled { opacity: 0.45; cursor: not-allowed; }
 
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border: 1px solid var(--primary-color);
+  border-radius: 6px;
+  background: var(--primary-color);
+  color: #fff;
+  font-size: 0.9em;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.btn-primary:hover {
+  filter: brightness(0.95);
+}
+
 .btn-danger-outline {
   display: inline-flex;
   align-items: center;
@@ -545,4 +550,86 @@
   height: 380px;
   display: flex;
   justify-content: center;
+}
+
+/* Responsive refinements for React pages */
+@media (max-width: 900px) {
+  .react-range-tabs,
+  .history-range-toggle,
+  .react-row-actions {
+    flex-wrap: wrap;
+  }
+
+  .chart-wrapper {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+}
+
+@media (max-width: 680px) {
+  .react-device-create-form {
+    grid-template-columns: 1fr;
+  }
+
+  .react-chart-bars {
+    gap: 10px;
+    min-width: 420px;
+    overflow-x: auto;
+  }
+
+  .history-range-toggle {
+    gap: 8px;
+  }
+
+  .range-btn {
+    flex: 1 1 88px;
+    padding: 9px 12px;
+  }
+
+  .stat-card-simple {
+    padding: 18px;
+  }
+
+  .stat-card-simple h3 {
+    font-size: 24px;
+  }
+
+  .heatmap-container {
+    justify-content: flex-start;
+    padding-left: 2px;
+    padding-right: 2px;
+  }
+
+  .chart-wrapper {
+    height: auto;
+    min-height: 300px;
+  }
+
+  .radar-wrapper {
+    min-height: 340px;
+  }
+
+  .modal-overlay {
+    padding: 16px;
+  }
+
+  .custom-modal {
+    width: 100%;
+    padding: 22px;
+    border-radius: 14px;
+  }
+
+  .modal-actions {
+    flex-direction: column;
+  }
+
+  .toast-container {
+    left: 12px;
+    right: 12px;
+    top: 12px;
+  }
+
+  .toast {
+    max-width: none;
+  }
 }

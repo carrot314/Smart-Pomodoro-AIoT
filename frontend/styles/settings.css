@@ -101,6 +101,17 @@
     box-shadow: 0 0 0 3px var(--primary-light);
 }
 
+/* 深色模式下，讓輸入框背景透明，並確保上下調整按鈕（Spin Buttons）外觀一致 */
+.dark-theme .settings-input {
+    background-color: transparent;
+}
+
+/* 確保下拉選單的選項在深色模式下背景也是深色，字體為白色 */
+.dark-theme select.settings-input option {
+    background-color: var(--bg-card);
+    color: var(--text-main);
+}
+
 .settings-btn-save {
     background-color: var(--primary-color);
     color: white;
@@ -199,4 +210,55 @@ input:checked + .toggle-slider:before {
 .action-danger:hover {
     background-color: #fef2f2;
     border-color: #fecaca;
+}
+
+@media (max-width: 760px) {
+    .settings-card {
+        padding: 22px;
+    }
+
+    .settings-profile-row {
+        align-items: flex-start;
+        gap: 16px;
+    }
+
+    .settings-form-row {
+        flex-direction: column;
+        gap: 16px;
+    }
+
+    .react-narrow-field {
+        max-width: none;
+    }
+
+    .settings-toggle-row {
+        align-items: flex-start;
+        gap: 16px;
+    }
+}
+
+@media (max-width: 480px) {
+    .settings-card {
+        padding: 18px;
+    }
+
+    .settings-profile-row {
+        flex-direction: column;
+    }
+
+    .settings-profile-actions,
+    .settings-btn-outline {
+        width: 100%;
+    }
+
+    .settings-btn-outline {
+        display: inline-flex;
+        justify-content: center;
+    }
+
+    .settings-card-title {
+        font-size: 16px;
+        padding-bottom: 18px;
+        margin-bottom: 18px;
+    }
 }
