@@ -56,16 +56,38 @@ export default function DevicesPage() {
       const data = await deviceApi.list();
       setPairedDevices(normalizeList(data));
     } catch {
-      setMessage("");
       setPairedDevices([]);
     }
   }
 
+  // 處理裝置狀態 WebSocket 同步
+  useEffect(() => {
+    if (pairedDevices.length === 0) return undefined;
+
+    const sockets = {};
+    pairedDevices.forEach(async (device) => {
+      try {
+        const ws = await deviceApi.createStatusSocket(device.id);
+        ws.onmessage = (e) => {
+          const data = JSON.parse(e.data);
+          setPairedDevices(current => current.map(d => 
+            d.id === device.id ? { ...d, is_online: data.is_online } : d
+          ));
+        };
+        sockets[device.id] = ws;
+      } catch (err) {
+        console.warn(`Socket failed for ${device.id}`, err);
+      }
+    });
+
+    return () => {
+      Object.values(sockets).forEach(ws => ws.close());
+    };
+  }, [pairedDevices.length]); // 僅在裝置數量變動時重啟監聽
+
   useEffect(() => {
     loadDevices();
-
-    const timerId = window.setInterval(loadDevices, 3000);
-
+    const timerId = window.setInterval(loadDevices, 600000); // 10 分鐘刷新一次
     return () => window.clearInterval(timerId);
   }, []);
 
@@ -84,7 +106,9 @@ export default function DevicesPage() {
       try {
         await deviceApi.setBroadcast("start");
       } catch (error) {
-        console.warn("啟動廣播失敗 (可能已在執行中):", error);
+        if (error?.status !== 400) {
+          console.warn("啟動廣播失敗:", error);
+        }
       }
     }
 

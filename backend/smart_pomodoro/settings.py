@@ -252,14 +252,6 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
 CHANNEL_LAYERS = {
     "default": {
-        # 使用標準的 Redis 頻道層
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            # 指定 Redis 伺服器的位址與 Port
-            # 如果 Redis 與 Django 在同一台機器，通常是 127.0.0.1 或 localhost
-            "hosts": [("127.0.0.1", 6379)],
-            # (選用) 如果您的 Redis 有設定密碼：
-            # "hosts": ["redis://:your_password@127.0.0.1:6379/0"],
-        },
+        "BACKEND": "channels.layers.InMemoryChannelLayer",
     },
 }

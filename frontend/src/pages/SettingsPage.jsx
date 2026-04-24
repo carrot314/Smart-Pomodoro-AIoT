@@ -3,6 +3,7 @@ import PageHeader from "../components/PageHeader.jsx";
 import { ToastContainer, useToast } from "../components/Toast.jsx";
 import { getMediaUrl } from "../services/api.js";
 import { fileApi } from "../services/fileApi.js";
+import { pomodoroApi } from "../services/pomodoroApi.js";
 import { userApi } from "../services/userApi.js";
 import { useAuth } from "../state/AuthContext.jsx";
 import { applyTheme } from "../utils/theme.js";
@@ -25,6 +26,7 @@ export default function SettingsPage() {
     dailyTarget: localStorage.getItem("pomodoroDailyTarget") || "8",
     theme: localStorage.getItem("appTheme") || "light",
   }));
+  const [isRebuilding, setIsRebuilding] = useState(false);
 
   useEffect(() => {
     async function loadProfile() {
@@ -137,6 +139,21 @@ export default function SettingsPage() {
     }
   }
 
+  async function handleRebuildStats() {
+    if (isRebuilding) return;
+    if (!window.confirm("這將會根據您所有的歷史紀錄重新計算專注分鐘與連續天數，是否繼續？")) return;
+
+    setIsRebuilding(true);
+    try {
+      const result = await pomodoroApi.rebuildStats();
+      showToast(`統計數據已更新！共掃描了 ${result.scanned_count} 筆紀錄。`, "success");
+    } catch (error) {
+      showToast(error.message || "統計重算失敗", "error");
+    } finally {
+      setIsRebuilding(false);
+    }
+  }
+
   return (
     <>
       <ToastContainer toasts={toasts} />
@@ -215,6 +232,19 @@ export default function SettingsPage() {
             <option value="dark">深色</option>
           </select>
         </div>
+      </div>
+
+      <div className="card settings-card mb-24">
+        <h3 className="settings-card-title"><i className="fa-solid fa-database" /> 數據管理</h3>
+        <p className="settings-hint mb-16">如果您的連續天數或總時間顯示異常，可以使用此功能嘗試修正。</p>
+        <button 
+          className="settings-btn-action" 
+          type="button" 
+          onClick={handleRebuildStats}
+          disabled={isRebuilding}
+        >
+          {isRebuilding ? "正在重算..." : "重新計算生涯統計"}
+        </button>
       </div>
 
       <div className="card settings-card mb-32">

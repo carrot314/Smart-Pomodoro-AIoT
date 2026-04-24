@@ -68,8 +68,12 @@ const HEATMAP_COLORS = ["#ebedf0", "#c6e48b", "#7bc96f", "#239a3b", "#196127"];
 
 export default function HistoryPage() {
   const [allSessions, setAllSessions] = useState([]);
-  const [heatmapSessions, setHeatmapSessions] = useState([]);
+  const [heatmapData, setHeatmapData] = useState({});
+  const [summaryData, setSummaryData] = useState({ focus_minutes: 0, completed_count: 0 });
+  const [streakData, setStreakData] = useState({ current_streak: 0, total_focus_minutes: 0 });
   const [range, setRange] = useState("month");
+  const [isLoadingStats, setIsLoadingStats] = useState(true);
+  const [isLoadingHeatmap, setIsLoadingHeatmap] = useState(true);
   const { toasts, show: showToast } = useToast();
 
   const loadAllSessions = async () => {
@@ -85,38 +89,68 @@ export default function HistoryPage() {
       }
       setAllSessions(all);
     } catch (error) {
-      showToast(error.message || "目前無法取得番茄鐘統計資料。", "error");
-      setAllSessions([]);
+      showToast(error.message || "無法取得清單資料。", "error");
     }
   };
 
-  const loadHeatmapSessions = async () => {
-    const end = new Date();
-    const start = new Date();
-    start.setDate(start.getDate() - (52 * 7 - 1));
-    let all = [];
-    let p = 1;
-    let hasNext = true;
-    while (hasNext) {
-      const res = await pomodoroApi.list({
-        page: p,
-        start_time_after: formatDateParam(start),
-        start_time_before: formatDateParam(end),
-      });
-      all = all.concat(normalizeList(res));
-      hasNext = !!(res && res.next);
-      p++;
+  const loadStats = async () => {
+    setIsLoadingStats(true);
+    try {
+      const bounds = getRangeBounds(range);
+      const [summary, streak] = await Promise.all([
+        pomodoroApi.getSummary({ 
+          start_date: formatDateParam(bounds.start), 
+          end_date: formatDateParam(bounds.end) 
+        }),
+        pomodoroApi.getStreak()
+      ]);
+      setSummaryData(summary);
+      setStreakData(streak);
+    } catch (error) {
+      console.error("Stats load error:", error);
+    } finally {
+      setIsLoadingStats(false);
     }
-    setHeatmapSessions(all);
+  };
+
+  const loadHeatmapData = async () => {
+    setIsLoadingHeatmap(true);
+    try {
+      const now = new Date();
+      const requests = [];
+      // 抓取最近 13 個月以確保涵蓋 52 週
+      for (let i = 0; i < 13; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+        requests.push(pomodoroApi.getHeatmap({ year: d.getFullYear(), month: d.getMonth() + 1 }));
+      }
+      
+      const results = await Promise.all(requests);
+      const map = {};
+      results.forEach((days, index) => {
+        const d = new Date(now.getFullYear(), now.getMonth() - index, 1);
+        const year = d.getFullYear();
+        const month = d.getMonth() + 1;
+        days.forEach((minutes, dayIdx) => {
+          const dateKey = new Date(year, month - 1, dayIdx + 1).toDateString();
+          map[dateKey] = minutes;
+        });
+      });
+      setHeatmapData(map);
+    } catch (error) {
+      console.error("Heatmap load error:", error);
+    } finally {
+      setIsLoadingHeatmap(false);
+    }
   };
 
   useEffect(() => {
     loadAllSessions().catch(() => {});
+    loadStats().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [range]);
 
   useEffect(() => {
-    loadHeatmapSessions().catch(() => {});
+    loadHeatmapData().catch(() => {});
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -124,56 +158,17 @@ export default function HistoryPage() {
     setRange(nextRange);
   }
 
-  const statsByDate = useMemo(() => {
-    const map = {};
-    allSessions.forEach(s => {
-      if (!s.start_time) return;
-      const key = new Date(s.start_time).toDateString();
-      if (!map[key]) map[key] = { seconds: 0, count: 0 };
-      map[key].seconds += sessionDurationSeconds(s);
-      map[key].count += 1;
-    });
-    return map;
-  }, [allSessions]);
-
   const stats = useMemo(() => {
     const { start, end } = getRangeBounds(range);
-    let totalSeconds = 0;
-    let totalPomodoros = 0;
-    let usedDays = 0;
-    for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-      const key = d.toDateString();
-      const stat = statsByDate[key] || { seconds: 0, count: 0 };
-      if (stat.seconds > 0) usedDays++;
-      totalSeconds += stat.seconds;
-      totalPomodoros += stat.count;
-    }
-    let streak = 0;
-    const check = new Date();
-    check.setHours(0, 0, 0, 0);
-    while (statsByDate[check.toDateString()]?.seconds > 0) {
-      streak++;
-      check.setDate(check.getDate() - 1);
-    }
+    const dayCount = Math.round((end - start) / (1000 * 60 * 60 * 24)) + 1;
+    
     return {
-      focus: formatHM(totalSeconds),
-      pomodoros: totalPomodoros,
-      average: usedDays > 0 ? formatHM(Math.round(totalSeconds / usedDays)) + "/天" : "0h 0m/天",
-      streak,
+      focus: formatHM(summaryData.focus_minutes * 60),
+      pomodoros: summaryData.completed_count,
+      average: dayCount > 0 ? formatHM(Math.round((summaryData.focus_minutes * 60) / dayCount)) + "/天" : "0h 0m/天",
+      streak: streakData.current_streak,
     };
-  }, [statsByDate, range]);
-
-  const heatmapStatsByDate = useMemo(() => {
-    const map = {};
-    heatmapSessions.forEach(s => {
-      if (!s.start_time) return;
-      const key = new Date(s.start_time).toDateString();
-      if (!map[key]) map[key] = { seconds: 0, count: 0 };
-      map[key].seconds += sessionDurationSeconds(s);
-      map[key].count += 1;
-    });
-    return map;
-  }, [heatmapSessions]);
+  }, [summaryData, streakData, range]);
 
   const heatmapCols = useMemo(() => {
     const WEEKS = 52;
@@ -184,18 +179,18 @@ export default function HistoryPage() {
         const target = new Date();
         target.setDate(target.getDate() - ((WEEKS - w - 1) * 7 + (6 - d)));
         const key = target.toDateString();
-        const minutes = Math.floor((heatmapStatsByDate[key]?.seconds || 0) / 60);
+        const minutes = heatmapData[key] || 0;
         let intensity = 0;
         if (minutes > 120) intensity = 4;
         else if (minutes > 60) intensity = 3;
         else if (minutes > 30) intensity = 2;
         else if (minutes > 0) intensity = 1;
-        cells.push({ color: HEATMAP_COLORS[intensity], title: `${target.toLocaleDateString()}: ${minutes}m` });
+        cells.push({ color: HEATMAP_COLORS[intensity], title: `${target.toLocaleDateString()}: ${Math.round(minutes)}m` });
       }
       cols.push(cells);
     }
     return cols;
-  }, [heatmapStatsByDate]);
+  }, [heatmapData]);
 
   const barData = useMemo(() => {
     const labels = ["00-06", "06-09", "09-12", "12-14", "14-18", "18-21", "21-24"];
@@ -213,18 +208,6 @@ export default function HistoryPage() {
       else sums[6] += dur;
     });
     return labels.map((name, i) => ({ name, value: sums[i] }));
-  }, [allSessions]);
-
-  const radarData = useMemo(() => {
-    const dayNames = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];
-    const counts = new Array(7).fill(0);
-    allSessions.forEach(s => {
-      if (!s.start_time) return;
-      const idx = (new Date(s.start_time).getDay() + 6) % 7;
-      counts[idx]++;
-    });
-    const max = Math.max(...counts, 1);
-    return dayNames.map((subject, i) => ({ subject, 效率: Math.round(counts[i] / max * 100) }));
   }, [allSessions]);
 
   return (
@@ -330,42 +313,6 @@ export default function HistoryPage() {
               />
               <Bar dataKey="value" fill="#10b981" radius={[4, 4, 0, 0]} />
             </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      <div className="card mb-24">
-        <div className="card-header-flex">
-          <div>
-            <h3>每週專注力分析</h3>
-            <p>各天效率評分</p>
-          </div>
-        </div>
-        <div className="chart-wrapper radar-wrapper">
-          <ResponsiveContainer width="100%" height={340} minWidth={0}>
-            <RadarChart data={radarData} margin={{ top: 8, right: 32, bottom: 8, left: 32 }}>
-              <PolarGrid gridType="polygon" stroke="var(--chart-line)" />
-              <PolarAngleAxis dataKey="subject" tick={{ fontSize: 12, fill: "var(--chart-text)" }} />
-              <Radar
-                dataKey="效率"
-                stroke="#10b981"
-                fill="#10b981"
-                fillOpacity={0.2}
-                dot={{ fill: "#10b981", r: 3 }}
-              />
-              <Tooltip 
-                contentStyle={{ 
-                  backgroundColor: "var(--tooltip-bg)", 
-                  borderColor: "var(--border-color)", 
-                  borderRadius: "12px",
-                  backdropFilter: "blur(12px)",
-                  boxShadow: "var(--shadow-md)"
-                }}
-                itemStyle={{ color: "var(--primary-color)", fontWeight: "bold" }}
-                labelStyle={{ color: "var(--text-secondary)", marginBottom: "4px" }}
-                formatter={(v) => [`${v}`, "效率分"]} 
-              />
-            </RadarChart>
           </ResponsiveContainer>
         </div>
       </div>

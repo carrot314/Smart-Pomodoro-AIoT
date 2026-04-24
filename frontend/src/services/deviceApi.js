@@ -68,6 +68,16 @@ export const deviceApi = {
    * 切換廣播搜尋 (start/stop)
    */
   async setBroadcast(action) {
+    const isBroadcasting = await this.getBroadcastStatus();
+
+    if (action === 'start' && isBroadcasting) {
+      return { status: '廣播已經在執行中', is_broadcasting: true };
+    }
+
+    if (action === 'stop' && !isBroadcasting) {
+      return { status: '廣播目前沒有在執行', is_broadcasting: false };
+    }
+
     return await apiFetch('/devices/broadcast/', {
       method: 'POST',
       body: JSON.stringify({ action })
