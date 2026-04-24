@@ -108,6 +108,17 @@ class SyncApp(BaseApp):
             "X-Device-Key": key,
         }
 
+        # HACK: urequests.post() 是阻塞式呼叫，會與 WS socket 競爭 lwIP TCP pool
+        # 批量上傳前先主動關閉 WS 連線，釋放 socket 資源，避免 OSError -203
+        ws_app = self.manager.get_app("wsapp")
+        if ws_app and ws_app.is_connected:
+            ws_app.is_connected = False
+            try:
+                await ws_app.ws_client.close()
+            except Exception:
+                pass
+            await asyncio.sleep_ms(200)
+
         success_count = 0
         remaining = []
 

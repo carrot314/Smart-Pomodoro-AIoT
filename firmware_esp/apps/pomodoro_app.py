@@ -286,7 +286,8 @@ class PomodoroApp(BaseApp):
 
         if not network.WLAN(network.STA_IF).isconnected():
             return
-        await asyncio.sleep(1)  # 等待 UI 渲染一下
+        # NOTE: 等待 UI 渲染並讓 WS 連線穩定後再上傳
+        await asyncio.sleep(3)
         await self.flush_queue()
 
     async def on_loop(self) -> None:
@@ -517,6 +518,12 @@ class PomodoroApp(BaseApp):
     async def _upload_record(self) -> None:
         """將已完成的番茄鐘記錄上傳至後端 API。
         失敗則存入本地 JSON 佇列。
+
+        NOTE: urequests.post() 是阻塞式同步呼叫，會佔用 lwIP TCP socket。
+        ESP32 lwIP 最多只能同時開 4~5 個 socket，若 WS socket 仍開著
+        會導致 socket pool 競爭，進而引發 OSError -203（ECONNRESET）。
+        因此必須在發起 HTTP 請求前，先主動關閉 WS 連線，讓 socket 資源
+        空出來。WsApp 有自動重連機制，上傳完成後會在下個心跳週期自動重連。
         """
         import urequests
         from common import get_server_config
@@ -545,6 +552,18 @@ class PomodoroApp(BaseApp):
                 "X-Device-ID": chip_id,
                 "X-Device-Key": key,
             }
+
+            # HACK: 上傳前主動關閉 WS 連線，釋放 lwIP socket 資源
+            # 避免 urequests 阻塞期間 WS 心跳失敗，導致 socket pool 耗盡
+            ws_app = self.manager.get_app("wsapp")
+            if ws_app and ws_app.is_connected:
+                self.log("_upload_record: closing WS temporarily for HTTP upload.")
+                ws_app.is_connected = False
+                try:
+                    await ws_app.ws_client.close()
+                except Exception:
+                    pass
+                await asyncio.sleep_ms(200)  # 讓 close frame 發出去
 
             self.log(f"Uploading record to {url}")
             resp = urequests.post(
