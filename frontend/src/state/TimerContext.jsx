@@ -15,9 +15,29 @@ export function TimerProvider({ children }) {
   const [isRunning, setIsRunning] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [isWorkMode, setIsWorkMode] = useState(true);
-  const [timeLeft, setTimeLeft] = useState(0);
+  const [timeLeft, setTimeLeft] = useState(1500); // 預設 25:00
+  const [settings, setSettings] = useState({ learning_t: 25, short_rest_t: 5 });
   const { show: showToast } = useToast();
   const socketRef = useRef(null);
+
+  // 1. 從本地讀取設定並初始化時間
+  const loadSettings = useCallback(() => {
+    const learning_t = Number(localStorage.getItem("pomodoroWorkMinutes") || 25);
+    const short_rest_t = Number(localStorage.getItem("pomodoroShortBreakMinutes") || 5);
+    
+    const s = {
+      learning_t,
+      short_rest_t
+    };
+    setSettings(s);
+    
+    // 只有在完全沒有運行且沒有暫停時，才初始化 timeLeft
+    setTimeLeft((prev) => (isRunning || isPaused) ? prev : (isWorkMode ? s.learning_t : s.short_rest_t) * 60);
+  }, [isRunning, isPaused, isWorkMode]);
+
+  useEffect(() => {
+    loadSettings();
+  }, [loadSettings]);
 
   const connect = useCallback(async () => {
     if (socketRef.current) return;
@@ -34,11 +54,19 @@ export function TimerProvider({ children }) {
         try {
           const data = JSON.parse(e.data);
           if (data.type === "status") {
-            const { state, time_left, context } = data.status || {};
-            const running = state === "WORK" || state === "REST";
+            const { state, time_left, sub_state } = data.status || {};
+            
+            // 狀態對齊：WORK 與 REST 都代表正在計時
+            const running = (state === "WORK" || state === "REST");
+            const paused = (state === "PAUSE");
+            
             setIsRunning(running);
-            setIsPaused(state === "PAUSE");
-            setIsWorkMode(state === "WORK" || (state === "PAUSE" && context?.mode === "WORK") || state === "IDLE");
+            setIsPaused(paused);
+            
+            // 判斷目前是專注還是休息 (優先看 state，再看 sub_state)
+            const isWork = (state === "WORK" || sub_state === "WORK");
+            setIsWorkMode(isWork);
+            
             setTimeLeft(normalizeSeconds(time_left, 0));
 
             if (data.ai_event) {
@@ -93,6 +121,8 @@ export function TimerProvider({ children }) {
       isWorkMode,
       timeLeft,
       setTimeLeft,
+      settings,
+      loadSettings,
       sendAction
     }}>
       {children}

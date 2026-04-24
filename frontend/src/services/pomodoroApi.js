@@ -98,4 +98,15 @@ export const pomodoroApi = {
       method: "POST",
     });
   },
+  
+  async getSettings() {
+    return await apiFetch("/pomodoros/settings/");
+  },
+
+  async updateSettings(payload) {
+    return await apiFetch("/pomodoros/settings/", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    });
+  },
 };

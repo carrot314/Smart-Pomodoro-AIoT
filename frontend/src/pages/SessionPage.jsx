@@ -44,11 +44,12 @@ export default function SessionPage() {
     isWorkMode, 
     timeLeft, 
     setTimeLeft, 
+    settings,
     sendAction 
   } = useTimer();
 
-  const workMinutes = useMemo(() => readMinutes("pomodoroWorkMinutes", 25), []);
-  const breakMinutes = useMemo(() => readMinutes("pomodoroShortBreakMinutes", 5), []);
+  const workMinutes = settings.learning_t;
+  const breakMinutes = settings.short_rest_t;
   
   const camera = useMemo(() => devices.find((device) => device.device_type === "camera"), [devices]);
   const pomodoro = useMemo(() => devices.find((device) => device.device_type === "pomodoro"), [devices]);

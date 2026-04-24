@@ -6,10 +6,12 @@ import { fileApi } from "../services/fileApi.js";
 import { pomodoroApi } from "../services/pomodoroApi.js";
 import { userApi } from "../services/userApi.js";
 import { useAuth } from "../state/AuthContext.jsx";
+import { useTimer } from "../state/TimerContext.jsx";
 import { applyTheme } from "../utils/theme.js";
 
 export default function SettingsPage() {
   const { user, setUser, logout } = useAuth();
+  const { loadSettings } = useTimer();
   const [profile, setProfile] = useState(() => ({
     username: user?.username || "",
     email: user?.email || "",
@@ -125,6 +127,9 @@ export default function SettingsPage() {
     localStorage.setItem("pomodoroDailyTarget", settings.dailyTarget);
     localStorage.setItem("appTheme", settings.theme);
     localStorage.setItem("pomodoroSettingsUpdatedAt", Date.now().toString());
+    
+    // 同步到全域計時器設定
+    loadSettings();
     showToast("番茄鐘設定已儲存", "success");
   }
 

@@ -192,22 +192,53 @@ export default function HistoryPage() {
   }, [heatmapData]);
 
   const barData = useMemo(() => {
-    const labels = ["00-06", "06-09", "09-12", "12-14", "14-18", "18-21", "21-24"];
-    const sums = new Array(7).fill(0);
+    const { start, end } = getRangeBounds(range);
+
+    if (range === "today") {
+      const labels = ["00-06", "06-09", "09-12", "12-14", "14-18", "18-21", "21-24"];
+      const sums = new Array(7).fill(0);
+      allSessions.forEach(s => {
+        if (!s.start_time) return;
+        const hour = new Date(s.start_time).getHours();
+        const dur = Math.round(sessionDurationSeconds(s) / 60);
+        if (hour < 6) sums[0] += dur;
+        else if (hour < 9) sums[1] += dur;
+        else if (hour < 12) sums[2] += dur;
+        else if (hour < 14) sums[3] += dur;
+        else if (hour < 18) sums[4] += dur;
+        else if (hour < 21) sums[5] += dur;
+        else sums[6] += dur;
+      });
+      return labels.map((name, i) => ({ name, value: sums[i] }));
+    }
+
+    if (range === "week") {
+      const labels = ["週一", "週二", "週三", "週四", "週五", "週六", "週日"];
+      const sums = new Array(7).fill(0);
+      allSessions.forEach(s => {
+        if (!s.start_time) return;
+        const d = new Date(s.start_time);
+        let dayIdx = d.getDay() - 1; // 0=Mon, 6=Sun
+        if (dayIdx < 0) dayIdx = 6;
+        const dur = Math.round(sessionDurationSeconds(s) / 60);
+        if (dayIdx >= 0 && dayIdx < 7) sums[dayIdx] += dur;
+      });
+      return labels.map((name, i) => ({ name, value: sums[i] }));
+    }
+
+    // Month view
+    const daysInMonth = end.getDate();
+    const labels = Array.from({ length: daysInMonth }, (_, i) => String(i + 1));
+    const sums = new Array(daysInMonth).fill(0);
     allSessions.forEach(s => {
       if (!s.start_time) return;
-      const hour = new Date(s.start_time).getHours();
+      const d = new Date(s.start_time);
+      const dayIdx = d.getDate() - 1;
       const dur = Math.round(sessionDurationSeconds(s) / 60);
-      if (hour < 6) sums[0] += dur;
-      else if (hour < 9) sums[1] += dur;
-      else if (hour < 12) sums[2] += dur;
-      else if (hour < 14) sums[3] += dur;
-      else if (hour < 18) sums[4] += dur;
-      else if (hour < 21) sums[5] += dur;
-      else sums[6] += dur;
+      if (dayIdx >= 0 && dayIdx < daysInMonth) sums[dayIdx] += dur;
     });
-    return labels.map((name, i) => ({ name, value: sums[i] }));
-  }, [allSessions]);
+    return labels.map((name, i) => ({ name: `${name}日`, value: sums[i] }));
+  }, [allSessions, range]);
 
   return (
     <>
