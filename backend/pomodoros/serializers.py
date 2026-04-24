@@ -10,7 +10,7 @@ from django.db.models.manager import Manager
 from rest_framework import serializers
 
 from .history_utils import clean_history, compute_stats, reverse_clean_history
-from .models import Pomodoro, Tag
+from .models import Pomodoro, Tag, TagCooccurrence
 
 
 class TagSerializer(serializers.ModelSerializer):
@@ -19,6 +19,71 @@ class TagSerializer(serializers.ModelSerializer):
     class Meta:
         model = Tag
         fields = ["id", "name"]
+
+
+class TagCooccurrenceItemSerializer(serializers.Serializer):
+    """單筆標籤共現資訊序列化器
+
+    用於 TagStatsSerializer 的 top_cooccurrences 欄位，
+    描述與目標標籤共同出現的另一個標籤及其共現次數。
+    """
+
+    tag_id = serializers.IntegerField(help_text="共現標籤的 ID")
+    tag_name = serializers.CharField(help_text="共現標籤的名稱")
+    count = serializers.IntegerField(help_text="共現次數")
+
+
+class TagStatsSerializer(serializers.ModelSerializer):
+    """標籤統計序列化器
+
+    在 TagSerializer 基礎上附加：
+    - occurrence_count: 此標籤出現在多少個番茄鐘中
+    - top_cooccurrences: 與此標籤共現次數最多的前 10 個標籤
+
+    為避免 N+1 查詢，View 層須預先將共現資料以 dict 形式
+    注入 serializer context 的 ``cooccurrence_map`` 鍵中。
+
+    context 格式::
+
+        {
+            "cooccurrence_map": {
+                tag_id: [
+                    {"tag_id": int, "tag_name": str, "count": int},
+                    ...  # 最多 10 筆，已依 count 降冪排序
+                ]
+            }
+        }
+    """
+
+    occurrence_count = serializers.IntegerField(
+        read_only=True,
+        help_text="此標籤出現在多少個番茄鐘中（含未完成）",
+    )
+    completed_count = serializers.IntegerField(
+        read_only=True,
+        help_text="此標籤出現在多少個已完成（is_completed=True）的番茄鐘中",
+    )
+    top_cooccurrences = serializers.SerializerMethodField(
+        help_text="共現次數最多的前 10 個標籤",
+    )
+
+    class Meta:
+        model = Tag
+        fields = ["id", "name", "occurrence_count", "completed_count", "top_cooccurrences"]
+
+    def get_top_cooccurrences(self, obj: Tag) -> list[dict[str, Any]]:
+        """從 context 的 cooccurrence_map 中取出此標籤的前 10 共現資料。
+
+        Args:
+            obj (Tag): 當前標籤實例。
+
+        Returns:
+            list[dict[str, Any]]: 共現標籤資訊列表，最多 10 筆。
+        """
+        cooccurrence_map: dict[int, list[dict[str, Any]]] = self.context.get(
+            "cooccurrence_map", {}
+        )
+        return cooccurrence_map.get(obj.pk, [])  # type: ignore[return-value]
 
 
 class PomodoroHistorySerializer(serializers.Serializer):
@@ -282,6 +347,9 @@ class PomodoroCreateSerializer(serializers.ModelSerializer):
 def _process_tags(instance: Pomodoro, tag_names: list[str]) -> None:
     """處理標籤名稱列表，自動建立不存在的標籤並關聯至番茄鐘。
 
+    關聯完成後會自動更新 TagCooccurrence 共現計數表，
+    記錄這批標籤兩兩之間的共現關係。
+
     Args:
         instance (Pomodoro): 番茄鐘模型實例。
         tag_names (list[str]): 標籤名稱列表。
@@ -293,3 +361,7 @@ def _process_tags(instance: Pomodoro, tag_names: list[str]) -> None:
             tag, _ = Tag.objects.get_or_create(name=name)
             tag_objects.append(tag)
     instance.tags.set(tag_objects)
+
+    # 若有兩個以上標籤，自動更新共現計數
+    if len(tag_objects) >= 2:
+        TagCooccurrence.record_cooccurrence(tag_objects)

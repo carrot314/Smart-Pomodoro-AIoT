@@ -14,6 +14,7 @@ from pomodoros.serializers import (
     PomodoroListSerializer,
     PomodoroSerializer,
     TagSerializer,
+    TagStatsSerializer,
 )
 
 # ──────────────────────────────────────────────
@@ -586,7 +587,22 @@ class TagSchema:
         list=extend_schema(
             tags=[VIEW_OBJ],
             summary=f"查詢{VIEW_OBJ}列表",
-            description="取得所有已建立的標籤名稱與 ID。",
+            description=(
+                "取得所有已建立的標籤名稱與 ID。\n\n"
+                "支援透過 `name` 參數進行模糊遍尋（不區分大小寫）。"
+            ),
+            parameters=[
+                OpenApiParameter(
+                    name="name",
+                    type=str,
+                    location=OpenApiParameter.QUERY,
+                    description=(
+                        "依標籤名稱模糊遍尋（不區分大小寫），"
+                        "例如 `?name=python` 將匹配所有包含 python 的標籤"
+                    ),
+                    required=False,
+                ),
+            ],
             responses={status.HTTP_200_OK: TagSerializer(many=True)},
         ),
         retrieve=extend_schema(
@@ -619,6 +635,25 @@ class TagSchema:
             description="刪除標籤。注意：這不會刪除已關聯該標籤的番茄鐘紀錄，但會解除關聯。",
             responses={status.HTTP_204_NO_CONTENT: None},
         ),
+    )
+
+    stats_schema = extend_schema(
+        tags=[VIEW_OBJ],
+        summary="取得標籤統計資料（出現次數與共現排名）",
+        description=(
+            "回傳所有標籤的統計資料。\n\n"
+            "每筆資料包含：\n"
+            "- `id`, `name`: 標籤基本資訊\n"
+            "- `occurrence_count`: 此標籤出現在多少個番茄鐘中（含未完成）\n"
+            "- `completed_count`: 此標籤出現在多少個**已完成**（`is_completed=True`）的番茄鐘中\n"
+            "- `top_cooccurrences`: 與此標籤同時出現次數最多的前 10 個標籤（陣列）\n"
+        ),
+        responses={
+            status.HTTP_200_OK: OpenApiResponse(
+                response=TagStatsSerializer(many=True),
+                description="標籤統計資料列表",
+            )
+        },
     )
 
 

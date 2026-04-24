@@ -1,13 +1,47 @@
 import logging
+import time
 from datetime import date
 from typing import Any
 
 from asgiref.sync import sync_to_async
+from django.db import OperationalError
 
 from .models import Pomodoro
 from .serializers import PomodoroCreateSerializer, PomodoroSerializer
 
 logger = logging.getLogger(__name__)
+
+
+def _retry_on_db_locked(func, *args, max_retries: int = 3, base_delay: float = 0.5, **kwargs):
+    """在 SQLite database is locked 時自動重試的輔助函式。
+
+    SQLite 在 ASGI 多執行緒環境下容易發生鎖競爭，
+    設定了 timeout=30 後通常已經足夠，此函式作為額外保障。
+
+    Args:
+        func: 要執行的函式。
+        *args: 傳給 func 的位置參數。
+        max_retries (int): 最大重試次數，預設 3 次。
+        base_delay (float): 首次重試前等待秒數，每次倍増。
+        **kwargs: 傳給 func 的命名參數。
+
+    Returns:
+        func 的回傳値。
+
+    Raises:
+        OperationalError: 若重試超達 max_retries 次後仍失敗，則拋出最後一次的異常。
+    """
+    for attempt in range(max_retries + 1):
+        try:
+            return func(*args, **kwargs)
+        except OperationalError as exc:
+            if "database is locked" not in str(exc) or attempt == max_retries:
+                raise
+            delay = base_delay * (2 ** attempt)
+            logger.warning(
+                "SQLite 被鎖定，第 %d 次重試，等待 %.1f 秒…", attempt + 1, delay
+            )
+            time.sleep(delay)
 
 # ── Async 操作橋樑（供 WebSocket Consumer 使用）──────────────────────
 
@@ -276,18 +310,23 @@ def rebuild_user_stats(user_id: str) -> dict:
 
     last_completed_date = unique_dates[-1] if unique_dates else None
 
-    with transaction.atomic():
-        user = User.objects.select_for_update().get(pk=user_id)
-        user.total_focus_minutes = round(total_focus, 2)
-        user.current_streak = current_streak
-        user.longest_streak = longest
-        user.last_completed_date = last_completed_date
-        user.save(update_fields=[
-            "total_focus_minutes",
-            "current_streak",
-            "longest_streak",
-            "last_completed_date",
-        ])
+    def _write_to_db() -> None:
+        with transaction.atomic():
+            user = User.objects.select_for_update().get(pk=user_id)
+            user.total_focus_minutes = round(total_focus, 2)
+            user.current_streak = current_streak
+            user.longest_streak = longest
+            user.last_completed_date = last_completed_date
+            user.save(update_fields=[
+                "total_focus_minutes",
+                "current_streak",
+                "longest_streak",
+                "last_completed_date",
+            ])
+
+    # NOTE: SQLite 在 ASGI 多執行緒下容易發生 database is locked，
+    # 搭配 settings.py 的 timeout=30 後仍保留此 retry 作為額外保障
+    _retry_on_db_locked(_write_to_db)
 
     result = {
         "total_focus_minutes": round(total_focus, 2),

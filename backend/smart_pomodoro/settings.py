@@ -122,6 +122,12 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",  # SQLite 實體檔案路徑
+        # HACK: SQLite 在 ASGI 多執行緒環境下容易出現 "database is locked"。
+        # timeout 讓連線在鎖競爭時最多等待 30 秒，而非立刻拋出 OperationalError。
+        # 正式環境建議改用 PostgreSQL 以獲得真正的行鎖（Row Lock）支援。
+        "OPTIONS": {
+            "timeout": 30,
+        },
     }
 }
 
@@ -221,7 +227,7 @@ REST_KNOX = {"TOKEN_TTL": timedelta(days=7), "AUTO_REFRESH": True}
 # drf-spectacular 的進階設定：API 文件在 Swagger 畫面上所呈現的標題名稱
 SPECTACULAR_SETTINGS = {
     "TITLE": "Smart Pomodoro API",
-    "VERSION": "0.1.0",  # 版本號
+    "VERSION": "0.9.0",  # 版本號
     "SERVE_INCLUDE_SCHEMA": False,  # 提供 schema JSON
     "GENERATE_EXAMPLES": True,  # 自動生成範例
     "SORT_OPERATIONS": True,  # API 文件排序
@@ -232,7 +238,8 @@ SPECTACULAR_SETTINGS = {
 if DEBUG:
     # 偵錯模式：允許攜帶憑證 (Credentials) 並允許來自本地端的所有請求
     CORS_ALLOW_CREDENTIALS = True
-    CORS_ALLOWED_ORIGIN_REGEXES = [r"^http://localhost:\d+$"]
+    CORS_ALLOW_ALL_ORIGINS = True
+    # CORS_ALLOWED_ORIGIN_REGEXES = [r"^http://localhost:\d+$"]
 else:
     # 正式環境：關閉允許所有來源，改由讀取環境變數配置白名單陣列
     CORS_ALLOW_ALL_ORIGINS = False
@@ -242,3 +249,17 @@ else:
 # Default primary key field type
 # 全域預設的自動主鍵 (Auto-increment Primary Key) 型態配置為 BigAutoField (64位元整數)
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
+
+CHANNEL_LAYERS = {
+    "default": {
+        # 使用標準的 Redis 頻道層
+        "BACKEND": "channels_redis.core.RedisChannelLayer",
+        "CONFIG": {
+            # 指定 Redis 伺服器的位址與 Port
+            # 如果 Redis 與 Django 在同一台機器，通常是 127.0.0.1 或 localhost
+            "hosts": [("127.0.0.1", 6379)],
+            # (選用) 如果您的 Redis 有設定密碼：
+            # "hosts": ["redis://:your_password@127.0.0.1:6379/0"],
+        },
+    },
+}

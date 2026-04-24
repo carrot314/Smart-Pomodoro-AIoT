@@ -45,10 +45,12 @@
 4.  **`update_object_extend_schema`**:
     *   **用途**: 用於 PUT/PATCH 更新接口。
 5.  **`delete_object_extend_schema`**:
-    *   **用途**: 用於刪除/註銷接口。
-    *   **特性**: 預設軟刪除描述，定義權限校驗失敗的 403 回應。
-6.  **`check_is_active_extend_schema`**:
-    *   **用途**: 用於檢查資源可用性（如檢查用戶名是否已被佔用）。
+    *   **用途**: 用於單一物件的刪除/註銷接口（支持軟刪除描述）。
+6.  **`delete_list_extend_schema`**:
+    *   **用途**: 用於批次刪除接口。
+    *   **特性**: 定義權限校驗與批次操作的響應範例。
+7.  **`check_is_active_extend_schema`**:
+    *   **用途**: 用於檢查資源可用性或啟用狀態（如檢查特定 ID 是否處於活躍狀態）。
 
 ---
 
@@ -129,5 +131,5 @@ class MyAPIView(APIView):
 
 ## 4. 注意事項
 
-*   **無遷移需求**: 本應用不含任何數據模型，無需執行 `makemigrations` 或 `migrate`。
+*   **無遷移需求**: 本應用不含任何數據模型，`models.py` 為空，無需執行 `makemigrations` 或 `migrate`。
 *   **Schema 類型**: 使用 `get_details_extend_schema` 等裝飾器時，請確保 `key` 參數的類型（如 `str` 或 `int`）與路由配置一致。

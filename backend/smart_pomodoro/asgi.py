@@ -1,39 +1,36 @@
-"""
-ASGI config for smart_pomodoro project.
-"""
 import os
 
-import devices.routing
-import pomodoros.routing
 from channels.auth import AuthMiddlewareStack
 from channels.routing import ProtocolTypeRouter, URLRouter
 from django.core.asgi import get_asgi_application
 
+# 導入路由
+import devices.routing
+import pomodoros.routing
+
+from .middleware import KnoxTokenAuthMiddleware
+
 os.environ.setdefault("DJANGO_SETTINGS_MODULE", "smart_pomodoro.settings")
 
-# 1. 必須先載入 Django 核心 (順序絕不能變)
+# 1. 確保 Django 核心先行載入
 django_asgi_app = get_asgi_application()
 
+# 2. 合併所有的 WebSocket 路由
+combined_urlpatterns = (
+    devices.routing.websocket_urlpatterns + 
+    pomodoros.routing.websocket_urlpatterns
+)
 
-# import accounts.routing  <-- 如果未來有 accounts app 的 ws 路由
-
-def get_application():
-    """取得 ASGI 應用程式並加入追蹤日誌"""
-    inner_app = ProtocolTypeRouter({
+application = ProtocolTypeRouter(
+    {
+        # 處理標準 HTTP
         "http": django_asgi_app,
-        "websocket": AuthMiddlewareStack(
-            URLRouter(
-                devices.routing.websocket_urlpatterns 
-                + pomodoros.routing.websocket_urlpatterns
+        
+        # 處理 WebSocket
+        "websocket": AuthMiddlewareStack(         # 先用標準的 Session/Cookie 認證 (如果有的話)
+            KnoxTokenAuthMiddleware(              # 如果 Session 認證沒過，再嘗試從 URL 檢查 Knox Token
+                URLRouter(combined_urlpatterns)
             )
         ),
-    })
-
-    async def logged_app(scope, receive, send):
-        if scope["type"] == "websocket":
-            print(f"📡 [WS-DEBUG] 收到連線請求路徑: {scope['path']}")
-        return await inner_app(scope, receive, send)
-
-    return logged_app
-
-application = get_application()
+    }
+)

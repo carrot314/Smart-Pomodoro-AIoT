@@ -25,6 +25,11 @@ class EndReason(models.TextChoices):
 
 # Create your models here.
 class Tag(models.Model):
+    """番茄鐘標籤
+
+    用於對番茄鐘任務進行分類與標記，每個標籤名稱唯一。
+    """
+
     name = models.CharField(max_length=255, unique=True)
 
     class Meta:
@@ -32,8 +37,83 @@ class Tag(models.Model):
         verbose_name_plural = "標籤"
         ordering = ["name"]
 
-    def __str__(self):
+    def __str__(self) -> str:
         return self.name
+
+
+class TagCooccurrence(models.Model):
+    """標籤共現關聯表
+
+    記錄兩個標籤同時出現在同一個番茄鐘任務的次數，
+    用於分析標籤之間的關聯性與使用模式。
+
+    為了避免 (A, B) 與 (B, A) 重複計算，
+    設計上強制 tag_a.id < tag_b.id，即 id 較小的標籤存入 tag_a。
+    """
+
+    tag_a = models.ForeignKey(
+        Tag,
+        on_delete=models.CASCADE,
+        related_name="cooccurrence_as_a",
+        help_text="共現標籤組合中 id 較小的標籤",
+    )
+    tag_b = models.ForeignKey(
+        Tag,
+        on_delete=models.CASCADE,
+        related_name="cooccurrence_as_b",
+        help_text="共現標籤組合中 id 較大的標籤",
+    )
+    count = models.PositiveIntegerField(default=0, help_text="兩個標籤同時出現的次數")
+
+    class Meta:
+        verbose_name = "標籤共現"
+        verbose_name_plural = "標籤共現"
+        # 確保每一對標籤組合只有一筆記錄
+        unique_together = [("tag_a", "tag_b")]
+        ordering = ["-count"]
+
+    def __str__(self) -> str:
+        return f"{self.tag_a.name} ↔ {self.tag_b.name} ({self.count})"
+
+    @classmethod
+    def record_cooccurrence(cls, tags: list["Tag"]) -> None:
+        """記錄一組標籤的共現關係
+
+        為傳入的標籤列表中，所有不重複的兩兩組合更新共現計數。
+        會自動確保 tag_a.id < tag_b.id 的順序約束。
+
+        Args:
+            tags (list[Tag]): 同時出現在同一個番茄鐘中的標籤列表
+        """
+        from itertools import combinations
+
+        for tag_x, tag_y in combinations(tags, 2):
+            # 強制 pk 較小的存入 tag_a，確保唯一性（pk 即 id，Django 保證存在）
+            tag_a, tag_b = (tag_x, tag_y) if tag_x.pk < tag_y.pk else (tag_y, tag_x)
+            obj, created = cls.objects.get_or_create(
+                tag_a=tag_a,
+                tag_b=tag_b,
+                defaults={"count": 0},
+            )
+            if not created:
+                cls.objects.filter(pk=obj.pk).update(count=models.F("count") + 1)
+            else:
+                obj.count = 1
+                obj.save(update_fields=["count"])
+
+    @classmethod
+    def get_related_tags(cls, tag: "Tag") -> models.QuerySet:
+        """查詢與指定標籤共現過的所有標籤，依共現次數降冪排列
+
+        Args:
+            tag (Tag): 要查詢的目標標籤
+
+        Returns:
+            models.QuerySet: 包含相關 TagCooccurrence 記錄的 QuerySet
+        """
+        return cls.objects.filter(
+            models.Q(tag_a=tag) | models.Q(tag_b=tag)
+        ).select_related("tag_a", "tag_b").order_by("-count")
 
 
 class Pomodoro(models.Model):

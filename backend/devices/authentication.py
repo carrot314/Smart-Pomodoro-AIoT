@@ -51,6 +51,7 @@ class DeviceKeyAuthentication(BaseAuthentication):
         Raises:
             AuthenticationFailed: 若 ID/Key 不匹配或設備未啟用。
         """
+        # print(dict(request.data))
         device_id = request.headers.get(self.DEVICE_ID_HEADER)
         device_key = request.headers.get(self.DEVICE_KEY_HEADER)
 
