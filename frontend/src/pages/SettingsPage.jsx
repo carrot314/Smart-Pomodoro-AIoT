@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
+import { ToastContainer, useToast } from "../components/Toast.jsx";
 import { fileApi } from "../services/fileApi.js";
 import { userApi } from "../services/userApi.js";
 import { useAuth } from "../state/AuthContext.jsx";
@@ -13,7 +14,7 @@ export default function SettingsPage() {
   }));
   const [isProfileLoading, setIsProfileLoading] = useState(Boolean(user?.user_id));
   const [avatarFile, setAvatarFile] = useState(null);
-  const [message, setMessage] = useState("");
+  const { toasts, show: showToast } = useToast();
   const [settings, setSettings] = useState(() => ({
     focus: localStorage.getItem("pomodoroWorkMinutes") || "25",
     shortBreak: localStorage.getItem("pomodoroShortBreakMinutes") || "5",
@@ -39,7 +40,7 @@ export default function SettingsPage() {
           avatar: data.profile_picture || "",
         });
       } catch (error) {
-        setMessage(error.message || "個人資料載入失敗");
+        showToast(error.message || "個人資料載入失敗", "error");
       } finally {
         setIsProfileLoading(false);
       }
@@ -72,9 +73,9 @@ export default function SettingsPage() {
       const updated = await userApi.update(user.user_id, payload);
       setUser(updated);
       localStorage.setItem("smartPomodoroUser", JSON.stringify(updated));
-      setMessage("個人資料已更新");
+      showToast("個人資料已更新", "success");
     } catch (error) {
-      setMessage(error.message || "儲存失敗");
+      showToast(error.message || "儲存失敗", "error");
     }
   }
 
@@ -85,7 +86,7 @@ export default function SettingsPage() {
     localStorage.setItem("pomodoroDailyTarget", settings.dailyTarget);
     localStorage.setItem("appTheme", settings.theme);
     localStorage.setItem("pomodoroSettingsUpdatedAt", Date.now().toString());
-    setMessage("番茄鐘設定已儲存");
+    showToast("番茄鐘設定已儲存", "success");
   }
 
   async function deleteAccount() {
@@ -95,14 +96,14 @@ export default function SettingsPage() {
       await logout();
       window.location.href = "/login";
     } catch (error) {
-      setMessage(error.message || "刪除帳號失敗");
+      showToast(error.message || "刪除帳號失敗", "error");
     }
   }
 
   return (
     <>
+      <ToastContainer toasts={toasts} />
       <PageHeader title="個人設定" subtitle="管理您的帳號與偏好設定" />
-      {message && <p className="react-inline-message">{message}</p>}
 
       <div className="card settings-card mb-24">
         <h3 className="settings-card-title"><i className="fa-regular fa-user" /> 個人資料</h3>
