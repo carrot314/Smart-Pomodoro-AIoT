@@ -2,6 +2,7 @@
 import asyncio
 import json
 import socket
+import time
 from typing import Any
 
 from channels.generic.websocket import (
@@ -100,11 +101,12 @@ class DevicePairingConsumer(AsyncWebsocketConsumer):
 class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
     """設備狀態 WebSocket 消費者
 
-    負責處理來自 ESP32 裝置的 WebSocket 連線，僅維護心跳機制。
-    番茄鐘管理與 AI 分析結果的業務邏輯已移交至 pomodoros 模組處理。
+    負責處理來自 ESP32 裝置的 WebSocket 連線，維護心跳機制與 AI 事件轉發。
+    番茄鐘管理的業務邏輯已移交至 pomodoros 模組處理，本 Consumer 僅負責
+    將 AI 偵測事件精簡轉譯後推送至硬體設備。
 
     內建心跳看門狗 (Heartbeat Watchdog) 機制：
-    背景任務定期檢查設備的 last_seen 時間，若超過 HEARTBEAT_TIMEOUT_SECONDS
+    背景任務定期檢查設備的 last_seen 時間戳，若超過 HEARTBEAT_TIMEOUT_SECONDS
     未收到心跳包，將主動關閉 WebSocket 連線，確保資料庫在線狀態正確更新。
     此機制可有效處理設備異常斷線（如突然斷電）的情況。
     """
@@ -115,6 +117,17 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
 
     # NOTE: 看門狗巡檢間隔（秒）。背景任務每隔此時間檢查一次設備的 last_seen。
     WATCHDOG_CHECK_INTERVAL: int = 30
+
+    # NOTE: 下行推送節流間隔（秒）。AI 偵測事件在狀態持續（action 不變）時，
+    # 每隔此時間才推送一次，避免對 ESP32 WS 通道產生不必要的流量。
+    PUSH_THROTTLE_S: float = 5.0
+
+    # AI 事件代碼 → 番茄鐘動作指令映射
+    _CODE_ACTION_MAP: dict[int, str] = {
+        10: "resume",  # Normal：使用者回來了
+        20: "pause",   # No_Face：畫面無人
+        21: "pause",   # Sleeping：閉眼偵測
+    }
 
     @staticmethod
     def _format_datetime_for_device() -> list[int]:
@@ -222,11 +235,19 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
         # 背景任務會定期檢查 last_seen，若設備不正常斷電沒有發送 Ping，此任務將主動關閉連線。
         self._watchdog_task = asyncio.create_task(self._heartbeat_watchdog())
 
-        # NOTE: 預留 AI 分析結果推播頻道（供未來 Device 端硬體反饋功能使用）。
-        # 若需接收 AI 結果並直接推播至 ESP32（如蜂鳴器），可在此加入對應的群組，
-        # 並實作對應的事件 handler 方法。
-        # self.cam_group_name = f"pomodoro_{self.device.owner.user_id}"
-        # await self.channel_layer.group_add(self.cam_group_name, self.channel_name)
+        # 啟用 AI 分析結果推播頻道，接收 AI Worker 透過 Channel Layer
+        # 發佈的 cam_result 事件，精簡轉譯後推送至 ESP32 設備端。
+        self.ai_group_name = f"pomodoro_{self.device.owner.user_id}"
+        await self.channel_layer.group_add(self.ai_group_name, self.channel_name)
+
+        # 下行推送節流控制狀態
+        self._last_pushed_action: str | None = None
+        self._last_push_time: float = 0.0
+
+        # NOTE: 由 ESP32 硬體啟動番茄鐘時由后端自動啟動的攝影機 ID。
+        # 當 ESP32 送出 "pomo_state start" 成功啟動 Vision Worker。
+        # 於 "pomo_state stop" 或設備斷線時清除，作為生命週期的防呈法碼。
+        self._hw_active_camera_id: str | None = None
 
         print(f"DEBUG: 設備狀態監聽已連線，設備 ID: {self.device_id}")
 
@@ -265,10 +286,21 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
             )
 
         # 3. 斷線時離開群組
+        if hasattr(self, "ai_group_name"):
+            await self.channel_layer.group_discard(self.ai_group_name, self.channel_name)
         if hasattr(self, "room_group_name"):
             await self.channel_layer.group_discard(self.room_group_name, self.channel_name)
 
-        # 4. 安全更新資料庫狀態（含 Race Condition 防護）
+        # 4. 防呈法碼：若 ESP32 斷線時番茄鐘尚在運行，強制停止 Vision Worker
+        #    確保不會因硬體斷電/斷線而產生孤児 AI 任務。
+        if getattr(self, "_hw_active_camera_id", None):
+            from pomodoros.services import astop_vision_processing
+            cam_id_to_stop: str = self._hw_active_camera_id  # type: ignore[assignment]
+            await astop_vision_processing(cam_id_to_stop)
+            self._hw_active_camera_id = None
+            print(f"DEBUG: ESP32 {self.device_id} 斷線，已自動停止對應 Vision Worker")
+
+        # 5. 安全更新資料庫狀態（含 Race Condition 防護）
         # 只有當資料庫中的 last_seen <= 本連線建立時間 (或最後心跳時間) 時，
         # 才判定沒有新連線存在，安全地將設備設為離線。
         if hasattr(self, "device") and hasattr(self, "_connected_at"):
@@ -329,6 +361,11 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
             content (dict[str, Any]): 解碼後的 JSON 訊息內容。
             **kwargs (Any): 其他額外關鍵字參數。
         """
+        # 防護機制：如果在 connect 階段認證失敗，device 不會被建立。
+        # 此時應直接忽略在斷線前收到的任何多餘訊息，防止發生後續錯誤。
+        if not hasattr(self, "device"):
+            return
+
         message_type = content.get("type")
 
         if message_type == "ping":
@@ -344,6 +381,49 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
                 }
             )
             print(f"DEBUG: 收到設備 {self.device_id} 的心跳包")
+
+        elif message_type == "pomo_state":
+            # ESP32 硬體主動通報番茄鐘生命週期變化，用於連動 AI Vision Worker。
+            action = content.get("action")
+            print(f"DEBUG: 收到設備 {self.device_id} 的 pomo_state: action={action}")
+
+            if action == "start":
+                # 自動尋找同一 User 名下已連線的攝影機
+                try:
+                    cam_device = await Device.objects.filter(
+                        owner=self.device.owner,
+                        device_type=Device.DeviceType.CAMERA,
+                        is_online=True,
+                        is_active=True,
+                    ).afirst()
+                except Exception as e:
+                    print(f"DEBUG: 搜尋攝影機時發生錯誤: {e}")
+                    cam_device = None
+
+                if cam_device:
+                    from pomodoros.services import astart_vision_processing
+                    task_data = await astart_vision_processing(cam_device)
+                    if task_data:
+                        self._hw_active_camera_id = str(cam_device.id)
+                        print(
+                            f"DEBUG: ESP32 {self.device_id} 啟動 Vision Worker，"
+                            f"cam={self._hw_active_camera_id}"
+                        )
+                    else:
+                        print("DEBUG: 攝影機尚未提供串流資訊，無法啟動 Vision Worker")
+                else:
+                    print("DEBUG: 未找到同一用戶的在線攝影機，跳過 AI 啟動")
+
+            elif action == "stop":
+                # 如果由本機启動過 Vision Worker，則停止之
+                if self._hw_active_camera_id:
+                    from pomodoros.services import astop_vision_processing
+                    await astop_vision_processing(self._hw_active_camera_id)
+                    print(
+                        f"DEBUG: ESP32 {self.device_id} 番茄鐘結束，"
+                        f"已停止 Vision Worker cam={self._hw_active_camera_id}"
+                    )
+                    self._hw_active_camera_id = None
 
         elif message_type == "stream_info":
             # ESP32-CAM 上報本身的串流位址，將其寫入 Cache 供 pomodoros 模組啟動 Vision Worker 使用
@@ -371,3 +451,44 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
 
         else:
             print(f"DEBUG: 收到未知的類型 {message_type}: {json.dumps(content)}")
+
+    async def cam_result(self, event: dict[str, Any]) -> None:
+        """接收 AI Worker 的偵測結果，轉譯為番茄鐘指令後推送至 ESP32 設備。
+
+        此方法僅做格式轉換與轉發，不包含任何番茄鐘業務邏輯。
+        業務邏輯（如何時暫停/恢復）由 ESP32 端的 PomodoroApp 自行判斷。
+
+        節流規則：
+          - 狀態切換（action 改變）：立即推送。
+          - 狀態持續（action 不變）：每隔 PUSH_THROTTLE_S 秒才推送一次。
+
+        Args:
+            event (dict[str, Any]): Channel Layer 事件封包，
+                其中 ``data`` 欄位包含 AI 分析結果。
+        """
+        data = event.get("data", {})
+        event_code = data.get("event_type")
+
+        action = self._CODE_ACTION_MAP.get(event_code)
+        if action is None:
+            return  # 忽略未映射的事件 (如 22=Yawning)
+
+        now = time.time()
+        is_state_change = action != self._last_pushed_action
+
+        if not is_state_change:
+            # 狀態持續：檢查是否已過節流間隔
+            if (now - self._last_push_time) < self.PUSH_THROTTLE_S:
+                return  # 尚未到達節流週期，不推送
+
+        # 更新節流狀態
+        self._last_pushed_action = action
+        self._last_push_time = now
+
+        await self.send_json(
+            {
+                "type": "pomo_cmd",
+                "action": action,
+                "reason": data.get("event_name", "unknown"),
+            }
+        )

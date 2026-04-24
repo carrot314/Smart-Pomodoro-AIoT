@@ -122,6 +122,12 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",  # SQLite 實體檔案路徑
+        # HACK: SQLite 在 ASGI 多執行緒環境下容易出現 "database is locked"。
+        # timeout 讓連線在鎖競爭時最多等待 30 秒，而非立刻拋出 OperationalError。
+        # 正式環境建議改用 PostgreSQL 以獲得真正的行鎖（Row Lock）支援。
+        "OPTIONS": {
+            "timeout": 30,
+        },
     }
 }
 
@@ -221,7 +227,7 @@ REST_KNOX = {"TOKEN_TTL": timedelta(days=7), "AUTO_REFRESH": True}
 # drf-spectacular 的進階設定：API 文件在 Swagger 畫面上所呈現的標題名稱
 SPECTACULAR_SETTINGS = {
     "TITLE": "Smart Pomodoro API",
-    "VERSION": "0.1.0",  # 版本號
+    "VERSION": "0.9.0",  # 版本號
     "SERVE_INCLUDE_SCHEMA": False,  # 提供 schema JSON
     "GENERATE_EXAMPLES": True,  # 自動生成範例
     "SORT_OPERATIONS": True,  # API 文件排序
