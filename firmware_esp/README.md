@@ -6,7 +6,7 @@
 
 - `boot.py`: ESP32 硬體開機預設腳本，負責配置自檢、修復，並重置網路狀態 (Neutralize AP & STA)。
 - `main.py`: 系統入口，優先攔截檢查 `web_config.flag` 狀態以決定啟動配網模式或正式載入 `app.main()` 主程序。
-- `standalone_web.py`: 極簡、無主系統依賴的單檔 AP Web 配網伺服器，解決高資源佔用引發的 OOM。(透過 Captive Portal 攔截自動彈窗)
+- `web_setting.py`: 極簡、無主系統依賴的單檔 AP Web 配網伺服器，解決高資源佔用引發的 OOM。(透過 Captive Portal 攔截自動彈窗)
 - `app.py`: 系統主程式，實例化 `AppManager` 並管理全域事件與渲染循環。
 - `device_manager.py`: 硬體抽象層 (HAL) 與資源調度器，管理 LED、數碼管與蜂鳴器的使用權 (Claim/Release)。
 - `base.json`: 系統配置檔案的預設範本。
@@ -19,7 +19,7 @@
   - `register_app.py`: 設備註冊與 Key 領取服務。
   - `settings_app.py`: 系統設定應用。
   - `sync_app.py`: 資料同步應用，處理離線積壓紀錄。
-  - `web_app.py`: 本地 Web 配置入口。啟動時會寫入 flag 並強制重啟硬體，把控制權交接給 `standalone_web.py`。
+  - `web_app.py`: 本地 Web 配置入口。啟動時會寫入 flag 並強制重啟硬體，把控制權交接給 `web_setting.py`。
 - `lib/`: 核心支持庫。
   - `base_app.py`: 應用程式基類，定義生命週期。
   - `common.py`: 通用輔助工具，包含 `RGBLed`、`Display` (TM1637 封裝) 類別、配置讀寫與全局日誌。

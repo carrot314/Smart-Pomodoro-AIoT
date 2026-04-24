@@ -10,9 +10,14 @@
 
 ### 1.1 自定義用戶模型 (`models.py`)
 使用繼承自 `AbstractUser` 的 `User` 模型，以滿足更多元的需求：
-*   **字串主鍵**: 強制使用字串欄位 `user_id` 作為主鍵，而不是預設的自動遞增整數，並加上字元規範檢查 (`^[a-zA-Z0-9]+$`)。
-*   **自動同步**: 維護了 `username` 來滿足內部框架機制，而其值自動與 `user_id` 保持同步。
+*   **字串主鍵**: 強制使用字串欄位 `user_id` 作為主鍵，並加上字元規範檢查 (`^[a-zA-Z0-9]+\Z`，僅限字母與數字)。
+*   **多語言名稱**: `username` 欄位支援多語言（如中文），長度可達 150 字，預設與 `user_id` 同步。
 *   **外鍵關聯圖片**: `profile_picture` 直接與 `filesmanage` 的 `ImageFile` 關聯，用於管理用戶大頭貼。
+*   **生涯統計欄位**: 系統會自動記錄使用者的專注數據：
+    *   `total_focus_minutes`: 總累計專注分鐘數。
+    *   `current_streak`: 當前連續專注天數。
+    *   `longest_streak`: 歷史最高連續天數紀錄。
+    *   `last_completed_date`: 最後一次完成番茄鐘的日期。
 
 ### 1.2 混合登入驗證 (`backends.py`)
 系統提供自定義的 `UseridOrEmailBackend` 認證後端：
@@ -21,7 +26,7 @@
 ### 1.3 Knox Token 認證 (`views.py`)
 採用 `django-rest-knox` 來取代預設的 DRF Token：
 *   支援每位使用者持有多個 Tokens（例如在不同裝置登入）。
-*   增強了 Token 清理與維護機制，避免單一用戶過多 Token 導致驗證失敗（內置重試機制）。
+*   **安全重試機制**: 針對「達到最大 Token 數量限制」的錯誤，內置自動清理最舊 Token 並重試登入的邏輯。
 
 ---
 
@@ -34,14 +39,15 @@
     *   `user_id` (字串, 必填): 該用戶唯一識別碼（限字母與數字，最大長度20字符）。
     *   `email` (字串, 必填): 電子郵件信箱。
     *   `password` (字串, 必填): 使用者密碼。
+    *   `username` (字串, 選填): 顯示名稱，若未填則預設同步自 `user_id`。
     *   `profile_picture_id` (整數, 選填): 透過 `filesmanage` 上傳後取得的大頭貼 ID。
-*   **響應 (201 Created)**: 返回用戶詳細資料及認證 Token。
+*   **響應 (201 Created)**: 返回 `user` 物件（包含詳細資料與圖片 URL）及 `token`。
 
 ### 2.2 登入 (POST)
 **Endpoint**: `/api/accounts/login/`
 *   **描述**: 使用帳號與密碼取得認證 Token。
 *   **Body 參數**:
-    *   `username` (字串, 必填): 可輸入 `user_id` 或 `email`。
+    *   `username` 或 `id_or_email` (字串, 必填): 可輸入 `user_id` 或 `email`。
     *   `password` (字串, 必填): 密碼。
 *   **響應 (200 OK)**: 返回 `expiry` (過期時間)、`token` 以及用戶詳細資料 `user`。
 
@@ -58,11 +64,15 @@
 ### 2.5 使用者列表與檢索 (GET)
 **Endpoint**: `/api/accounts/users/`
 *   **描述**: 取得所有註冊的使用者清單，並預設帶有分頁機制。
-*   **Query 參數** (可選): 可透過 `username`, `user_id`, `email`, 以及 `page_size` 進行過濾與查詢。
+*   **Query 參數** (可選): 可透過 `username`, `user_id`, `email` 進行模糊搜尋 (`icontains`)，並可指定 `page_size`。
 
 ### 2.6 帳號有效性檢查 (GET)
 **Endpoint**: `/api/accounts/users/check/{user_id_or_email}/`
-*   **描述**: 快速檢驗特定的 `user_id` 或 `email` 是否在系統中註冊且處於活躍狀態 (`is_active=True`)。返回 `200 OK` 則代表正常，否則返回 `403 Forbidden`。
+*   **描述**: 快速檢驗特定的 `user_id` 或 `email` 是否在系統中註冊且處於活躍狀態 (`is_active=True`)。
+*   **響應**:
+    *   `200 OK`: 帳號存在且活躍。
+    *   `403 Forbidden`: 帳號存在但已被停用。
+    *   `404 Not Found`: 帳號不存在。
 
 ---
 

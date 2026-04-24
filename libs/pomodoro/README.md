@@ -34,8 +34,7 @@ src/pomodoro/
 ├── __init__.py   # 對外公開接口，匯出同步與非同步 Timer
 ├── core.py       # [核心] 同步雙層狀態機實作 (適合嵌入式)
 ├── a_core.py     # [非同步] 非同步雙層狀態機實作 (基於 asyncio)
-├── states.py     # [定義] 狀態與訊號常數、名稱映射
-└── utils.py      # [工具] (可選) 輔助邏輯
+└── states.py     # [定義] 狀態與訊號常數、名稱映射
 ```
 
 | 模組 | 說明 |
@@ -43,6 +42,7 @@ src/pomodoro/
 | `core.py` | 實作 `PomodoroTimer`。透過外部主動呼叫 `update()` 推進，無非同步負擔。 |
 | `a_core.py` | 實作 `APomodoroTimer`。內部維護事件佇列與協程任務。 |
 | `states.py` | 提供 `PomodoroState` 與 `PomodoroSignal` 類別，包含名稱查詢與常數定義。 |
+| `__init__.py` | 封裝包路徑，支援 `from pomodoro import PomodoroTimer`。 |
 
 ## 核心概念概述
 
@@ -75,6 +75,8 @@ src/pomodoro/
 | `WORK` | 2 | 運行：正在進行工作排程。 |
 | `LEARNING` | 21 | 學習：(子) 專注學習期間。 |
 | `REST` | 22 | 休息：(子) 放鬆期間。 |
+| `LONG_REST` | 221 | 長休息：間隔達標後的長時間放鬆。 |
+| `SHORT_REST` | 222 | 短休息：一般的短暫放鬆。 |
 
 ### PomodoroSignal（訊號）
 
