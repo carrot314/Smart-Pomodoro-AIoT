@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
+import { getMediaUrl } from "../services/api.js";
 import { useAuth } from "../state/AuthContext.jsx";
 
 const navItems = [
@@ -67,7 +68,7 @@ export default function AppLayout() {
         <NavLink to="/settings" className="user-profile-link">
           <div className="user-profile">
             {user?.profile_picture ? (
-              <img src={user.profile_picture} alt="User Avatar" className="avatar" />
+              <img src={getMediaUrl(user.profile_picture)} alt="User Avatar" className="avatar" />
             ) : (
               <div className="avatar avatar-placeholder">
                 <i className="fa-regular fa-user" />

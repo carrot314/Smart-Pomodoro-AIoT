@@ -181,3 +181,13 @@ export function normalizeItem(data) {
   if (data.data !== undefined) return data.data;
   return data;
 }
+
+/**
+ * 將後端返回的相對媒體路徑（/media/...）補上 httpBaseUrl，
+ * 避免前端從 Vite dev server port 去讀媒體檔案。
+ */
+export function getMediaUrl(path) {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  return `${API_CONFIG.httpBaseUrl}${path}`;
+}

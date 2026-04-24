@@ -1,19 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
 import { ToastContainer, useToast } from "../components/Toast.jsx";
+import { getMediaUrl } from "../services/api.js";
 import { fileApi } from "../services/fileApi.js";
 import { userApi } from "../services/userApi.js";
 import { useAuth } from "../state/AuthContext.jsx";
+import { applyTheme } from "../utils/theme.js";
 
 export default function SettingsPage() {
   const { user, setUser, logout } = useAuth();
   const [profile, setProfile] = useState(() => ({
     username: user?.username || "",
     email: user?.email || "",
-    avatar: user?.profile_picture || "",
+    avatar: getMediaUrl(user?.profile_picture) || "",
   }));
   const [isProfileLoading, setIsProfileLoading] = useState(Boolean(user?.user_id));
   const [avatarFile, setAvatarFile] = useState(null);
+  const fileInputRef = useRef(null);
   const { toasts, show: showToast } = useToast();
   const [settings, setSettings] = useState(() => ({
     focus: localStorage.getItem("pomodoroWorkMinutes") || "25",
@@ -37,7 +40,7 @@ export default function SettingsPage() {
         setProfile({
           username: data.username || "",
           email: data.email || "",
-          avatar: data.profile_picture || "",
+          avatar: getMediaUrl(data.profile_picture) || "",
         });
       } catch (error) {
         showToast(error.message || "個人資料載入失敗", "error");
@@ -51,12 +54,39 @@ export default function SettingsPage() {
   function handleAvatarChange(event) {
     const file = event.target.files?.[0];
     if (!file) return;
-    setAvatarFile(file);
-    setProfile((current) => ({ ...current, avatar: URL.createObjectURL(file) }));
+
+    const checkUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(checkUrl);
+      if (img.width > 400 || img.height > 400) {
+        showToast(`圖片尺寸 ${img.width}×${img.height}px 超過限制（最大 400×400px），請重新選擇。`, "error");
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+      setAvatarFile(file);
+      setProfile((current) => ({ ...current, avatar: URL.createObjectURL(file) }));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(checkUrl);
+      showToast("圖片載入失敗，請選擇有效的圖片檔案。", "error");
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    };
+    img.src = checkUrl;
   }
 
   async function saveProfile() {
     if (!user?.user_id) return;
+
+    if (!profile.username || !profile.username.trim()) {
+      showToast("顯示名稱為必填", "error");
+      return;
+    }
+    if (profile.username.length > 150) {
+      showToast("顯示名稱最多 150 個字元", "error");
+      return;
+    }
+
     try {
       let avatarId = null;
       if (avatarFile) {
@@ -65,6 +95,7 @@ export default function SettingsPage() {
       }
 
       const payload = {
+        user_id: user.user_id,
         username: profile.username,
         email: profile.email,
       };
@@ -78,6 +109,11 @@ export default function SettingsPage() {
       showToast(error.message || "儲存失敗", "error");
     }
   }
+
+  const handleThemeChange = (newTheme) => {
+    setSettings((curr) => ({ ...curr, theme: newTheme }));
+    applyTheme(newTheme);
+  };
 
   function savePomodoroSettings() {
     localStorage.setItem("pomodoroWorkMinutes", settings.focus);
@@ -113,16 +149,28 @@ export default function SettingsPage() {
           <>
             <div className="settings-profile-row">
               {profile.avatar ? (
-                <img src={profile.avatar} alt="User Avatar" className="settings-avatar" />
+                <img
+                  src={profile.avatar}
+                  alt="User Avatar"
+                  className="settings-avatar"
+                  title="點擊更換頭像"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => fileInputRef.current?.click()}
+                />
               ) : (
-                <div className="settings-avatar settings-avatar-placeholder">
+                <div
+                  className="settings-avatar settings-avatar-placeholder"
+                  title="點擊更換頭像"
+                  style={{ cursor: "pointer" }}
+                  onClick={() => fileInputRef.current?.click()}
+                >
                   <i className="fa-regular fa-user" />
                 </div>
               )}
               <div className="settings-profile-actions">
                 <label className="settings-btn-outline">
                   更換頭像
-                  <input type="file" accept="image/png, image/jpeg" hidden onChange={handleAvatarChange} />
+                  <input ref={fileInputRef} type="file" accept="image/png, image/jpeg" hidden onChange={handleAvatarChange} />
                 </label>
                 <p className="settings-hint">支援 JPG、PNG 格式，建議尺寸 400x400px</p>
               </div>
@@ -155,7 +203,18 @@ export default function SettingsPage() {
 
       <div className="card settings-card mb-24">
         <h3 className="settings-card-title"><i className="fa-solid fa-palette" /> 外觀設定</h3>
-        <div className="form-group"><label>主題模式</label><select className="settings-input" value={settings.theme} onChange={(event) => setSettings({ ...settings, theme: event.target.value })}><option value="light">淺色</option><option value="dark">深色</option><option value="auto">跟隨系統</option></select></div>
+        <div className="form-group">
+          <label>主題模式</label>
+          <select 
+            className="settings-input" 
+            value={settings.theme} 
+            onChange={(event) => handleThemeChange(event.target.value)}
+          >
+            <option value="light">淺色</option>
+            <option value="dark">深色</option>
+            <option value="auto">跟隨系統</option>
+          </select>
+        </div>
       </div>
 
       <div className="card settings-card mb-32">

@@ -11,6 +11,10 @@ import "../styles/history.css";
 import "../styles/settings.css";
 import "./styles/react.css";
 
+import { initTheme } from "./utils/theme.js";
+
+initTheme();
+
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <AuthProvider>
