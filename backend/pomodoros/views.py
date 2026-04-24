@@ -402,7 +402,7 @@ class PomodoroHeatmapView(APIView):
 class PomodoroRebuildStatsView(APIView):
     """手動觸發生涯統計重算。
 
-    POST 時去操所有 ``is_completed=True`` 的番茄鐘將統計欄位從零重算并寫回，
+    POST 時去掃描所有 ``is_completed=True`` 的番茄鐘將統計欄位從零重算并寫回，
     適用於資料更新後手動修正絵計偏差的情況。
     """
 
