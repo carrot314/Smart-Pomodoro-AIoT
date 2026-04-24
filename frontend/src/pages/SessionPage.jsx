@@ -2,8 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
 import { normalizeList } from "../services/api.js";
 import { deviceApi } from "../services/deviceApi.js";
-import { pomodoroApi } from "../services/pomodoroApi.js";
 import { useToast } from "../components/Toast.jsx";
+import { useTimer } from "../state/TimerContext.jsx";
 
 function readMinutes(key, fallback) {
   const value = Number(localStorage.getItem(key) || fallback);
@@ -24,95 +24,51 @@ function getDeviceTypeLabel(deviceType) {
 
 function getDisplayDeviceName(device) {
   if (!device) return "尚未配對";
-
   const typeLabel = getDeviceTypeLabel(device.device_type);
   const suffix = `-${device.id}`;
   const name = device.device_name || typeLabel;
-
   return name.endsWith(suffix) ? typeLabel : name;
+}
+
+function isDeviceOnline(device) {
+  return Boolean(device?.is_online);
 }
 
 export default function SessionPage() {
   const [devices, setDevices] = useState([]);
-  const [isRunning, setIsRunning] = useState(false);
-  const [isWorkMode, setIsWorkMode] = useState(true);
-  const [workMinutes] = useState(() => readMinutes("pomodoroWorkMinutes", 25));
-  const [breakMinutes] = useState(() => readMinutes("pomodoroShortBreakMinutes", 5));
-  const [timeLeft, setTimeLeft] = useState(() => readMinutes("pomodoroWorkMinutes", 25) * 60);
-  const [socket, setSocket] = useState(null);
-  const [isPaused, setIsPaused] = useState(false);
   const { show: showToast } = useToast();
+  const { 
+    socket, 
+    isRunning, 
+    isPaused, 
+    isWorkMode, 
+    timeLeft, 
+    setTimeLeft, 
+    sendAction 
+  } = useTimer();
 
+  const workMinutes = useMemo(() => readMinutes("pomodoroWorkMinutes", 25), []);
+  const breakMinutes = useMemo(() => readMinutes("pomodoroShortBreakMinutes", 5), []);
+  
   const camera = useMemo(() => devices.find((device) => device.device_type === "camera"), [devices]);
   const pomodoro = useMemo(() => devices.find((device) => device.device_type === "pomodoro"), [devices]);
-  const totalTime = (isWorkMode ? workMinutes : breakMinutes) * 60;
-  const minutes = String(Math.floor(timeLeft / 60)).padStart(2, "0");
-  const seconds = String(timeLeft % 60).padStart(2, "0");
+  
+  const totalTime = (isWorkMode ? workMinutes : breakMinutes) * 60 || 1;
+  const progressRatio = Math.min(Math.max(timeLeft / totalTime, 0), 1);
+  const minutesDisplay = String(Math.floor(timeLeft / 60)).padStart(2, "0");
+  const secondsDisplay = String(timeLeft % 60).padStart(2, "0");
+
+  async function loadDevices() {
+    try {
+      const data = await deviceApi.list();
+      setDevices(normalizeList(data));
+    } catch {
+      setDevices([]);
+    }
+  }
 
   useEffect(() => {
-    async function loadDevices() {
-      try {
-        const data = await deviceApi.list();
-        setDevices(normalizeList(data));
-      } catch {
-        setDevices([]);
-      }
-    }
-
     loadDevices();
-    // 移除定時刷新，依賴進入頁面時的載入與 WebSocket
-
-    // 建立 WebSocket 連線
-    let ws;
-    async function initSocket() {
-      try {
-        console.log("Initializing Timer WebSocket...");
-        ws = await pomodoroApi.createTimerSocket();
-        console.log("WebSocket instance created:", ws.url);
-
-        ws.onopen = () => {
-          console.log("Timer WebSocket connected ✅");
-          setSocket(ws);
-        };
-
-        ws.onmessage = (e) => {
-          const data = JSON.parse(e.data);
-          console.log("Timer WS Message:", data);
-          if (data.type === "status") {
-            const { state, time_left, context } = data.status;
-            setIsRunning(state === "WORK" || state === "REST");
-            setIsPaused(state === "PAUSE");
-            setIsWorkMode(state === "WORK" || (state === "PAUSE" && context?.mode === "WORK") || state === "IDLE");
-            setTimeLeft(time_left);
-
-            if (data.ai_event) {
-              showToast(`AI 偵測：${data.ai_event}`, "info");
-            }
-          } else if (data.type === "error") {
-            showToast(data.message, "error");
-          }
-        };
-
-        ws.onerror = (err) => {
-          console.error("Timer WebSocket Error ❌", err);
-          showToast("無法連接至番茄鐘伺服器", "error");
-        };
-
-        ws.onclose = (e) => {
-          console.log("Timer WebSocket disconnected 🔌", e.code, e.reason);
-          setSocket(null);
-        };
-      } catch (err) {
-        console.error("Socket Init Failed:", err);
-        showToast("初始化連線失敗", "error");
-      }
-    }
-
-    initSocket();
-
-    return () => {
-      if (ws) ws.close();
-    };
   }, []);
 
   useEffect(() => {
@@ -121,20 +77,26 @@ export default function SessionPage() {
     updateSidebarStatus(text, color);
   }, [isRunning, isWorkMode, isPaused]);
 
-  function handleToggle() {
-    console.log("handleToggle clicked! isRunning:", isRunning, "isPaused:", isPaused, "socketReadyState:", socket?.readyState);
-
-    if (!socket || socket.readyState !== WebSocket.OPEN) {
-      showToast("尚未連線至伺服器，請稍候或重新整理", "error");
-      return;
-    }
-
+  async function handleToggle() {
     if (!isRunning && !isPaused) {
-      console.log("Sending START action...");
-      socket.send(JSON.stringify({
-        action: "start",
-        device: pomodoro?.id || null,
-        camera: camera?.id || null,
+      const latestDevices = await deviceApi.list();
+      const normalized = normalizeList(latestDevices);
+      const connectedPomodoro = normalized.find(
+        (device) => device.device_type === "pomodoro" && isDeviceOnline(device)
+      );
+
+      if (!connectedPomodoro) {
+        showToast("請先確認 Pomodoros 裝置已連線", "error");
+        return;
+      }
+
+      const connectedCamera = normalized.find(
+        (device) => device.device_type === "camera" && isDeviceOnline(device)
+      );
+
+      sendAction("start", {
+        device: connectedPomodoro.id,
+        camera: connectedCamera?.id || camera?.id || null,
         context: {
           learning_t: workMinutes,
           short_rest_t: breakMinutes,
@@ -142,28 +104,23 @@ export default function SessionPage() {
           target_count: readMinutes("pomodoroDailyTarget", 8),
           long_rest_interval: 4
         }
-      }));
+      });
     } else if (isRunning) {
-      console.log("Sending PAUSE action...");
-      socket.send(JSON.stringify({ action: "pause" }));
+      sendAction("pause");
     } else if (isPaused) {
-      console.log("Sending RESUME action...");
-      socket.send(JSON.stringify({ action: "resume" }));
+      sendAction("resume");
     }
   }
 
   function resetTimer() {
-    if (socket && socket.readyState === WebSocket.OPEN) {
-      socket.send(JSON.stringify({ action: "stop" }));
+    sendAction("stop");
+    if (!isRunning && !isPaused) {
+        setTimeLeft(workMinutes * 60);
     }
-    setIsRunning(false);
-    setIsPaused(false);
-    setIsWorkMode(true);
-    setTimeLeft(workMinutes * 60);
   }
 
   function renderDeviceStatus(type, device) {
-    const online = Boolean(device && (device.is_online ?? device.is_active));
+    const online = isDeviceOnline(device);
     return (
       <div className="card setting-card device-status-card">
         <div className="setting-layout">
@@ -189,10 +146,10 @@ export default function SessionPage() {
         <div className="timer-circle">
           <svg className="progress-ring" width="340" height="340">
             <circle className="progress-ring__bg" cx="170" cy="170" r="150" stroke="#f3f4f6" strokeWidth="24" fill="transparent" />
-            <circle className="progress-ring__circle" cx="170" cy="170" r="150" stroke="#10b981" strokeWidth="24" strokeLinecap="round" fill="transparent" style={{ strokeDasharray: 942, strokeDashoffset: 942 - (timeLeft / totalTime) * 942 }} />
+            <circle className="progress-ring__circle" cx="170" cy="170" r="150" stroke="#10b981" strokeWidth="24" strokeLinecap="round" fill="transparent" style={{ strokeDasharray: 942, strokeDashoffset: 942 - progressRatio * 942 }} />
           </svg>
           <div className="timer-text">
-            <h1>{minutes}:{seconds}</h1>
+            <h1>{minutesDisplay}:{secondsDisplay}</h1>
             <p>{isWorkMode ? "專注模式" : "休息模式"}</p>
           </div>
         </div>
@@ -224,7 +181,7 @@ export default function SessionPage() {
               <div className="progress-bar-container"><div className="progress-bar" style={{ width: "0%" }} /></div>
               <p className="status-text text-gray text-xs mt-2">
                 <span className={`dot-indicator ${socket?.readyState === WebSocket.OPEN ? "green" : "red"} inline-dot`} />
-                {socket?.readyState === WebSocket.OPEN ? "已同步後端計時器" : "與後端連線中..."}
+                {socket?.readyState === WebSocket.OPEN ? "已同步全域計時器" : "計時器連線中..."}
               </p>
             </div>
           </div>

@@ -13,14 +13,18 @@ import "./styles/react.css";
 
 import { initTheme } from "./utils/theme.js";
 
+import { TimerProvider } from "./state/TimerContext.jsx";
+
 initTheme();
 
 createRoot(document.getElementById("root")).render(
   <BrowserRouter>
     <ToastProvider>
-      <AuthProvider>
-        <App />
-      </AuthProvider>
+      <TimerProvider>
+        <AuthProvider>
+          <App />
+        </AuthProvider>
+      </TimerProvider>
     </ToastProvider>
   </BrowserRouter>,
 );

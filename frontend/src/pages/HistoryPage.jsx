@@ -64,7 +64,7 @@ function getRangeParams(range) {
   };
 }
 
-const HEATMAP_COLORS = ["#ebedf0", "#c6e48b", "#7bc96f", "#239a3b", "#196127"];
+const HEATMAP_COLORS = ["#ebedf0", "#c6e48b", "#7bc96f", "#239a3b"];
 
 export default function HistoryPage() {
   const [allSessions, setAllSessions] = useState([]);
@@ -74,7 +74,7 @@ export default function HistoryPage() {
   const [range, setRange] = useState("month");
   const [isLoadingStats, setIsLoadingStats] = useState(true);
   const [isLoadingHeatmap, setIsLoadingHeatmap] = useState(true);
-  const { toasts, show: showToast } = useToast();
+  const { show: showToast } = useToast();
 
   const loadAllSessions = async () => {
     let all = [];
@@ -181,9 +181,8 @@ export default function HistoryPage() {
         const key = target.toDateString();
         const minutes = heatmapData[key] || 0;
         let intensity = 0;
-        if (minutes > 120) intensity = 4;
-        else if (minutes > 60) intensity = 3;
-        else if (minutes > 30) intensity = 2;
+        if (minutes > 90) intensity = 3;
+        else if (minutes > 45) intensity = 2;
         else if (minutes > 0) intensity = 1;
         cells.push({ color: HEATMAP_COLORS[intensity], title: `${target.toLocaleDateString()}: ${Math.round(minutes)}m` });
       }
@@ -212,7 +211,6 @@ export default function HistoryPage() {
 
   return (
     <>
-      <ToastContainer toasts={toasts} />
 
       <PageHeader title="歷史與統計" subtitle="追蹤您的專注歷程與習慣" />
 

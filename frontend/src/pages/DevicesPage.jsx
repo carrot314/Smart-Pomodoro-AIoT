@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import PageHeader from "../components/PageHeader.jsx";
 import { normalizeList } from "../services/api.js";
 import { deviceApi } from "../services/deviceApi.js";
+import { useToast } from "../components/Toast.jsx";
 
 function parsePairingPayload(rawPayload) {
   try {
@@ -14,14 +15,8 @@ function parsePairingPayload(rawPayload) {
 function normalizeDiscoveredDevice(payload) {
   const chipId = payload.chip_id || payload.chipId || payload.id;
   const deviceType = payload.device_type || payload.type || "other";
-
   if (!chipId) return null;
-
-  return {
-    ...payload,
-    chip_id: chipId,
-    device_type: deviceType,
-  };
+  return { ...payload, chip_id: chipId, device_type: deviceType };
 }
 
 function getDeviceTypeLabel(deviceType) {
@@ -34,9 +29,7 @@ function getDisplayDeviceName(device) {
   const typeLabel = getDeviceTypeLabel(device.device_type);
   const suffix = `-${device.id || device.chip_id}`;
   const name = device.device_name || typeLabel;
-
   if (name.endsWith(suffix)) return typeLabel;
-
   return name;
 }
 
@@ -44,12 +37,13 @@ export default function DevicesPage() {
   const [pairedDevices, setPairedDevices] = useState([]);
   const [pendingDevices, setPendingDevices] = useState([]);
   const [isSearching, setIsSearching] = useState(true);
-  const [message, setMessage] = useState("");
   const [pairingDeviceIds, setPairingDeviceIds] = useState(new Set());
+  const { show: showToast } = useToast();
   const socketRef = useRef(null);
   const pairingIdsRef = useRef(new Set());
   const pairedDeviceIdsRef = useRef(new Set());
   const reconnectTimerRef = useRef(null);
+  const lastSearchStateRef = useRef(false);
 
   async function loadDevices() {
     try {
@@ -60,10 +54,8 @@ export default function DevicesPage() {
     }
   }
 
-  // 處理裝置狀態 WebSocket 同步
   useEffect(() => {
     if (pairedDevices.length === 0) return undefined;
-
     const sockets = {};
     pairedDevices.forEach(async (device) => {
       try {
@@ -79,15 +71,14 @@ export default function DevicesPage() {
         console.warn(`Socket failed for ${device.id}`, err);
       }
     });
-
     return () => {
       Object.values(sockets).forEach(ws => ws.close());
     };
-  }, [pairedDevices.length]); // 僅在裝置數量變動時重啟監聽
+  }, [pairedDevices.length]);
 
   useEffect(() => {
     loadDevices();
-    const timerId = window.setInterval(loadDevices, 600000); // 10 分鐘刷新一次
+    const timerId = window.setInterval(loadDevices, 600000);
     return () => window.clearInterval(timerId);
   }, []);
 
@@ -98,117 +89,92 @@ export default function DevicesPage() {
   }, [pairedDevices]);
 
   useEffect(() => {
-    if (!isSearching) return undefined;
+    if (!isSearching) {
+      lastSearchStateRef.current = false;
+      return undefined;
+    }
+    
+    if (lastSearchStateRef.current) return undefined;
+    lastSearchStateRef.current = true;
 
-    let searchActive = true;
+    let isActive = true;
+    let ws = null;
 
-    async function startBackendSearch() {
+    async function startSearch() {
       try {
         await deviceApi.setBroadcast("start");
       } catch (error) {
-        if (error?.status !== 400) {
-          console.warn("啟動廣播失敗:", error);
-        }
+        if (error?.status !== 400) console.warn("啟動廣播失敗:", error);
       }
-    }
 
-    startBackendSearch();
-
-    return () => {
-      searchActive = false;
-      // 離開頁面或是停止搜尋時，嘗試關閉廣播以節省資源
-      deviceApi.setBroadcast("stop").catch(() => {});
-    };
-  }, [isSearching]);
-
-  useEffect(() => {
-    let shouldReconnect = true;
-
-    async function connectPairingSocket() {
-      if (!shouldReconnect || socketRef.current) return;
-      
-      // 嘗試連線時先清空舊的錯誤訊息
-      setMessage("");
-
-      let socket;
+      if (!isActive) return;
 
       try {
-        socket = await deviceApi.createPairingSocket();
-      } catch {
-        // 靜默處理，不跳出錯誤提示
-        if (shouldReconnect) {
-          reconnectTimerRef.current = window.setTimeout(connectPairingSocket, 1500);
+        ws = await deviceApi.createPairingSocket();
+        
+        if (!isActive) {
+          ws.close();
+          return;
         }
-        return;
+
+        socketRef.current = ws;
+
+        ws.onmessage = (event) => {
+          try {
+            const device = normalizeDiscoveredDevice(parsePairingPayload(event.data));
+            if (!device) return;
+            setPendingDevices((current) => {
+              if (current.some((item) => item.chip_id === device.chip_id)) return current;
+              if (pairedDeviceIdsRef.current.has(device.chip_id)) return current;
+              return [...current, device];
+            });
+          } catch {
+            // 解析失敗不顯示 Toast 避免干擾
+          }
+        };
+
+        ws.onerror = () => showToast("裝置搜尋連線失敗", "error");
+        ws.onclose = () => {
+          socketRef.current = null;
+          if (isActive && isSearching) {
+            reconnectTimerRef.current = window.setTimeout(startSearch, 2000);
+          }
+        };
+      } catch (err) {
+        if (isActive) reconnectTimerRef.current = window.setTimeout(startSearch, 2000);
       }
-
-      if (!shouldReconnect) {
-        socket.close();
-        return;
-      }
-
-      socketRef.current = socket;
-
-      socket.onmessage = (event) => {
-        try {
-          const device = normalizeDiscoveredDevice(parsePairingPayload(event.data));
-          if (!device) return;
-
-          setPendingDevices((current) => {
-            if (current.some((item) => item.chip_id === device.chip_id)) return current;
-            if (pairedDeviceIdsRef.current.has(device.chip_id)) return current;
-            return [...current, device];
-          });
-        } catch {
-          setMessage("配對訊息解析失敗");
-        }
-      };
-      socket.onerror = () => {
-        setMessage("裝置搜尋連線失敗");
-      };
-      socket.onclose = () => {
-        socketRef.current = null;
-
-        if (shouldReconnect) {
-          reconnectTimerRef.current = window.setTimeout(connectPairingSocket, 1500);
-        }
-      };
     }
 
-    connectPairingSocket();
+    startSearch();
 
     return () => {
-      shouldReconnect = false;
-      if (reconnectTimerRef.current) {
-        window.clearTimeout(reconnectTimerRef.current);
-        reconnectTimerRef.current = null;
-      }
-      socketRef.current?.close();
-      socketRef.current = null;
+      isActive = false;
+      if (reconnectTimerRef.current) window.clearTimeout(reconnectTimerRef.current);
+      if (ws) ws.close();
+      if (socketRef.current === ws) socketRef.current = null;
+      deviceApi.setBroadcast("stop").catch(() => {});
     };
-  }, [isSearching]);
+  }, [isSearching, showToast]);
 
   const [confirmingDevice, setConfirmingDevice] = useState(null);
 
   async function registerDevice(device, requestedByUser = false) {
     if (!requestedByUser) return;
-
     if (!device?.chip_id || pairingIdsRef.current.has(device.chip_id) || pairedDeviceIdsRef.current.has(device.chip_id)) return;
     pairingIdsRef.current.add(device.chip_id);
     setPairingDeviceIds((current) => new Set(current).add(device.chip_id));
-
     try {
-      const result = await deviceApi.create({
+      await deviceApi.create({
         id: device.chip_id,
         device_name: device.device_name || getDeviceTypeLabel(device.device_type),
         device_type: device.device_type || "other",
         is_active: true,
       });
-      setMessage(result?.key ? `配對成功！` : "配對成功");
+      showToast("配對成功", "success");
       setPendingDevices((current) => current.filter((item) => item.chip_id !== device.chip_id));
       loadDevices();
     } catch (error) {
-      setMessage(error.message || "配對失敗");
+      showToast(error.message || "配對失敗", "error");
     } finally {
       pairingIdsRef.current.delete(device.chip_id);
       setPairingDeviceIds((current) => {
@@ -226,8 +192,9 @@ export default function DevicesPage() {
     try {
       await deviceApi.update(device.id, { device_name: deviceName });
       loadDevices();
-    } catch (error) {
-      setMessage(error.message || "更新名稱失敗");
+      showToast("名稱已更新", "success");
+    } catch (error) { 
+      showToast(error.message || "更新名稱失敗", "error"); 
     }
   }
 
@@ -236,8 +203,9 @@ export default function DevicesPage() {
     try {
       await deviceApi.delete(device.id);
       loadDevices();
-    } catch (error) {
-      setMessage(error.message || "刪除失敗");
+      showToast("裝置已移除", "success");
+    } catch (error) { 
+      showToast(error.message || "刪除失敗", "error"); 
     }
   }
 
@@ -245,7 +213,6 @@ export default function DevicesPage() {
     <>
       <PageHeader title="裝置管理" />
       
-      {/* 🔮 自定義居中確認視窗 (Dead Center Modal) */}
       {confirmingDevice && (
         <div className="modal-overlay">
           <div className="custom-modal animate-pop">
@@ -269,22 +236,20 @@ export default function DevicesPage() {
         <div className="card device-stat-card"><div className="stat-info"><p>總裝置數</p><h3>{pairedDevices.length + pendingDevices.length}</h3></div><div className="stat-icon icon-gray-bg"><i className="fa-solid fa-wifi" /></div></div>
       </section>
 
-      {message && <p className="react-inline-message">{message}</p>}
-
       <div className="section-title">
         <div className="flex-between w-full">
           <h3>待配對裝置</h3>
           <div className="flex-gap-2">
-            <span className={`badge search-status-badge ${isSearching ? "badge-green" : "badge-gray"}`}>
+            <span className={`badge search-status-badge ${isSearching ? "badge-green badge-pulse" : "badge-red"}`}>
               {isSearching ? "搜尋中" : "已停止"}
             </span>
             <button 
-              className={`btn-icon-text ${isSearching ? "text-gray" : "text-blue"}`}
+              className={`btn-icon-text ${isSearching ? "text-red" : "text-blue"}`}
               onClick={() => setIsSearching(!isSearching)}
               title={isSearching ? "停止搜尋" : "開始搜尋"}
             >
               <i className={`fa-solid ${isSearching ? "fa-circle-stop" : "fa-magnifying-glass"}`}></i>
-              {isSearching ? "停止" : "重新搜尋"}
+              <span>{isSearching ? "停止" : "搜尋"}</span>
             </button>
           </div>
         </div>
@@ -320,7 +285,7 @@ export default function DevicesPage() {
                 </h4>
               </div>
               <div className="device-body">
-                <div className="device-row"><span className="label">狀態</span><span className={`badge ${online ? "bg-green" : "bg-gray"}`}>{online ? "裝置連線中" : "已斷開連線"}</span></div>
+                <div className="device-row"><span className="label">狀態</span><span className={`badge ${online ? "badge-green" : "badge-gray"}`}>{online ? "裝置連線中" : "已斷開連線"}</span></div>
               </div>
             </div>
           );

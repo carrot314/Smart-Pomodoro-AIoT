@@ -18,7 +18,7 @@ export default function SettingsPage() {
   const [isProfileLoading, setIsProfileLoading] = useState(Boolean(user?.user_id));
   const [avatarFile, setAvatarFile] = useState(null);
   const fileInputRef = useRef(null);
-  const { toasts, show: showToast } = useToast();
+  const { show: showToast } = useToast();
   const [settings, setSettings] = useState(() => ({
     focus: localStorage.getItem("pomodoroWorkMinutes") || "25",
     shortBreak: localStorage.getItem("pomodoroShortBreakMinutes") || "5",
@@ -146,7 +146,8 @@ export default function SettingsPage() {
     setIsRebuilding(true);
     try {
       const result = await pomodoroApi.rebuildStats();
-      showToast(`統計數據已更新！共掃描了 ${result.scanned_count} 筆紀錄。`, "success");
+      const count = result?.scanned_count ?? result?.count ?? 0;
+      showToast(`統計數據已更新！共掃描了 ${count} 筆紀錄。`, "success");
     } catch (error) {
       showToast(error.message || "統計重算失敗", "error");
     } finally {
@@ -156,7 +157,6 @@ export default function SettingsPage() {
 
   return (
     <>
-      <ToastContainer toasts={toasts} />
       <PageHeader title="個人設定" subtitle="管理您的帳號與偏好設定" />
 
       <div className="card settings-card mb-24">
