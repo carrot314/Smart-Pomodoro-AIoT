@@ -1,1 +1,1 @@
-uv run python manage.py generate_mock_pomodoros --user admin --days 14 --max-per-day 5 --clear
+uv run python manage.py generate_mock_pomodoros --user admin --days 90 --max-per-day 5 --clear
