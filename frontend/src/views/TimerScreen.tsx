@@ -1,8 +1,77 @@
-import { useState, useEffect } from 'react';
-import { Play, Pause, Square, Clock, Camera, AlertCircle, BrainCircuit, Settings2, AlertTriangle, X } from 'lucide-react';
+import { useState, useEffect, useRef } from 'react';
+import { Play, Pause, Square, Clock, Camera, AlertCircle, BrainCircuit, Settings2, AlertTriangle, X, ChevronDown } from 'lucide-react';
 import { useTimerStore } from '../store/timerStore';
 import { useTimerSocket } from '../hooks/useTimerSocket';
 import { devicesApi, type Device } from '../api/devices';
+
+interface CustomSelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string; online?: boolean }[];
+  placeholder: string;
+  icon: React.ReactNode;
+}
+
+/**
+ * 自定義下拉選單組件 - 用於取代原生 select 以便進行深度風格定制
+ */
+function CustomSelect({ value, onChange, options, placeholder, icon }: CustomSelectProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  const selectedOption = options.find(o => o.value === value);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  return (
+    <div className="relative w-full" ref={containerRef}>
+      <button
+        type="button"
+        onClick={() => setIsOpen(!isOpen)}
+        className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-2 shadow-sm w-full text-left transition-all hover:border-indigo-200"
+      >
+        <span className="text-slate-400 shrink-0">{icon}</span>
+        <span className="flex-1 text-sm font-bold text-slate-700 truncate">
+          {selectedOption ? selectedOption.label : placeholder}
+        </span>
+        <ChevronDown size={16} className={`text-slate-400 transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`} />
+      </button>
+
+      {isOpen && (
+        <div className="absolute top-full left-0 right-0 mt-2 bg-white/95 backdrop-blur-xl border border-slate-200 rounded-2xl shadow-2xl z-[120] overflow-hidden animate-in fade-in zoom-in-95 duration-200">
+          <div className="max-h-60 overflow-y-auto p-1.5 custom-scrollbar">
+            <button
+              onClick={() => { onChange(''); setIsOpen(false); }}
+              className={`w-full text-left px-4 py-3 rounded-xl text-sm font-bold transition-colors ${!value ? 'bg-indigo-50 text-indigo-600' : 'text-slate-500 hover:bg-slate-50'}`}
+            >
+              {placeholder}
+            </button>
+            {options.map((opt) => (
+              <button
+                key={opt.value}
+                onClick={() => { onChange(opt.value); setIsOpen(false); }}
+                className={`w-full text-left px-4 py-3 rounded-xl text-sm font-bold transition-colors flex items-center justify-between ${value === opt.value ? 'bg-indigo-50 text-indigo-600' : 'text-slate-700 hover:bg-slate-50'}`}
+              >
+                <span>{opt.label}</span>
+                {opt.online !== undefined && (
+                  <div className={`w-2 h-2 rounded-full ${opt.online ? 'bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]' : 'bg-slate-300'}`} />
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function TimerScreen() {
   const { status, isConnected, reset, setStatus } = useTimerStore();
@@ -87,32 +156,28 @@ export default function TimerScreen() {
         ) : status.state === 'IDLE' ? (
           <div className="w-full max-w-2xl space-y-3 animate-in fade-in duration-500">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {/* <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-2 shadow-sm">
-                <Clock size={16} className="text-slate-400 shrink-0" />
-                <select 
-                  value={selectedDevice}
-                  onChange={e => setSelectedDevice(e.target.value)}
-                  className="bg-transparent w-full text-sm font-bold outline-none text-slate-700"
-                >
-                  <option value="">-- 不使用硬體設備 --</option>
-                  {devices.filter(d => d.device_type === 'pomodoro').map(d => (
-                    <option key={d.id} value={d.id}>{d.device_name} {d.is_online ? '🟢' : '⚪'}</option>
-                  ))}
-                </select>
-              </div> */}
-              <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-2 shadow-sm">
-                <Camera size={16} className="text-slate-400 shrink-0" />
-                <select 
-                  value={selectedCamera}
-                  onChange={e => setSelectedCamera(e.target.value)}
-                  className="bg-transparent w-full text-sm font-bold outline-none text-slate-700"
-                >
-                  <option value="">-- 不啟動 AI 攝影機 --</option>
-                  {devices.filter(d => d.device_type === 'camera').map(d => (
-                    <option key={d.id} value={d.id}>{d.device_name} {d.is_online ? '🟢' : '⚪'}</option>
-                  ))}
-                </select>
-              </div>
+              {/* <CustomSelect 
+                value={selectedDevice}
+                onChange={setSelectedDevice}
+                placeholder="-- 不使用硬體設備 --"
+                icon={<Clock size={16} />}
+                options={devices.filter(d => d.device_type === 'pomodoro').map(d => ({
+                  value: d.id,
+                  label: d.device_name,
+                  online: d.is_online
+                }))}
+              /> */}
+              <CustomSelect 
+                value={selectedCamera}
+                onChange={setSelectedCamera}
+                placeholder="-- 不啟動 AI 攝影機 --"
+                icon={<Camera size={16} />}
+                options={devices.filter(d => d.device_type === 'camera').map(d => ({
+                  value: d.id,
+                  label: d.device_name,
+                  online: d.is_online
+                }))}
+              />
             </div>
             <div className="flex justify-between items-center">
               <div className="text-xs text-slate-400 font-mono font-bold flex items-center gap-2">
