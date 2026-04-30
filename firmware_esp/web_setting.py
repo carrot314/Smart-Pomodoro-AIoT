@@ -179,6 +179,9 @@ def get_html():
             </fieldset>
             <button type="submit">儲存並重啟設備</button>
         </form>
+        <form action="/reset" method="POST" onsubmit="return confirm('確定要還原所有設定為預設值嗎？這將會清除當前設定並重啟設備。');">
+            <button type="submit" style="background: #dc3545; margin-top: 15px;">還原預設設定</button>
+        </form>
     </div>
 </body>
 </html>"""
@@ -261,6 +264,23 @@ def start_server(dm=None):
                         conn.send(response)
                         conn.close()
                         reboot(dm)
+            elif request.startswith("POST /reset"):
+                try:
+                    with open("base.json", "r") as f_base:
+                        base_data = f_base.read()
+                    with open(CONFIG_FILE, "w") as f_conf:
+                        f_conf.write(base_data)
+                    response = "HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\n\n"
+                    response += "<h2>重置成功！</h2><p>設定已還原為預設值，系統重啟中...</p>"
+                    conn.send(response)
+                    conn.close()
+                    reboot(dm)
+                except Exception as e:
+                    print("Reset config error:", e)
+                    response = "HTTP/1.1 500 OK\nContent-Type: text/html; charset=utf-8\n\n"
+                    response += "<h2>重置失敗！</h2><p>發生錯誤，請稍後再試。</p>"
+                    conn.send(response)
+                    conn.close()
             elif request.startswith("GET /setting"):
                 import gc; gc.collect()
                 conn.send("HTTP/1.1 200 OK\nContent-Type: text/html; charset=utf-8\n\n")

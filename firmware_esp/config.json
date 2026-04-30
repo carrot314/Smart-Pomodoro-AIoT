@@ -10,12 +10,13 @@
   },
   "info": {
     "type": "pomodoro",
-    "key": "51b8dc957b45441f09138d2d36289214a6ed115eef5bf194bd74932d2283ed42"
+    "key": "d03d288a433056835c72ffac31bac1afa2dee1a37d11ba46256877cd78842e67"
   },
   "boot": {
     "debug": true,
     "background_apps": [
-      "wifiapp"
+      "wifiapp",
+      "wsapp"
     ]
   },
   "pomodoro": {

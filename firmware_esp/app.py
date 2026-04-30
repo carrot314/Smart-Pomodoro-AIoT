@@ -122,7 +122,7 @@ class AppManager:
             int | None: 電量百分比 0~100，若 ADC 尚未初始化則回傳 None。
         """
         _BAT_HYST = 3  # 閾值：差值超過此值才更新展示
-        BAT_V_MAX = 4.1  # 滿電電壓
+        BAT_V_MAX = 4.0  # 滿電電壓
         BAT_V_MIN = 3.0  # 空電電壓
 
         if not self._bat_adc:
