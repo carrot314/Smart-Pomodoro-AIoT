@@ -87,7 +87,7 @@ export default function TimerScreen() {
         ) : status.state === 'IDLE' ? (
           <div className="w-full max-w-2xl space-y-3 animate-in fade-in duration-500">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-2 shadow-sm">
+              {/* <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-2 shadow-sm">
                 <Clock size={16} className="text-slate-400 shrink-0" />
                 <select 
                   value={selectedDevice}
@@ -99,7 +99,7 @@ export default function TimerScreen() {
                     <option key={d.id} value={d.id}>{d.device_name} {d.is_online ? '🟢' : '⚪'}</option>
                   ))}
                 </select>
-              </div>
+              </div> */}
               <div className="bg-white p-3 rounded-xl border border-slate-200 flex items-center gap-2 shadow-sm">
                 <Camera size={16} className="text-slate-400 shrink-0" />
                 <select 

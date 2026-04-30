@@ -61,7 +61,7 @@ function SuccessRateRing({ rate }: { rate: number }) {
       </svg>
       <div className="relative z-10 flex flex-col items-center justify-center">
         <span className="text-3xl md:text-5xl font-black drop-shadow-lg leading-none mb-1">{Math.round(rate * 100)}%</span>
-        <span className="text-[10px] md:text-xs font-bold opacity-90 uppercase tracking-widest drop-shadow-md">完成率</span>
+        <span className="text-xs font-bold opacity-90 uppercase tracking-widest drop-shadow-md">完成率</span>
       </div>
     </div>
   );
@@ -118,7 +118,8 @@ export default function FocusGalaxy() {
     
     data.forEach(source => {
       source.top_cooccurrences.forEach(target => {
-        if (target.count > 0 && source.id < target.tag_id) {
+        // 僅保留關聯度 >= 5 的強連線
+        if (target.count >= 5 && source.id < target.tag_id) {
           links.push({
             source: source.id,
             target: target.tag_id,
@@ -134,27 +135,50 @@ export default function FocusGalaxy() {
     const getRadius = (count: number) => Math.sqrt(count) * nodeGrowth + nodeBaseR;
 
     const simulation = d3.forceSimulation(nodes as any)
-      .force("link", d3.forceLink(links).id((d: any) => d.id).distance(isMobile ? 60 : 100))
-      .force("charge", d3.forceManyBody().strength(isMobile ? -150 : -400))
+      .force("link", d3.forceLink(links).id((d: any) => d.id).distance(isMobile ? 80 : 150))
+      .force("charge", d3.forceManyBody().strength(isMobile ? -200 : -600))
       .force("center", d3.forceCenter(width / 2, height / 2))
       .force("collision", d3.forceCollide().radius((d: any) => getRadius(d.occurrence_count) + (isMobile ? 5 : 10)))
       // 加入向心力，確保沒有連線的孤立「星團」也會被拉向中心，避免漂走
       .force("x", d3.forceX(width / 2).strength(isMobile ? 0.08 : 0.05))
       .force("y", d3.forceY(height / 2).strength(isMobile ? 0.08 : 0.05));
 
+    // 加入金色光暈濾鏡定義
+    const defs = svg.append("defs");
+    const filter = defs.append("filter")
+      .attr("id", "gold-glow")
+      .attr("x", "-50%")
+      .attr("y", "-50%")
+      .attr("width", "200%")
+      .attr("height", "200%");
+    
+    filter.append("feGaussianBlur")
+      .attr("stdDeviation", "2.5")
+      .attr("result", "coloredBlur");
+    
+    const feMerge = filter.append("feMerge");
+    feMerge.append("feMergeNode").attr("in", "coloredBlur");
+    feMerge.append("feMergeNode").attr("in", "SourceGraphic");
+
     const link = container.append("g")
       .selectAll("line")
       .data(links)
       .join("line")
       .attr("stroke", (d: any) => {
-        // 四擋位顏色邏輯
-        if (d.value > 10) return "#818cf8"; // Indigo 400
-        if (d.value > 5) return "#6366f1";  // Indigo 500
-        if (d.value > 2) return "#4f46e5";  // Indigo 600
-        return "#3730a3"; // Indigo 800
+        // 嚴格五擋位多彩邏輯
+        if (d.value >= 20) return "#f59e0b"; // 擋位 1: 琥珀金 (金色光暈)
+        if (d.value >= 16) return "#10b981"; // 擋位 2: 翡翠綠
+        if (d.value >= 12) return "#8b5cf6"; // 擋位 3: 紫羅蘭
+        if (d.value >= 8)  return "#3b82f6"; // 擋位 4: 寶石藍
+        return "#94a3b8"; // 擋位 5: 板岩灰
       })
-      .attr("stroke-opacity", (d: any) => d.value > 1 ? 0.4 : 0.1)
-      .attr("stroke-width", d => Math.sqrt(d.value) * 2);
+      .attr("filter", (d: any) => d.value >= 20 ? "url(#gold-glow)" : null)
+      .attr("stroke-opacity", (d: any) => d.value >= 20 ? 0.9 : 0.6)
+      .attr("stroke-width", (d: any) => {
+        // 線寬從 1px 到 4px 精確映射
+        const width = ((d.value - 5) / (20 - 5)) * (4 - 1) + 1;
+        return Math.min(Math.max(width, 1), 4);
+      });
 
     const node = container.append("g")
       .selectAll("g")
@@ -190,7 +214,8 @@ export default function FocusGalaxy() {
       .attr("class", "font-black pointer-events-none")
       .style("font-size", d => {
         const radius = getRadius(d.occurrence_count);
-        return Math.min(radius * 0.45, 18 / (d.name.length * 0.1)) + "px";
+        const dynamicSize = Math.min(radius * 0.45, 18 / (d.name.length * 0.1));
+        return Math.max(12, dynamicSize) + "px"; // 保底 12px
       });
 
     node.on("click", (event, d: any) => {
@@ -277,7 +302,7 @@ export default function FocusGalaxy() {
               <div className="bg-indigo-600 p-2 md:p-2.5 rounded-2xl shadow-lg shadow-indigo-500/40 text-white"><TrendingUp size={24} className="md:w-7 md:h-7" /></div>
               專注星系
             </h2>
-            <p className="text-slate-500 text-[10px] md:text-[11px] font-black uppercase tracking-[0.5em] mt-2 md:mt-3 ml-1">空間標籤探索器</p>
+            <p className="text-slate-500 text-xs font-black uppercase tracking-[0.5em] mt-2 md:mt-3 ml-1">空間標籤探索器</p>
           </div>
         )}
       </div>
@@ -319,14 +344,14 @@ export default function FocusGalaxy() {
                   <h3 className="text-4xl md:text-5xl font-black tracking-tighter">{selectedTag.name}</h3>
                 </div>
                 <div className="bg-slate-50 px-4 py-2 rounded-xl border border-slate-100 flex flex-col items-end shadow-sm">
-                   <span className="text-[9px] font-black text-slate-400 uppercase">識別碼</span>
+                   <span className="text-xs font-black text-slate-400 uppercase">識別碼</span>
                    <span className="text-xs font-mono font-bold text-slate-600">#{selectedTag.id.toString().padStart(4, '0')}</span>
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-6 mb-10">
                 <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100 shadow-sm">
-                  <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-2">
+                  <div className="text-xs font-black text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-2">
                     <Activity size={12}/> 累計專注次數
                   </div>
                   <div className="flex items-baseline gap-2">
@@ -335,7 +360,7 @@ export default function FocusGalaxy() {
                   </div>
                 </div>
                 <div className="bg-slate-50 p-6 rounded-3xl border border-slate-100 shadow-sm">
-                  <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-2">
+                  <div className="text-xs font-black text-slate-400 uppercase tracking-widest mb-2 flex items-center gap-2">
                     <TrendingUp size={12}/> 成功達成目標
                   </div>
                   <div className="flex items-baseline gap-2">
@@ -347,13 +372,13 @@ export default function FocusGalaxy() {
 
               {/* 共現關聯 */}
               <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">標籤共現關聯 (同步能量)</p>
+                <p className="text-xs font-black text-slate-400 uppercase tracking-[0.2em] mb-4">標籤共現關聯 (同步能量)</p>
                 <div className="flex flex-wrap gap-2">
                   {selectedTag.top_cooccurrences.length > 0 ? (
                     selectedTag.top_cooccurrences.slice(0, 5).map(co => (
                       <div key={co.tag_id} className="bg-slate-50 hover:bg-slate-100 px-4 py-2 rounded-xl border border-slate-100 flex items-center gap-3 transition-colors group/item cursor-default shadow-sm">
                          <span className="font-bold text-sm text-slate-600 group-hover/item:text-slate-800">{co.tag_name}</span>
-                         <span className="text-[10px] font-black bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-lg border border-indigo-200">{co.count}</span>
+                         <span className="text-xs font-black bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-lg border border-indigo-200">{co.count}</span>
                       </div>
                     ))
                   ) : (
@@ -368,7 +393,7 @@ export default function FocusGalaxy() {
       </div>
 
       {/* 底部指導文字 */}
-      <div className={`absolute bottom-10 left-10 text-slate-400 text-[10px] font-black uppercase tracking-[0.4em] flex items-center gap-3 transition-opacity duration-700 ${selectedTag ? 'opacity-0' : 'opacity-100'}`}>
+      <div className={`absolute bottom-10 left-10 text-slate-400 text-xs font-black uppercase tracking-[0.4em] flex items-center gap-3 transition-opacity duration-700 ${selectedTag ? 'opacity-0' : 'opacity-100'}`}>
          <MousePointer2 size={12}/> 導航標籤星系 • 點擊星球以進入內部
       </div>
     </div>
