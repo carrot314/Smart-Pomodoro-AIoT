@@ -83,3 +83,103 @@ def build_server_url(protocol: str, path: str = "") -> str:
         return f"{base_url}{path}"
 
     return base_url
+
+
+# ---------------------------------------------------------------------------
+# 全域配置讀寫 (Settings/Config)
+# ---------------------------------------------------------------------------
+
+
+def load_config() -> dict:
+    """讀取並回傳系統配置 (config.json)
+
+    若檔案不存在或損壞，則回傳具有預設結構的字典。
+
+    Returns:
+        dict: 包含了 wifi, server, info, boot, pomodoro 等區塊的配置字典。
+    """
+    try:
+        with open("config.json") as f:
+            return ujson.load(f)
+    except Exception:
+        return {
+            "wifi": {"ssid": "", "password": ""},
+            "server": {"url": "smart-pomodoro.com", "port": None, "timeout": 5},
+            "info": {"type": "pomodoro", "key": ""},
+            "boot": {"debug": True},
+            "pomodoro": {
+                "learning_t": 25,
+                "short_rest_t": 5,
+                "long_rest_t": 15,
+                "long_rest_interval": 4,
+                "target_count": 4,
+            },
+        }
+
+
+def save_config(new_data: dict) -> bool:
+    """更新並儲存系統配置 (config.json)
+
+    依據傳入的表單數據 (new_data) 更新配置，其餘未提及欄位保持原樣。
+
+    Args:
+        new_data (dict): 包含更新項目的字典。通常來自 WebForm 提交的資料。
+
+    Returns:
+        bool: 儲存成功回傳 True，否則回傳 False。
+    """
+    try:
+        current_config = load_config()
+
+        if "ssid" in new_data:
+            current_config.setdefault("wifi", {})["ssid"] = new_data["ssid"]
+        if "pwd" in new_data:
+            current_config.setdefault("wifi", {})["password"] = new_data["pwd"]
+
+        if "srv_url" in new_data:
+            current_config.setdefault("server", {})["url"] = new_data["srv_url"]
+
+        if "srv_port" in new_data:
+            try:
+                if new_data["srv_port"]:
+                    current_config.setdefault("server", {})["port"] = int(
+                        new_data["srv_port"]
+                    )
+                else:
+                    current_config.setdefault("server", {})["port"] = None
+            except Exception:
+                pass
+
+        if "inf_type" in new_data:
+            current_config.setdefault("info", {})["type"] = new_data["inf_type"]
+
+        if "boot_dbg" in new_data:
+            current_config.setdefault("boot", {})["debug"] = (
+                True if new_data["boot_dbg"] == "on" else False
+            )
+        elif new_data:
+            # If form was submitted but checkbox wasn't checked, it might be off.
+            # Only do this if we are certain it's a full form save.
+            current_config.setdefault("boot", {})["debug"] = False
+
+        p = current_config.setdefault("pomodoro", {})
+        if "p_learn" in new_data:
+            try:
+                p["learning_t"] = int(new_data["p_learn"])
+            except Exception:
+                pass
+        if "p_s_rest" in new_data:
+            try:
+                p["short_rest_t"] = int(new_data["p_s_rest"])
+            except Exception:
+                pass
+
+        with open("config.json", "w") as f:
+            ujson.dump(current_config, f)
+        return True
+    except Exception as e:
+        log(f"Save Config Error: {e}")
+        return False
+
+
+

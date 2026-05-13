@@ -1,0 +1,2931 @@
+openapi: 3.0.3
+info:
+  title: Smart Pomodoro API
+  version: 0.9.0
+paths:
+  /accounts/login/:
+    post:
+      operationId: accounts_login_create
+      description: |-
+        使用 user_id 或 email 搭配密碼登入，返回認證 token 與用戶資訊。
+
+        - 前端傳入 `id_or_email` 欄位，後端會自動判斷是 user_id 還是 email （依據是否包含 `@` 符號），並透過 `UseridOrEmailBackend` 進行驗證。
+        - `user_id` 僅允許英文字母與數字。
+      summary: 用戶登入
+      tags:
+      - 賬號
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/登入請求Request'
+            examples:
+              使用UserId登入:
+                value:
+                  id_or_email: admin2
+                  password: '123456'
+                summary: 以 user_id 登入
+                description: 傳入 user_id（僅限英文數字）與密碼
+              使用Email登入:
+                value:
+                  id_or_email: admin@example.com
+                  password: '123456'
+                summary: 以 email 登入
+                description: 傳入 email 與密碼
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/登入請求Request'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/登入請求Request'
+        required: true
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/登入成功回應'
+          description: 登入成功，返回 token、過期時間與用戶資訊
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                登入失敗回應:
+                  value:
+                    non_field_errors:
+                    - Unable to log in with provided credentials.
+                  summary: 認證失敗
+                  description: user_id / email 或密碼錯誤時返回
+                無效的使用者:
+                  value:
+                    error: 無效的使用者
+                  summary: 無效的使用者
+                  description: 提供的帳號資訊在系統中為無效狀態（例如已註銷）
+                重試次數過多:
+                  value:
+                    error: 登入失敗，請重試
+                  summary: 登入失敗
+                  description: 當系統自動重試清理 token 後仍無法登入時返回
+          description: 請求資料格式錯誤或認證失敗
+  /accounts/logout/:
+    post:
+      operationId: accounts_logout_create
+      description: 登出當前用戶，並使當前 token 失效。
+      summary: 登出
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      responses:
+        '204':
+          description: 登出成功
+        '401':
+          description: 未授權，或 token 無效
+  /accounts/register/:
+    post:
+      operationId: accounts_register_create
+      description: 創建新的賬號
+      summary: 創建賬號
+      tags:
+      - 賬號
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/註冊成功回應'
+          description: 校驗數據無誤後將賬號存儲到資料庫中，返回賬號信息
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                創建失敗:
+                  value:
+                    錯誤字段:
+                    - 錯誤原因
+                  summary: 創建信息未通過
+                  description: 填寫的信息存在錯誤內容
+          description: 數據有問題時回傳錯誤原因
+  /accounts/users/:
+    get:
+      operationId: accounts_user_list
+      description: 支持通過傳參進行過濾查詢，並支援分頁與排序
+      summary: 查詢賬號列表
+      parameters:
+      - in: query
+        name: email
+        schema:
+          type: string
+        description: 依 email 模糊過濾
+      - in: query
+        name: page
+        schema:
+          type: integer
+        description: 頁碼，處於第一頁時不顯示
+      - in: query
+        name: page_size
+        schema:
+          type: integer
+        description: 每頁顯示筆數
+      - in: query
+        name: user_id
+        schema:
+          type: string
+        description: 依 user_id（僅限英文數字）模糊過濾
+      - in: query
+        name: username
+        schema:
+          type: string
+        description: 依 username（顯示名稱，支援多語言）模糊過濾
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/賬號列表'
+          description: 分頁列表回應
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                查詢失敗:
+                  value:
+                    detail: 無效的頁面。
+                  summary: 查詢失敗範例
+                  description: 給出的 page 值不合法
+          description: 頁數不合要求
+  /accounts/users/{user_id}/:
+    get:
+      operationId: accounts_user_detail
+      description: 傳入一個 賬號 的 ID，獲得其公開信息
+      summary: 獲得特定 賬號 的信息
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+        description: 賬號 的 ID
+        required: true
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: 傳入的 賬號 ID 存在則回傳該 賬號 數據
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                查詢失敗:
+                  value:
+                    detail: Not found.
+                  summary: 傳入的 賬號 ID 不存在
+          description: 傳入的 賬號 ID 不存在或已刪除
+    put:
+      operationId: accounts_users_update
+      description: 更新已有賬號
+      summary: 更新賬號
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+        description: 傳入的賬號 ID
+        required: true
+      tags:
+      - 賬號
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/UserRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+          description: 校驗數據無誤後將賬號存儲到資料庫中，返回賬號信息
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                更新失敗:
+                  value:
+                    錯誤字段:
+                    - 錯誤原因
+                  summary: 更新信息未通過
+                  description: 填寫的信息存在錯誤內容
+          description: 數據有問題時回傳錯誤原因
+        '403':
+          description: 無權限用戶試圖操作時拒絕本次行為
+    delete:
+      operationId: accounts_users_destroy
+      description: 用戶可註銷/刪除自己的賬號。後端實現部分為軟刪除
+      summary: 註銷/刪除賬號
+      parameters:
+      - in: path
+        name: user_id
+        schema:
+          type: string
+        description: 要操作的賬號 ID
+        required: true
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          description: 驗證為本人操作後將賬號進行軟刪除隱藏，狀態碼200
+        '403':
+          description: 若非傳遞註銷/刪除操作的非用戶本人，則拒絕操作，狀態碼403
+  /accounts/users/check/{user_id_or_email}/:
+    get:
+      operationId: accounts_users_check_retrieve
+      description: 透過 user_id 或 email 查詢使用者是否啟用
+      summary: 檢查賬號是否啟用
+      parameters:
+      - in: path
+        name: user_id_or_email
+        schema:
+          type: string
+        description: 檢查 user_id 或 email是否存在
+        required: true
+      tags:
+      - 賬號
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          description: 賬號可使用
+        '403':
+          description: 賬號未啟用
+        '404':
+          description: 賬號不存在
+  /devices/:
+    get:
+      operationId: devices_list
+      description: 取得當前登入使用者擁有的所有裝置，支援分頁與過濾。
+      summary: 查詢設備列表
+      parameters:
+      - in: query
+        name: device_id
+        schema:
+          type: string
+      - in: query
+        name: device_name
+        schema:
+          type: string
+      - in: query
+        name: device_type
+        schema:
+          type: string
+      - in: query
+        name: is_active
+        schema:
+          type: boolean
+      - in: query
+        name: is_online
+        schema:
+          type: boolean
+      - in: query
+        name: owner
+        schema:
+          type: string
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - 設備
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedDeviceList'
+          description: 回傳當前使用者的裝置列表
+    post:
+      operationId: devices_create
+      description: 新增一個裝置，owner 會自動綁定為當前登入的使用者，key 由後端自動產生。
+      summary: 新增設備
+      tags:
+      - 設備
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+            examples:
+              新增番茄鐘:
+                value:
+                  id: <芯片id>
+                  device_name: 我的番茄鐘
+                  device_type: pomodoro
+              新增攝影機:
+                value:
+                  id: <芯片id>
+                  device_name: 客廳攝影機
+                  device_type: camera
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeviceRegisterRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DeviceRegister'
+          description: 裝置建立成功
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                建立失敗:
+                  value:
+                    device_name:
+                    - 此欄位為必填。
+          description: 資料驗證失敗
+  /devices/{id}/:
+    get:
+      operationId: devices_retrieve
+      description: 依 ID 取得特定裝置的詳細資訊。
+      summary: 取得特定設備詳情
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          description: 裝置芯片ID
+        required: true
+      tags:
+      - 設備
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: 回傳裝置詳細資訊
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                查詢失敗:
+                  value:
+                    detail: Not found.
+          description: 裝置不存在
+    put:
+      operationId: devices_update
+      description: 使用 PUT 完整更新指定裝置的所有可寫欄位。
+      summary: 完整更新設備
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          description: 裝置芯片ID
+        required: true
+      tags:
+      - 設備
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/DeviceRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: 更新成功，回傳更新後的裝置資訊
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 資料驗證失敗
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 裝置不存在
+    patch:
+      operationId: devices_partial_update
+      description: 使用 PATCH 只更新指定欄位，不需要傳入所有欄位。
+      summary: 部分更新設備
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          description: 裝置芯片ID
+        required: true
+      tags:
+      - 設備
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+            examples:
+              只改裝置名稱:
+                value:
+                  device_name: 臥室番茄鐘
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedDeviceRequest'
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Device'
+          description: 部分更新成功
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 資料驗證失敗
+    delete:
+      operationId: devices_destroy
+      description: 刪除指定的裝置（硬刪除）。
+      summary: 刪除設備
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          description: 裝置芯片ID
+        required: true
+      tags:
+      - 設備
+      security:
+      - knoxApiToken: []
+      responses:
+        '204':
+          description: 刪除成功，無回傳內容
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 裝置不存在
+  /devices/broadcast/:
+    get:
+      operationId: devices_broadcast_retrieve
+      description: 查詢 UDP 廣播腳本是否正在執行中。
+      summary: 查詢廣播狀態
+      tags:
+      - 廣播控制
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/廣播狀態回應'
+          description: 回傳當前廣播是否執行中
+    post:
+      operationId: devices_broadcast_create
+      description: '傳入 `{"action": "start"}` 或 `{"action": "stop"}` 來啟動或停止 UDP 廣播。'
+      summary: 控制廣播開關
+      tags:
+      - 廣播控制
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/廣播控制請求Request'
+            examples:
+              啟動廣播:
+                value:
+                  action: start
+              停止廣播:
+                value:
+                  action: stop
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/廣播控制請求Request'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/廣播控制請求Request'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/廣播操作回應'
+          description: 操作成功
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                廣播已在執行:
+                  value:
+                    status: 廣播已經在執行中
+                無效指令:
+                  value:
+                    error: 無效的指令
+          description: 操作失敗或無效指令
+  /devices/check_key/{device_id}/:
+    get:
+      operationId: devices_check_key_retrieve
+      description: |-
+        給 ESP32 等設備輪詢領取 Key 的專用端點。
+
+        這是一個特殊端點，**不需要**登入認證，但是：
+        1. 僅允許憑 `device_id` 領取。
+        2. 設備在資料庫必須是被註冊的狀態（前端已新增該設備）。
+        3. 每台設備的 Key 只能成功被領取一次（閱後即焚標記），具有防護機制。
+      summary: 查詢並領取設備憑證 (Key)
+      parameters:
+      - in: path
+        name: device_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - 設備
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/領取成功或等待中'
+              examples:
+                等待審核(pending):
+                  value:
+                    status: pending
+                  summary: 等待審核 (pending)
+                領取成功(success):
+                  value:
+                    status: success
+                    key: e3b0c44298fc1c14...
+                  summary: 領取成功 (success)
+          description: 狀態回傳（pending/success）
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                缺少ID:
+                  value:
+                    error: 缺少 chip_id 參數
+                  summary: 缺少 ID
+          description: 缺少必要參數
+        '403':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                已被領取過:
+                  value:
+                    status: already_provisioned
+                    error: 此設備的 Key 已被領取。若需重新配對，請在後台刪除設備後重試。
+          description: Key 已被領取過，拒絕再次提供
+  /devices/ws/pairing/docs/:
+    get:
+      operationId: devices_ws_pairing_docs_retrieve
+      description: "\n## ⚠️ 此端點為 WebSocket，非 HTTP 請求\n\n> 連線網址：`ws://{{host}}/devices/ws/pairing/`\n\n---\n\n##
+        連線流程\n\n| 步驟 | 方向 | 說明 |\n|:---:|:---:|:---|\n| 1 | Client → Server | 建立 WebSocket
+        連線 |\n| 2 | Server | 自動開始監聽 UDP Port `50005` 等待設備廣播 |\n| 3 | Server → Client
+        | 每當偵測到新設備，立即推送 **Text Frame (JSON)** |\n| 4 | Client → Server | 斷開連線後，Server
+        自動釋放 UDP Socket |\n\n---\n\n## 伺服器推送格式 (Server → Client)\n\n當區域網路內有設備（ESP32）透過
+        UDP 廣播發現自己時，\n伺服器會將封包內容加上 `ip` 欄位後，以 **JSON 字串**推送給前端。\n\n範例 payload：\n```json\n{\n
+        \ \"ip\": \"192.168.1.105\",\n  \"chip_id\": \"abc123ef\",\n  \"device_type\":
+        \"pomodoro\",\n}\n```\n\n---\n\n## 注意事項\n- 同一時間只允許一個 WebSocket 連線監聽（唯一的 UDP
+        Socket 綁定在 Port 50005）\n- 斷線後 UDP Socket 會自動釋放，無需手動清理\n        "
+      summary: 【WS】設備配對 - 監聽 UDP 廣播
+      tags:
+      - 設備配對
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/設備配對推送訊息'
+              examples:
+                發現一個番茄鐘:
+                  value:
+                    ip: 192.168.1.105
+                    chip_id: abc123ef
+                    device_type: pomodoro
+                發現一個攝影機:
+                  value:
+                    ip: 192.168.1.200
+                    chip_id: deadbeef
+                    device_type: camera
+          description: 伺服器推送的設備發現訊息
+  /devices/ws/status/{device_id}/docs/:
+    get:
+      operationId: devices_ws_status_docs_retrieve
+      description: "\n## ⚠️ 此端點為 WebSocket，非 HTTP 請求\n\n> 連線網址：`ws://{{host}}/devices/ws/status/<device_id>/`\n\n---\n\n##
+        建立連線特性\n- 連線時需附帶 HTTP Header `X-Device-Key`，Server 會驗證 ID 與 Key，\n  驗證失敗將回傳
+        `{\"type\": \"error\", \"code\": \"AUTH_FAILED\"}` 後關閉連線 (code=4001)。\n- 連線成功後，Server
+        自動更新設備為 `is_online=True` 並記錄 `last_seen`。\n- 連線成功的第一時間，Server 會主動下發時間同步訊息
+        (不帶 type)。\n\n```json\n{\n  \"status\": \"alive\",\n  \"datetime\": [2026,
+        3, 23, 1, 16, 20, 30, 0]\n}\n```\n\n---\n\n## 訊息通訊格式 (Client <-> Server)\n\n###
+        1. 心跳機制 (Ping / Pong)\n\n設備定時發送 Ping 維持連線並同步時間：\n\n- **Client 發送**: `{\"type\":
+        \"ping\"}`\n- **Server 回應**:\n```json\n{\"type\": \"pong\", \"status\": \"alive\",
+        \"datetime\": [2026, 4, 9, 3, 16, 3, 41, 0]}\n```\n\n> `datetime` 格式為 `[year,
+        month, day, weekday, hour, minute, second, 0]`，\n> 供 MicroPython 設備直接呼叫 `machine.RTC().datetime()`
+        使用。\n\n---\n\n### 2. 攝影機串流位址上報 (stream_info)\n\n**僅供 ESP32-CAM 等攝影機類型設備使用**。設備連線後主動上報自身串流位址，\nServer
+        將位址存入 Cache，供 `pomodoros` 模組在使用者啟動番茄鐘時通知 Vision Manager 啟動解析。\n\n- **Client
+        發送**:\n```json\n{\n  \"type\": \"stream_info\",\n  \"ip\": \"192.168.1.150\",\n
+        \ \"port\": 80,\n  \"path\": \"/stream\"\n}\n```\n\n| 欄位 | 類型 | 必填 | 說明 |\n|:---|:---:|:---:|:---|\n|
+        `type` | str | ✅ | 固定為 `\"stream_info\"` |\n| `ip` | str | ✅ | 攝影機串流位址（區域網路
+        IP）|\n| `port` | int | ❌ | HTTP 串流埠號，預設 `80` |\n| `path` | str | ❌ | 串流路徑，預設為空字串，最終合成
+        `http://{ip}:{port}/{path}` |\n\n- **Server 成功回應**: `{\"type\": \"register_cam_ack\",
+        \"status\": \"success\"}`\n\n> **注意**：Server 斷線時會自動清除 Cache 並通知 Vision Manager
+        停止解析。\n\n---\n\n### 3. 番茄鐘生命週期上報 (pomo_state)\n\n當硬體端番茄鐘狀態改變時主動上報，主要用於觸發 AI
+        Vision Worker。\n\n- **Client 發送**:\n  - 開始時：`{\"type\": \"pomo_state\", \"action\":
+        \"start\"}`\n  - 結束時：`{\"type\": \"pomo_state\", \"action\": \"stop\"}`\n\nServer
+        收到 `start` 時會自動尋找同一帳號下的攝影機並啟動分析；\n收到 `stop` 時停止分析。無直接回傳訊息。\n\n---\n\n### 4.
+        AI 觸發指令推播 (pomo_cmd) (Server -> Client)\n\n當背景 Vision Worker 偵測到特定事件（如睡著、無人），或疲勞恢復時，\nServer
+        會轉譯成番茄鐘控制指令推送給硬體。\n\n- **Server 推送**:\n```json\n{\n  \"type\": \"pomo_cmd\",\n
+        \ \"action\": \"pause\",\n  \"reason\": \"Sleeping\"\n}\n```\n\n| action |
+        觸發事件 / reason | 說明 |\n|:---|:---|:---|\n| `\"pause\"` | `\"Sleeping\"` | 偵測到閉眼
+        |\n| `\"pause\"` | `\"No_Face\"` | 畫面無人 |\n| `\"resume\"` | `\"Normal\"` |
+        使用者回來了 |\n\n> 為了避免洗版，相同 `action` 預設每 5 秒最多推播一次（節流）。\n\n---\n\n### 5. 其他未知類型\n\n若
+        Server 收到未知的 `type`，會在 Server 端記錄 log 但**不回傳**任何訊息給設備。\n        "
+      summary: 【WS】設備狀態與控制 - 持久連線
+      parameters:
+      - in: path
+        name: device_id
+        schema:
+          type: string
+        required: true
+      tags:
+      - 設備狀態與同步
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/設備狀態與操作訊息'
+          description: 伺服器回應或推送的訊息結構
+  /filesmanage/images/:
+    get:
+      operationId: filesmanage_images_list
+      description: 獲得所有已上傳的圖片清單（不含分頁）
+      summary: 查詢圖片列表
+      tags:
+      - 圖片
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ImageFile'
+          description: ''
+    post:
+      operationId: filesmanage_images_create
+      description: 創建新的圖片
+      summary: 創建圖片
+      tags:
+      - 圖片
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/收到圖片Request'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/回傳圖片信息'
+          description: 校驗數據無誤後將圖片存儲到資料庫中，返回圖片信息
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                創建失敗:
+                  value:
+                    錯誤字段:
+                    - 錯誤原因
+                  summary: 創建信息未通過
+                  description: 填寫的信息存在錯誤內容
+          description: 數據有問題時回傳錯誤原因
+        '403':
+          description: 無權限用戶試圖操作時拒絕本次行為
+    delete:
+      operationId: filesmanage_images_destroy
+      description: 透過 URL 參數傳入要刪除的圖片 ID，使用逗號分隔
+      summary: 刪除多張圖片
+      parameters:
+      - in: query
+        name: ids
+        schema:
+          type: string
+        description: '要刪除的圖片 ID，以逗號分隔 (例如: 1,2,3)'
+        required: true
+      tags:
+      - 圖片
+      security:
+      - knoxApiToken: []
+      responses:
+        '204':
+          description: 刪除成功
+        '400':
+          description: 參數格式錯誤
+  /pomodoros/:
+    get:
+      operationId: pomodoros_list
+      description: |-
+        取得番茄鐘紀錄列表，支援分頁與多種過濾條件。
+
+        ### 說明：
+        - **列表模式**下，`tags` 欄位會回傳標籤的**物件詳情**（ID 與名稱）。
+        - 支援多種過濾參數。
+      summary: 查詢番茄鐘紀錄列表
+      parameters:
+      - in: query
+        name: camera
+        schema:
+          type: string
+        description: 依攝影機 ID 過濾
+      - in: query
+        name: device
+        schema:
+          type: string
+        description: 依裝置 ID 過濾
+      - in: query
+        name: is_completed
+        schema:
+          type: boolean
+        description: 依完成狀態過濾
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - in: query
+        name: start_time_after
+        schema:
+          type: string
+        description: '篩選開始時間 ≥ 指定日期（格式: YYYY-MM-DD）'
+      - in: query
+        name: start_time_before
+        schema:
+          type: string
+        description: '篩選開始時間 ≤ 指定日期（格式: YYYY-MM-DD）'
+      - in: query
+        name: tags
+        schema:
+          type: string
+        description: 依標籤名稱過濾，多個標籤以逗號分隔（OR 邏輯）
+      - in: query
+        name: user
+        schema:
+          type: string
+        description: 依使用者 user_id 過濾
+      tags:
+      - 番茄鐘紀錄
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedPomodoroListList'
+          description: 回傳番茄鐘紀錄列表
+    post:
+      operationId: pomodoros_create
+      description: |-
+        新增一筆番茄鐘紀錄。
+
+        ### 欄位說明
+        - `user`: 自動綁定為當前登入使用者。
+        - `tags`: **標籤名稱列表** (例如 `['Python', 'Django']`)。若標籤名稱不存在，後端會自動建立並關聯。
+        - `history`: 狀態變化歷程，每筆格式為 `{time, change, msg}`。
+          - `time`: Unix 時間戳 (float)
+          - `change`: 狀態轉換 `[from, to]`，整數值對應 PomodoroState
+          - `msg`: 操作資訊，格式為 `[代號]用戶備注`，可為 null
+
+        ### 操作代號 (ActionCode) 對照
+        | 代號 | 說明 |
+        |:---:|:---|
+        | 100 | 用戶備注（無特定動作，僅記錄備注）|
+        | 101 | 用戶主動停止 |
+        | 102 | 用戶主動暫停 |
+        | 103 | 用戶主動恢復 |
+        | 201 | AI 偵測無人臉 |
+        | 202 | AI 偵測睡著 |
+        | 203 | AI 偵測打哈欠 |
+        | 204 | AI 偵測使用者回來自動恢復 |
+
+        - `is_completed`: 標記此番茄鐘是否成功完成。
+      summary: 新增番茄鐘紀錄
+      tags:
+      - 番茄鐘紀錄
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PomodoroCreateRequest'
+            examples:
+              新增完成的番茄鐘並自動建立標籤:
+                value:
+                  device: esp32-001
+                  camera: cam-001
+                  start_time: '2026-03-19T08:00:00+08:00'
+                  end_time: '2026-03-19T08:25:00+08:00'
+                  history:
+                  - time: 1710892800.0
+                    change:
+                    - 0
+                    - 2
+                    msg: null
+                  - time: 1710893400.0
+                    change:
+                    - 2
+                    - 1
+                    msg: '[102]午後很睏'
+                  - time: 1710894300.0
+                    change:
+                    - 1
+                    - 0
+                    msg: '[101]'
+                  tags:
+                  - django
+                  - python
+                  - IOT
+                  summary: 開發番茄鐘後端功能
+                  is_completed: true
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PomodoroCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PomodoroCreateRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pomodoro'
+          description: 紀錄建立成功
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 資料驗證失敗
+  /pomodoros/{id}/:
+    get:
+      operationId: pomodoros_retrieve
+      description: |-
+        依 ID 取得特定的詳細資訊。
+
+        ### history 輸出格式
+        每筆 history 代表一個完整時間段，欄位包含
+        - `start_time` / `end_time`：進入與離開此狀態的時間（UTC+8 ISO 8601）
+        - `state`：狀態名稱（IDLE / WORK / PAUSE / LEARNING / REST）
+        - `duration`：此段持續分鐘，最後一筆為 null
+        - `action_code` / `action_name`：操作代號與說明（唯讀）
+        - `note`：用戶備注（可 PATCH 修改）
+
+        ### tags 輸出格式
+        **詳情模式**下，`tags` 欄位回傳的是**標籤名稱列表**。
+      summary: 取得特定番茄鐘紀錄詳情
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 番茄鐘.
+        required: true
+      tags:
+      - 番茄鐘紀錄
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PomodoroResponse'
+          description: 回傳番茄鐘紀錄詳細資訊（history 為語義化時間段格式）
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+              examples:
+                查詢失敗:
+                  value:
+                    detail: Not found.
+          description: 紀錄不存在
+    put:
+      operationId: pomodoros_update
+      description: |-
+        使用 PUT 完整更新指定番茄鐘紀錄。
+
+        ### history 輸入說明
+        可直接將 GET 取得的語義化 history 原地修改後传回，後端自動識別格式。
+        - `action_code` / `action_name` / `duration` 為唯讀，將被忽略
+        - `note` 可修改，將寘入 msg 的 [code]note 格式
+
+        ### tags 說明
+        支援透過 `tags` 名稱列表更新標籤，若標籤不存在會自動建立。也接受 GET 取得的 [{id, name}] 物件列表格式。
+      summary: 完整更新番茄鐘紀錄
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 番茄鐘.
+        required: true
+      tags:
+      - 番茄鐘紀錄
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PomodoroRequestRequest'
+            examples:
+              PATCH-修改History中的Note:
+                value:
+                  history:
+                  - start_time: '2026-04-16T10:00:00+08:00'
+                    end_time: '2026-04-16T10:30:00+08:00'
+                    state: WORK
+                    duration: 30.0
+                    action_code: 102
+                    action_name: 用戶主動暫停
+                    note: 小改了一下備注
+                  - start_time: '2026-04-16T10:30:00+08:00'
+                    end_time: null
+                    state: PAUSE
+                    duration: null
+                    action_code: null
+                    action_name: null
+                    note: null
+                summary: PATCH - 修改 history 中的 note
+                description: 前端取得 GET 資料後，只修改 note 欄位後回傳
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PomodoroRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PomodoroRequestRequest'
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PomodoroResponse'
+          description: 更新成功，回傳更新後的紀錄
+        '404':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 紀錄不存在
+    patch:
+      operationId: pomodoros_partial_update
+      description: |-
+        使用 PATCH 只更新指定欄位。
+
+        ### 常見用途
+        - 只更新 `summary` 或 `is_completed`
+        - 修改 history 中特定筆的 `note`
+
+        history/tags 輸入規則與 PUT 相同。
+      summary: 部分更新番茄鐘紀錄
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 番茄鐘.
+        required: true
+      tags:
+      - 番茄鐘紀錄
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedPomodoroRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedPomodoroRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedPomodoroRequestRequest'
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PomodoroResponse'
+          description: 部分更新成功，回傳完整紀錄
+    delete:
+      operationId: pomodoros_destroy
+      description: 刪除指定的番茄鐘紀錄（硬刪除）。
+      summary: 刪除番茄鐘紀錄
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 番茄鐘.
+        required: true
+      tags:
+      - 番茄鐘紀錄
+      security:
+      - knoxApiToken: []
+      responses:
+        '204':
+          description: 刪除成功
+  /pomodoros/device-upload/:
+    post:
+      operationId: pomodoros_device_upload_create
+      description: |
+        提供 ESP32 等硬體設備直接上傳**已完成或已中斷**的完整番茄鐘紀錄。
+
+        ### 特性說明：
+        - **認證機制**：需於 HTTP Header 提供 `X-Device-ID` 與 `X-Device-Key`，不需要 User Token。
+        - **自動綁定**：系統會透過 Header 自動識別並綁定對應的 `user` 與 `device`，Request Body 內不需提供。
+        - **MicroPython 時間戳相容**：針對 ESP32 使用從 2000-01-01 起算的 MicroPython 紀元，
+          此 API 支援自動將數值類型的 `start_time` 與 `history.time` 轉換為標準 Unix 紀元（自動加上 946684800 秒）。若傳入標準 ISO 8601 字串亦可正常接收。
+      summary: 設備專用 - 上傳完整番茄鐘紀錄
+      parameters:
+      - in: header
+        name: X-Device-ID
+        schema:
+          type: string
+        description: 設備的芯片 ID
+        required: true
+      - in: header
+        name: X-Device-Key
+        schema:
+          type: string
+        description: 設備專屬憑證 Token
+        required: true
+      tags:
+      - 番茄鐘紀錄
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PomodoroCreateRequest'
+            examples:
+              ESP32上傳完整紀錄(數值時間戳):
+                value:
+                  start_time: 766022400
+                  is_completed: true
+                  history:
+                  - time: 766022400
+                    change:
+                    - 0
+                    - 2
+                    msg: null
+                  - time: 766023900
+                    change:
+                    - 2
+                    - 1
+                    msg: '[102]'
+                  - time: 766024500
+                    change:
+                    - 1
+                    - 0
+                    msg: '[101]'
+                  tags:
+                  - 硬體
+                summary: ESP32 上傳完整紀錄 (數值時間戳)
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PomodoroCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PomodoroCreateRequest'
+        required: true
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pomodoro'
+          description: 紀錄建立成功
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 資料驗證失敗
+        '401':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 認證失敗 (或回傳 403)
+  /pomodoros/heatmap/:
+    get:
+      operationId: pomodoros_heatmap_retrieve
+      description: |-
+        回傳指定年月內**每一天**的專注分鐘數列表（單純的數字陣列），供前端直接繪製熱力圖或長條圖，無需自行補零。
+
+        陣列長度即為當月天數，索引 `i` 對應當月 `i+1` 號的專注時間。
+      summary: 取得指定月份每日專注時間列表
+      parameters:
+      - in: query
+        name: month
+        schema:
+          type: integer
+        description: 月份（1~12），預設當月
+      - in: query
+        name: year
+        schema:
+          type: integer
+        description: 年份，預設當年
+      tags:
+      - 番茄鐘紀錄
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: number
+                  format: float
+              examples:
+                2026年4月的每日分佈:
+                  value:
+                  - 55.0
+                  - 0.0
+                  - 110.5
+                  - 0.0
+                  - 0.0
+                  - 25.0
+                  summary: 2026 年 4 月的每日分佈
+          description: 當月每日專注時間列表（浮點數）
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: year/month 格式錯誤
+  /pomodoros/rebuild-stats/:
+    post:
+      operationId: pomodoros_rebuild_stats_create
+      description: |-
+        從零掃描該使用者所有 `is_completed=True` 的番茄鐘，
+        重新計算並寫回 `total_focus_minutes`、`current_streak`、`longest_streak` 與 `last_completed_date`。
+
+        適用於資料更新後手動修正統計偏差的情況，一般使用者不需主動呼叫。
+      summary: 手動重算生涯統計（從過往資料回溯）
+      tags:
+      - 番茄鐘紀錄
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PomodoroRebuildStats'
+          description: ''
+  /pomodoros/streak/:
+    get:
+      operationId: pomodoros_streak_retrieve
+      description: |-
+        直接讀取 `User` 資料表中維護的生涯統計欄位，不需重新掃描全部番茄鐘，速度極快。
+
+        **current_streak 即時修正**：若上次完成日期已超過昨天，回傳時自動歸零，確保前端始終讀到正確的連續天數，而不需要排程。
+      summary: 取得生涯統計（總時長、連續天數、歷史最高）
+      tags:
+      - 番茄鐘紀錄
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PomodoroStreak'
+          description: ''
+  /pomodoros/summary/:
+    get:
+      operationId: pomodoros_summary_retrieve
+      description: |-
+        根據 `start_date` 與 `end_date` 查詢區間內的專注時間總計與完成番茄鐘個數。
+
+        若未傳入日期參數，預設以**今天**為區間。前端可依「日/週/月」自行組合日期範圍。
+      summary: 取得指定時間區間的統計摘要
+      parameters:
+      - in: query
+        name: end_date
+        schema:
+          type: string
+        description: 結束日期 (YYYY-MM-DD)，預設今天
+      - in: query
+        name: start_date
+        schema:
+          type: string
+        description: 起始日期 (YYYY-MM-DD)，預設今天
+      tags:
+      - 番茄鐘紀錄
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PomodoroSummary'
+          description: ''
+        '400':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+          description: 日期格式錯誤
+  /pomodoros/tags/:
+    get:
+      operationId: pomodoros_tags_list
+      description: |-
+        取得所有已建立的標籤名稱與 ID。
+
+        支援透過 `name` 參數進行模糊遍尋（不區分大小寫）。
+      summary: 查詢標籤列表
+      parameters:
+      - in: query
+        name: name
+        schema:
+          type: string
+        description: 依標籤名稱模糊遍尋（不區分大小寫），例如 `?name=python` 將匹配所有包含 python 的標籤
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      tags:
+      - 標籤
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTagList'
+          description: ''
+    post:
+      operationId: pomodoros_tags_create
+      description: 手動建立新的標籤。注意：在建立番茄鐘紀錄時，若傳入新標籤也會自動建立。
+      summary: 新增標籤
+      tags:
+      - 標籤
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+          description: ''
+  /pomodoros/tags/{id}/:
+    get:
+      operationId: pomodoros_tags_retrieve
+      description: 標籤管理的 CRUD ViewSet，讀取操作免認證，寫入操作需登入。
+      summary: 取得特定標籤詳情
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 標籤.
+        required: true
+      tags:
+      - 標籤
+      security:
+      - knoxApiToken: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+          description: ''
+    put:
+      operationId: pomodoros_tags_update
+      description: 標籤管理的 CRUD ViewSet，讀取操作免認證，寫入操作需登入。
+      summary: 更新標籤
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 標籤.
+        required: true
+      tags:
+      - 標籤
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TagRequest'
+        required: true
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+          description: ''
+    patch:
+      operationId: pomodoros_tags_partial_update
+      description: 標籤管理的 CRUD ViewSet，讀取操作免認證，寫入操作需登入。
+      summary: 部分更新標籤
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 標籤.
+        required: true
+      tags:
+      - 標籤
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTagRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTagRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTagRequest'
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Tag'
+          description: ''
+    delete:
+      operationId: pomodoros_tags_destroy
+      description: 刪除標籤。注意：這不會刪除已關聯該標籤的番茄鐘紀錄，但會解除關聯。
+      summary: 刪除標籤
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: integer
+        description: A unique integer value identifying this 標籤.
+        required: true
+      tags:
+      - 標籤
+      security:
+      - knoxApiToken: []
+      responses:
+        '204':
+          description: No response body
+  /pomodoros/tags/stats/:
+    get:
+      operationId: pomodoros_tags_stats_retrieve
+      description: |
+        回傳所有標籤的統計資料。
+
+        每筆資料包含：
+        - `id`, `name`: 標籤基本資訊
+        - `occurrence_count`: 此標籤出現在多少個番茄鐘中（含未完成）
+        - `completed_count`: 此標籤出現在多少個**已完成**（`is_completed=True`）的番茄鐘中
+        - `top_cooccurrences`: 與此標籤同時出現次數最多的前 10 個標籤（陣列）
+      summary: 取得標籤統計資料（出現次數與共現排名）
+      tags:
+      - 標籤
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/TagStats'
+          description: 標籤統計資料列表
+  /pomodoros/ws-doc/timer/:
+    get:
+      operationId: pomodoros_ws_doc_timer_retrieve
+      description: "## ⚠️ 此端點為 WebSocket，非 HTTP 請求\n\n> 連線網址：`ws://{{host}}/pomodoros/ws/timer/`\n\n---\n\n##
+        連線流程\n\n| 步驟 | 方向 | 說明 |\n|:---:|:---:|:---|\n| 1 | Client → Server | 建立 WebSocket
+        連線 |\n| 2 | Server | 接受連線，等待 Client 發送 `start` 指令 |\n| 3 | Client → Server
+        | 發送 `start` 動作並附帶番茄鐘設定 |\n| 4 | Server → Client | 回傳 `started` 確認，開始每秒推送
+        `status` |\n| 5 | Client → Server | 隨時可發送 `pause` / `resume` / `stop` |\n|
+        6 | Server → Client | 完成時推送 `completed`，手動停止推送 `stopped` |\n| 7 | — | 斷線自動停止計時並保存紀錄
+        |\n\n---\n\n## Client → Server 訊息格式\n\n### 1. 啟動番茄鐘 (`start`)\n\n```json\n{\n
+        \ \"action\": \"start\",\n  \"device\": \"esp32-device-uuid\",\n  \"camera\":
+        \"cam-device-uuid\",\n  \"context\": {\n    \"target_count\": 4,\n    \"learning_t\":
+        25,\n    \"short_rest_t\": 5,\n    \"long_rest_t\": 15,\n    \"long_rest_interval\":
+        4\n  }\n}\n```\n\n頂層欄位說明：\n\n| 欄位 | 類型 | 必填 | 說明 |\n|:---|:---:|:---:|:---|\n|
+        `action` | str | ✅ | 固定為 `\"start\"` |\n| `device` | str | ❌ | 執行番茄鐘的裝置 Device
+        ID |\n| `camera` | str | ❌ | 攝影機裝置 Device ID，傳入後 Server 會通知 Vision Manager
+        啟動視訊解析 |\n| `context` | obj | ❌ | 番茄鐘計時設定（詳見下表），未提供則全部使用預設值 |\n\n`context`
+        欄位說明（全部選填，未提供採用內建預設值）：\n\n| 欄位 | 類型 | 預設 | 說明 |\n|:---|:---:|:---:|:---|\n|
+        `target_count` | int | 4 | 目標完成輪數 |\n| `learning_t` | float | 25 | 每次專注學習時長
+        (分鐘) |\n| `short_rest_t` | float | 5 | 短休息時長 (分鐘) |\n| `long_rest_t` | float
+        | 15 | 長休息時長 (分鐘) |\n| `long_rest_interval` | int | 4 | 每幾輪進入一次長休息 |\n\n###
+        2. 暫停番茄鐘 (`pause`)\n\n```json\n{\"action\": \"pause\", \"msg\": \"去接電話\"}\n```\n\n###
+        3. 恢復番茄鐘 (`resume`)\n\n```json\n{\"action\": \"resume\"}\n```\n\n### 4. 停止番茄鐘
+        (`stop`)\n\n```json\n{\"action\": \"stop\", \"msg\": \"提前結束\"}\n```\n\n> `msg`
+        為選填欄位，用於記錄操作原因至歷史紀錄。\n\n---\n\n## Server → Client 訊息格式\n\n### 1. 啟動確認 (`started`)\n\n番茄鐘成功啟動後回傳：\n\n```json\n{\n
+        \ \"type\": \"started\",\n  \"message\": \"番茄鐘已啟動\",\n  \"pomodoro_id\": 42,\n
+        \ \"status\": { ... }\n}\n```\n\n### 2. 定期狀態推送 (`status`)\n\n每秒自動推送一次，包含完整狀態快照：\n\n```json\n{\n
+        \ \"type\": \"status\",\n  \"status\": {\n    \"state\": \"WORK\",\n    \"sub_state\":
+        \"LEARNING\",\n    \"rest_type\": null,\n    \"countdown\": 1423.5,\n    \"current_count\":
+        1,\n    \"target_count\": 4,\n    \"learning_t\": 25,\n    \"short_rest_t\":
+        5,\n    \"long_rest_t\": 15,\n    \"long_rest_interval\": 4,\n    \"start_time\":
+        1710892800.0,\n    \"trigger_time\": 1710894300.0,\n    \"history\": [...]\n
+        \ }\n}\n```\n\n### 3. 完成通知 (`completed`)\n\n所有輪次完成後推送：\n\n```json\n{\n  \"type\":
+        \"completed\",\n  \"message\": \"番茄鐘已完成所有輪次！\",\n  \"status\": { ... }\n}\n```\n\n###
+        4. 停止通知 (`stopped`)\n\n手動停止後回傳：\n\n```json\n{\n  \"type\": \"stopped\",\n
+        \ \"message\": \"番茄鐘已手動停止\",\n  \"status\": { ... }\n}\n```\n\n### 5. 錯誤訊息
+        (`error`)\n\n操作不合法時回傳：\n\n```json\n{\"type\": \"error\", \"message\": \"番茄鐘已在運行中，請先停止再重新啟動\"}\n```\n\n---\n\n##
+        狀態快照 (`status`) 欄位說明\n\n| 欄位 | 類型 | 說明 |\n|:---|:---:|:---|\n| `state` | str
+        | 主狀態：`IDLE` / `WORK` / `PAUSE` |\n| `sub_state` | str\\|null | 次級狀態：`LEARNING`
+        / `REST`（僅 WORK 時有值） |\n| `rest_type` | str\\|null | 休息類型：`LONG_REST` / `SHORT_REST`
+        |\n| `countdown` | float | 當前階段剩餘秒數 |\n| `current_count` | int | 當前輪次 |\n|
+        `target_count` | int | 目標總輪數 |\n| `start_time` | float | 番茄鐘啟動的 Unix 時間戳 |\n|
+        `trigger_time` | float | 下一次自動切換的 Unix 時間戳 |\n| `history` | list | 狀態變化歷程列表
+        |\n\n---\n\n## 狀態流轉圖\n\n```\nIDLE ──(start)──→ WORK/LEARNING\n                    │\n
+        \             (countdown=0)\n                    ↓\n              WORK/REST
+        (SHORT_REST or LONG_REST)\n                    │\n              (countdown=0)\n
+        \                   ↓\n              WORK/LEARNING (current_count++)\n                    │\n
+        \          (current_count > target)\n                    ↓\n                   IDLE
+        (completed)\n\n任意 WORK ──(pause)──→ PAUSE ──(resume)──→ WORK\n任意非 IDLE ──(stop)──→
+        IDLE (stopped)\n```\n\n---\n\n## AI 事件推送補充說明\n\n當 Vision Manager 偵測到疲勞事件（睡覺、無人臉）時，Server
+        會**主動推送** `status` 訊息，\n並附帶額外的 `ai_event` 欄位，前端可據此顯示 AI 介入提示：\n\n```json\n{\n
+        \ \"type\": \"status\",\n  \"status\": { \"state\": \"PAUSE\", \"sub_state\":
+        null, \"countdown\": 800.0, \"...\" : \"...\" },\n  \"ai_event\": \"Sleeping\"\n}\n```\n\n|
+        `ai_event` 值 | 觸發條件 | 番茄鐘動作 |\n|:---|:---|:---|\n| `\"Sleeping\"` | 偵測到閉眼
+        (code=21) | 學習中自動暫停 |\n| `\"No_Face\"` | 畫面無人臉 (code=20) | 學習中自動暫停 |\n| `\"Normal\"`
+        | 偵測到使用者回來 (code=10) | 若為 AI 暫停則自動恢復 |\n\n> 休息階段（`sub_state == REST`）不會因 AI
+        事件而暫停。\n\n---\n\n## 注意事項\n- 番茄鐘運行期間斷線，Server 會自動停止計時並將紀錄保存至資料庫\n- 已登入使用者的番茄鐘紀錄會自動與帳號關聯\n-
+        `context` 僅接受白名單欄位，其他欄位會被忽略\n- 同一連線同時只能運行一個番茄鐘\n- `device` 、 `camera` 欄位接受裝置
+        UUID 字串，格式錯誤會被忽略並記錄警告\n        "
+      summary: 【WS】番茄鐘即時控制 - 計時與狀態推送
+      tags:
+      - 番茄鐘 WebSocket
+      security:
+      - knoxApiToken: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/番茄鐘伺服器推送訊息'
+              examples:
+                啟動確認:
+                  value:
+                    type: started
+                    message: 番茄鐘已啟動
+                    pomodoro_id: 42
+                    status:
+                      state: WORK
+                      sub_state: LEARNING
+                      rest_type: null
+                      countdown: 1500.0
+                      current_count: 1
+                      target_count: 4
+                定期狀態推送-學習中:
+                  value:
+                    type: status
+                    status:
+                      state: WORK
+                      sub_state: LEARNING
+                      rest_type: null
+                      countdown: 1423.5
+                      current_count: 1
+                      target_count: 4
+                  summary: 定期狀態推送 - 學習中
+                定期狀態推送-短休息中:
+                  value:
+                    type: status
+                    status:
+                      state: WORK
+                      sub_state: REST
+                      rest_type: SHORT_REST
+                      countdown: 245.0
+                      current_count: 1
+                      target_count: 4
+                  summary: 定期狀態推送 - 短休息中
+                定期狀態推送-暫停中:
+                  value:
+                    type: status
+                    status:
+                      state: PAUSE
+                      sub_state: null
+                      rest_type: null
+                      countdown: 800.0
+                      current_count: 2
+                      target_count: 4
+                  summary: 定期狀態推送 - 暫停中
+                正常完成:
+                  value:
+                    type: completed
+                    message: 番茄鐘已完成所有輪次！
+                    status:
+                      state: IDLE
+                      sub_state: null
+                      current_count: 5
+                      target_count: 4
+                手動停止:
+                  value:
+                    type: stopped
+                    message: 番茄鐘已手動停止
+                    status:
+                      state: IDLE
+                      sub_state: null
+                      countdown: 0
+                      current_count: 2
+                      target_count: 4
+                錯誤-重複啟動:
+                  value:
+                    type: error
+                    message: 番茄鐘已在運行中，請先停止再重新啟動
+                  summary: 錯誤 - 重複啟動
+          description: 伺服器推送的訊息結構
+components:
+  schemas:
+    ActionEnum:
+      enum:
+      - start
+      - stop
+      type: string
+      description: |-
+        * `start` - start
+        * `stop` - stop
+    Device:
+      type: object
+      properties:
+        id:
+          type: string
+          readOnly: true
+          description: 裝置芯片ID
+        device_name:
+          type: string
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        owner:
+          type: string
+          description: 裝置所屬用戶
+          readOnly: true
+        is_active:
+          type: boolean
+          description: 是否啟用
+        is_online:
+          type: boolean
+          readOnly: true
+          description: 是否在線
+        last_seen:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 最後上線時間
+      required:
+      - device_name
+      - id
+      - is_online
+      - last_seen
+      - owner
+    DeviceRegister:
+      type: object
+      properties:
+        id:
+          type: string
+          description: 裝置芯片ID
+          maxLength: 16
+        device_name:
+          type: string
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        owner:
+          type: string
+          description: 裝置所屬用戶
+          readOnly: true
+        key:
+          type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          description: 是否啟用
+        is_online:
+          type: boolean
+          readOnly: true
+          description: 是否在線
+        last_seen:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 最後上線時間
+      required:
+      - device_name
+      - id
+      - is_online
+      - key
+      - last_seen
+      - owner
+    DeviceRegisterRequest:
+      type: object
+      properties:
+        id:
+          type: string
+          minLength: 1
+          description: 裝置芯片ID
+          maxLength: 16
+        device_name:
+          type: string
+          minLength: 1
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        is_active:
+          type: boolean
+          description: 是否啟用
+      required:
+      - device_name
+      - id
+    DeviceRequest:
+      type: object
+      properties:
+        device_name:
+          type: string
+          minLength: 1
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        is_active:
+          type: boolean
+          description: 是否啟用
+      required:
+      - device_name
+    DeviceTypeEnum:
+      enum:
+      - pomodoro
+      - camera
+      - other
+      type: string
+      description: |-
+        * `pomodoro` - 番茄鐘
+        * `camera` - 攝影機
+        * `other` - 其他
+    EndReasonC49Enum:
+      enum:
+      - IN_PROGRESS
+      - COMPLETED
+      - USER_STOP
+      - DISCONNECTED
+      type: string
+      description: |-
+        * `IN_PROGRESS` - 進行中
+        * `COMPLETED` - 正常完成
+        * `USER_STOP` - 用戶手動停止
+        * `DISCONNECTED` - 連線中斷
+    EndReasonCd3Enum:
+      enum:
+      - IN_PROGRESS
+      - COMPLETED
+      - USER_STOP
+      - DISCONNECTED
+      type: string
+      description: |-
+        * `IN_PROGRESS` - IN_PROGRESS
+        * `COMPLETED` - COMPLETED
+        * `USER_STOP` - USER_STOP
+        * `DISCONNECTED` - DISCONNECTED
+    HistoryRequestItemRequest:
+      type: object
+      properties:
+        start_time:
+          type: string
+          minLength: 1
+          description: 進入此狀態的時間（ISO 8601）
+        end_time:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 最後一筆為 null
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        action_code:
+          type: integer
+          nullable: true
+          description: 唯讀，將被忽略
+        action_name:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 唯讀，將被忽略
+        note:
+          type: string
+          nullable: true
+          minLength: 1
+          description: 用戶備注，可修改並寘入 msg
+        duration:
+          type: number
+          format: double
+          nullable: true
+          description: 唯讀，將被忽略
+      required:
+      - start_time
+      - state
+    HistorySegmentItem:
+      type: object
+      properties:
+        start_time:
+          type: string
+          description: 進入此狀態的時間（ISO 8601, UTC+8）
+        end_time:
+          type: string
+          nullable: true
+          description: 離開此狀態的時間，最後一筆為 null
+        state:
+          $ref: '#/components/schemas/StateEnum'
+        duration:
+          type: number
+          format: double
+          nullable: true
+        action_code:
+          type: integer
+          nullable: true
+        action_name:
+          type: string
+          nullable: true
+        note:
+          type: string
+          nullable: true
+      required:
+      - action_code
+      - action_name
+      - duration
+      - end_time
+      - note
+      - start_time
+      - state
+    ImageFile:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        file:
+          type: string
+          format: uri
+      required:
+      - file
+      - id
+    PaginatedDeviceList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Device'
+    PaginatedPomodoroListList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/PomodoroList'
+    PaginatedTagList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+    PatchedDeviceRequest:
+      type: object
+      properties:
+        device_name:
+          type: string
+          minLength: 1
+          description: 裝置名稱
+          maxLength: 255
+        device_type:
+          allOf:
+          - $ref: '#/components/schemas/DeviceTypeEnum'
+          description: |-
+            裝置類型
+
+            * `pomodoro` - 番茄鐘
+            * `camera` - 攝影機
+            * `other` - 其他
+        is_active:
+          type: boolean
+          description: 是否啟用
+    PatchedPomodoroRequestRequest:
+      type: object
+      properties:
+        device:
+          type: string
+          nullable: true
+          minLength: 1
+        camera:
+          type: string
+          nullable: true
+          minLength: 1
+        end_time:
+          type: string
+          format: date-time
+          nullable: true
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryRequestItemRequest'
+          description: 接受前端直接回傳 GET 的語義化格式（start_time + state），後端自動還原為 DB 格式。action_code/action_name/duration
+            為唯讀欄位，更新時將被忽略。
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 標籤名稱列表，也接受 [{id, name}] 物件列表（自動提取 name）
+        summary:
+          type: string
+          nullable: true
+          minLength: 1
+        is_completed:
+          type: boolean
+        end_reason:
+          $ref: '#/components/schemas/EndReasonCd3Enum'
+    PatchedTagRequest:
+      type: object
+      description: 標籤序列化器
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+    Pomodoro:
+      type: object
+      description: |-
+        番茄鐘紀錄序列化器（讀取 / 更新用）
+
+        讀取時 tags 呈現為名稱字串列表，
+        寫入（update）時接受名稱字串列表並自動建立或關聯。
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          type: string
+          description: 使用者
+          readOnly: true
+        device:
+          type: string
+          description: 執行番茄鐘的裝置
+          nullable: true
+        camera:
+          type: string
+          description: 攝影裝置
+          nullable: true
+        start_time:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 開始時間
+        end_time:
+          type: string
+          format: date-time
+          nullable: true
+          description: 結束時間
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/PomodoroHistory'
+        tags:
+          type: array
+          items:
+            type: string
+            maxLength: 50
+          description: 傳入標籤名稱列表，例如 ['Python', 'Django']
+        summary:
+          type: string
+          description: 摘要
+        is_completed:
+          type: boolean
+          description: 是否完成
+        end_reason:
+          allOf:
+          - $ref: '#/components/schemas/EndReasonC49Enum'
+          description: |-
+            結束原因
+
+            * `IN_PROGRESS` - 進行中
+            * `COMPLETED` - 正常完成
+            * `USER_STOP` - 用戶手動停止
+            * `DISCONNECTED` - 連線中斷
+      required:
+      - history
+      - id
+      - start_time
+      - user
+    PomodoroCreateRequest:
+      type: object
+      description: |-
+        番茄鐘紀錄建立序列化器
+
+        用於 POST 建立新的番茄鐘紀錄，支援同時傳入標籤名稱列表，
+        若標籤不存在會自動建立。
+      properties:
+        device:
+          type: string
+          minLength: 1
+          description: 執行番茄鐘的裝置
+          nullable: true
+        camera:
+          type: string
+          minLength: 1
+          description: 攝影裝置
+          nullable: true
+        start_time:
+          type: string
+          format: date-time
+          description: 開始時間
+        end_time:
+          type: string
+          format: date-time
+          nullable: true
+          description: 結束時間
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/PomodoroHistoryRequest'
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+            maxLength: 50
+          description: 傳入標籤名稱列表，例如 ['Python', 'Django']
+        summary:
+          type: string
+          description: 摘要
+        is_completed:
+          type: boolean
+          description: 是否完成
+        end_reason:
+          allOf:
+          - $ref: '#/components/schemas/EndReasonC49Enum'
+          description: |-
+            結束原因
+
+            * `IN_PROGRESS` - 進行中
+            * `COMPLETED` - 正常完成
+            * `USER_STOP` - 用戶手動停止
+            * `DISCONNECTED` - 連線中斷
+      required:
+      - history
+    PomodoroHistory:
+      type: object
+      description: |-
+        番茄鐘歷史紀錄項目的序列化器
+
+        處理 history JSON 欄位內的單一項目結構驗證。
+      properties:
+        time:
+          type: number
+          format: double
+          description: Unix 時間戳
+        change:
+          type: array
+          items:
+            type: integer
+          description: 狀態變化 [from, to]，整數格式
+          maxItems: 2
+          minItems: 2
+        msg:
+          type: string
+          nullable: true
+      required:
+      - change
+      - time
+    PomodoroHistoryRequest:
+      type: object
+      description: |-
+        番茄鐘歷史紀錄項目的序列化器
+
+        處理 history JSON 欄位內的單一項目結構驗證。
+      properties:
+        time:
+          type: number
+          format: double
+          description: Unix 時間戳
+        change:
+          type: array
+          items:
+            type: integer
+          description: 狀態變化 [from, to]，整數格式
+          maxItems: 2
+          minItems: 2
+        msg:
+          type: string
+          nullable: true
+          minLength: 1
+      required:
+      - change
+      - time
+    PomodoroList:
+      type: object
+      description: |-
+        番茄鐘紀錄列表序列化器
+
+        用於列表查詢，tags 欄位以物件陣列呈現（含 id 與 name）。
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          type: string
+          description: 使用者
+          readOnly: true
+        device:
+          type: string
+          description: 執行番茄鐘的裝置
+          nullable: true
+        camera:
+          type: string
+          description: 攝影裝置
+          nullable: true
+        start_time:
+          type: string
+          format: date-time
+          readOnly: true
+          description: 開始時間
+        end_time:
+          type: string
+          format: date-time
+          readOnly: true
+          nullable: true
+          description: 結束時間
+        tags:
+          type: array
+          items:
+            $ref: '#/components/schemas/Tag'
+          readOnly: true
+        is_completed:
+          type: boolean
+          readOnly: true
+          description: 是否完成
+      required:
+      - end_time
+      - id
+      - is_completed
+      - start_time
+      - tags
+      - user
+    PomodoroRebuildStats:
+      type: object
+      properties:
+        total_focus_minutes:
+          type: number
+          format: double
+          description: 重算後的總專注分鐘
+        current_streak:
+          type: integer
+          description: 目前連續完成天數
+        longest_streak:
+          type: integer
+          description: 歷史最高連續天數
+        last_completed_date:
+          type: string
+          nullable: true
+          description: 最後一筆完成番茄鐘的日期 (YYYY-MM-DD 或 null)
+        rebuilt_count:
+          type: integer
+          description: 掃描的已完成番茄鐘筆數
+      required:
+      - current_streak
+      - last_completed_date
+      - longest_streak
+      - rebuilt_count
+      - total_focus_minutes
+    PomodoroRequestRequest:
+      type: object
+      properties:
+        device:
+          type: string
+          nullable: true
+          minLength: 1
+        camera:
+          type: string
+          nullable: true
+          minLength: 1
+        end_time:
+          type: string
+          format: date-time
+          nullable: true
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistoryRequestItemRequest'
+          description: 接受前端直接回傳 GET 的語義化格式（start_time + state），後端自動還原為 DB 格式。action_code/action_name/duration
+            為唯讀欄位，更新時將被忽略。
+        tags:
+          type: array
+          items:
+            type: string
+            minLength: 1
+          description: 標籤名稱列表，也接受 [{id, name}] 物件列表（自動提取 name）
+        summary:
+          type: string
+          nullable: true
+          minLength: 1
+        is_completed:
+          type: boolean
+        end_reason:
+          $ref: '#/components/schemas/EndReasonCd3Enum'
+    PomodoroResponse:
+      type: object
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        user:
+          type: string
+          readOnly: true
+        device:
+          type: string
+          nullable: true
+        camera:
+          type: string
+          nullable: true
+        start_time:
+          type: string
+          format: date-time
+          readOnly: true
+        end_time:
+          type: string
+          format: date-time
+          nullable: true
+        history:
+          type: array
+          items:
+            $ref: '#/components/schemas/HistorySegmentItem'
+          description: 語義化時間段列表，每筆代表一個完整時間段
+        tags:
+          type: array
+          items:
+            type: string
+          description: 標籤名稱列表
+        summary:
+          type: string
+          nullable: true
+        is_completed:
+          type: boolean
+        end_reason:
+          allOf:
+          - $ref: '#/components/schemas/EndReasonCd3Enum'
+          description: |-
+            結束原因：IN_PROGRESS=進行中, COMPLETED=正常完成, USER_STOP=用戶停止, DISCONNECTED=斷線
+
+            * `IN_PROGRESS` - IN_PROGRESS
+            * `COMPLETED` - COMPLETED
+            * `USER_STOP` - USER_STOP
+            * `DISCONNECTED` - DISCONNECTED
+        stats:
+          allOf:
+          - $ref: '#/components/schemas/PomodoroStats'
+          description: 該番茄鐘的說明文字
+      required:
+      - camera
+      - device
+      - end_reason
+      - end_time
+      - history
+      - id
+      - is_completed
+      - start_time
+      - stats
+      - summary
+      - tags
+      - user
+    PomodoroStats:
+      type: object
+      properties:
+        focus_minutes:
+          type: number
+          format: double
+          description: 累計專注分鐘（WORK 狀態時長）
+        ai_pause_count:
+          type: integer
+          description: AI 自動暫停次數（代號 201~203）
+        user_pause_count:
+          type: integer
+          description: 用戶手動暫停次數（代號 102）
+      required:
+      - ai_pause_count
+      - focus_minutes
+      - user_pause_count
+    PomodoroStreak:
+      type: object
+      properties:
+        total_focus_minutes:
+          type: number
+          format: double
+          description: 全部生涯累計專注分鐘數
+        current_streak:
+          type: integer
+          description: 目前連續有完成番茄鐘的天數（昨天斷鏈則為 0）
+        longest_streak:
+          type: integer
+          description: 歷史連續完成最高紀錄（天數）
+      required:
+      - current_streak
+      - longest_streak
+      - total_focus_minutes
+    PomodoroSummary:
+      type: object
+      properties:
+        focus_minutes:
+          type: number
+          format: double
+          description: 區間內所有番茄鐘的累計專注分鐘數
+        completed_count:
+          type: integer
+          description: 區間內 is_completed=True 的番茄鐘個數
+      required:
+      - completed_count
+      - focus_minutes
+    StateEnum:
+      enum:
+      - IDLE
+      - WORK
+      - PAUSE
+      - LEARNING
+      - REST
+      type: string
+      description: |-
+        * `IDLE` - IDLE
+        * `WORK` - WORK
+        * `PAUSE` - PAUSE
+        * `LEARNING` - LEARNING
+        * `REST` - REST
+    StatusEnum:
+      enum:
+      - success
+      - pending
+      type: string
+      description: |-
+        * `success` - success
+        * `pending` - pending
+    Tag:
+      type: object
+      description: 標籤序列化器
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+      required:
+      - id
+      - name
+    TagRequest:
+      type: object
+      description: 標籤序列化器
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+      required:
+      - name
+    TagStats:
+      type: object
+      description: |-
+        標籤統計序列化器
+
+        在 TagSerializer 基礎上附加：
+        - occurrence_count: 此標籤出現在多少個番茄鐘中
+        - top_cooccurrences: 與此標籤共現次數最多的前 10 個標籤
+
+        為避免 N+1 查詢，View 層須預先將共現資料以 dict 形式
+        注入 serializer context 的 ``cooccurrence_map`` 鍵中。
+
+        context 格式::
+
+            {
+                "cooccurrence_map": {
+                    tag_id: [
+                        {"tag_id": int, "tag_name": str, "count": int},
+                        ...  # 最多 10 筆，已依 count 降冪排序
+                    ]
+                }
+            }
+      properties:
+        id:
+          type: integer
+          readOnly: true
+        name:
+          type: string
+          maxLength: 255
+        occurrence_count:
+          type: integer
+          readOnly: true
+          description: 此標籤出現在多少個番茄鐘中（含未完成）
+        completed_count:
+          type: integer
+          readOnly: true
+          description: 此標籤出現在多少個已完成（is_completed=True）的番茄鐘中
+        top_cooccurrences:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          description: 共現次數最多的前 10 個標籤
+          readOnly: true
+      required:
+      - completed_count
+      - id
+      - name
+      - occurrence_count
+      - top_cooccurrences
+    User:
+      type: object
+      properties:
+        username:
+          type: string
+          description: 使用者顯示名稱，支援多語言文字（中文、英文等），長度 150 字以內
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: 電子郵件
+          maxLength: 254
+        user_id:
+          type: string
+          description: 限制20字符，只能使用英文字母和數字
+          pattern: ^[a-zA-Z0-9]+$
+          maxLength: 20
+        profile_picture:
+          type: string
+          format: uri
+          nullable: true
+          readOnly: true
+        is_staff:
+          type: boolean
+          readOnly: true
+          title: 工作人員狀態
+          description: 指定用戶是否可以登入此管理網站。
+        permissions:
+          type: array
+          items:
+            type: string
+          readOnly: true
+        is_active:
+          type: boolean
+          title: 有效
+          description: 指定是否將此用戶視為活躍用戶。取消選擇此選項而不是刪除帳戶。
+      required:
+      - is_staff
+      - permissions
+      - profile_picture
+      - user_id
+      - username
+    UserRequest:
+      type: object
+      properties:
+        username:
+          type: string
+          minLength: 1
+          description: 使用者顯示名稱，支援多語言文字（中文、英文等），長度 150 字以內
+          maxLength: 150
+        email:
+          type: string
+          format: email
+          title: 電子郵件
+          maxLength: 254
+        user_id:
+          type: string
+          minLength: 1
+          description: 限制20字符，只能使用英文字母和數字
+          pattern: ^[a-zA-Z0-9]+$
+          maxLength: 20
+        profile_picture_id:
+          type: integer
+          writeOnly: true
+          nullable: true
+        password:
+          type: string
+          writeOnly: true
+          minLength: 1
+          title: 密碼
+          maxLength: 128
+        is_active:
+          type: boolean
+          title: 有效
+          description: 指定是否將此用戶視為活躍用戶。取消選擇此選項而不是刪除帳戶。
+      required:
+      - password
+      - user_id
+      - username
+    回傳圖片信息:
+      type: object
+      properties:
+        images_urls:
+          type: array
+          items:
+            type: string
+            format: uri
+          description: 成功保存的圖片的url列表
+        images_pk:
+          type: array
+          items:
+            type: integer
+          description: 成功保存的圖片的主鍵列表
+        errors:
+          type: array
+          items:
+            type: string
+          description: 失敗時的錯誤信息
+      required:
+      - images_pk
+      - images_urls
+    廣播控制請求Request:
+      type: object
+      properties:
+        action:
+          allOf:
+          - $ref: '#/components/schemas/ActionEnum'
+          description: |-
+            操作類型：start 啟動廣播 / stop 停止廣播
+
+            * `start` - start
+            * `stop` - stop
+      required:
+      - action
+    廣播操作回應:
+      type: object
+      properties:
+        status:
+          type: string
+        pid:
+          type: integer
+      required:
+      - status
+    廣播狀態回應:
+      type: object
+      properties:
+        is_broadcasting:
+          type: boolean
+      required:
+      - is_broadcasting
+    收到圖片Request:
+      type: object
+      properties:
+        files:
+          type: array
+          items:
+            type: string
+            format: binary
+          description: 要上傳的圖片，可以多張
+        purpose:
+          type: string
+          minLength: 1
+          description: 上傳圖片的用途。可選值：'USER_PROFILE', 'BLOG_HERO'
+      required:
+      - files
+      - purpose
+    番茄鐘伺服器推送訊息:
+      type: object
+      properties:
+        type:
+          allOf:
+          - $ref: '#/components/schemas/番茄鐘伺服器推送訊息TypeEnum'
+          description: |-
+            訊息類型
+
+            * `started` - started
+            * `status` - status
+            * `completed` - completed
+            * `stopped` - stopped
+            * `error` - error
+        message:
+          type: string
+          description: 人類可讀的訊息說明
+        pomodoro_id:
+          type: integer
+          description: 番茄鐘資料庫紀錄 ID (僅 started 時回傳)
+        status:
+          type: object
+          additionalProperties: {}
+          description: 番茄鐘狀態快照 (詳見狀態快照結構)
+        ai_event:
+          type: string
+          nullable: true
+          description: AI 觸發事件名稱（僅在 AI 自動暫停／恢復時的 status 訊息中出現，例如 'Sleeping', 'No_Face',
+            'Normal'）
+      required:
+      - type
+    番茄鐘伺服器推送訊息TypeEnum:
+      enum:
+      - started
+      - status
+      - completed
+      - stopped
+      - error
+      type: string
+      description: |-
+        * `started` - started
+        * `status` - status
+        * `completed` - completed
+        * `stopped` - stopped
+        * `error` - error
+    登入成功回應:
+      type: object
+      properties:
+        expiry:
+          type: string
+          format: date-time
+        token:
+          type: string
+        user:
+          $ref: '#/components/schemas/User'
+      required:
+      - expiry
+      - token
+      - user
+    登入請求Request:
+      type: object
+      properties:
+        id_or_email:
+          type: string
+          minLength: 1
+          description: 使用者的 user_id（僅限英文數字）或 email 地址
+        password:
+          type: string
+          minLength: 1
+          description: 使用者密碼
+      required:
+      - id_or_email
+      - password
+    設備狀態與操作訊息:
+      type: object
+      properties:
+        type:
+          allOf:
+          - $ref: '#/components/schemas/設備狀態與操作訊息TypeEnum'
+          description: |-
+            訊息類型："pong" (心跳回應)、"register_cam_ack" (攝影機串流註冊確認)、"error" (錯誤)、"pomo_cmd" (AI 觸發的番茄鐘指令)
+
+            * `pong` - pong
+            * `register_cam_ack` - register_cam_ack
+            * `error` - error
+            * `pomo_cmd` - pomo_cmd
+        status:
+          type: string
+          description: 操作狀態，如 "alive"、"success"
+        code:
+          type: string
+          description: 錯誤代碼 (如 AUTH_FAILED)
+        action:
+          type: string
+          description: 番茄鐘控制指令 (如 pause/resume)
+        reason:
+          type: string
+          description: 觸發原因 (如 Sleeping)
+        datetime:
+          type: array
+          items:
+            type: integer
+          description: 時間同步陣列 [year, month, day, weekday, hour, minute, second, 0]
+        message:
+          type: string
+          description: 錯誤時的說明文字
+      required:
+      - type
+    設備狀態與操作訊息TypeEnum:
+      enum:
+      - pong
+      - register_cam_ack
+      - error
+      - pomo_cmd
+      type: string
+      description: |-
+        * `pong` - pong
+        * `register_cam_ack` - register_cam_ack
+        * `error` - error
+        * `pomo_cmd` - pomo_cmd
+    設備配對推送訊息:
+      type: object
+      properties:
+        ip:
+          type: string
+          description: 設備的區域網路 IP，由伺服器從 UDP 封包來源解析注入
+        chip_id:
+          type: string
+          description: 設備唯一識別碼（通常為 ESP32 的 MAC 或芯片 ID）
+        device_type:
+          type: string
+          description: 設備類型，如 "pomodoro"、"camera"、"other"
+        device_name:
+          type: string
+          description: 設備自報名稱（選填）
+      required:
+      - chip_id
+      - device_type
+      - ip
+    註冊成功回應:
+      type: object
+      properties:
+        user:
+          $ref: '#/components/schemas/User'
+        token:
+          type: string
+      required:
+      - token
+      - user
+    賬號列表:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/User'
+        count:
+          type: integer
+        next:
+          type: string
+          format: uri
+          nullable: true
+        previous:
+          type: string
+          format: uri
+          nullable: true
+      required:
+      - count
+      - results
+    領取成功或等待中:
+      type: object
+      properties:
+        status:
+          $ref: '#/components/schemas/StatusEnum'
+        key:
+          type: string
+          description: 僅在 success 時回傳
+      required:
+      - status
+  securitySchemes:
+    knoxApiToken:
+      type: apiKey
+      in: header
+      name: Authorization
+      description: Token-based authentication with required prefix "Token"

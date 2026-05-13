@@ -1,0 +1,35 @@
+{
+  "wifi": {
+    "ssid": "",
+    "password": ""
+  },
+  "server": {
+    "url": "smart-pomodoro.com",
+    "port": null,
+    "timeout": 5
+  },
+  "info": {
+    "type": "pomodoro",
+    "key": ""
+  },
+  "boot": {
+    "debug": true,
+    "background_apps": [
+      "wifiapp",
+      "wsapp"
+    ]
+  },
+  "pomodoro": {
+    "learning_t": 25,
+    "short_rest_t": 5,
+    "long_rest_t": 15,
+    "long_rest_interval": 2,
+    "target_count": 4,
+    "max_offline_records": 10,
+    "buzzer_start": "1350",
+    "buzzer_finish": "135565310",
+    "buzzer_short_rest": "530",
+    "buzzer_long_rest": "53530",
+    "buzzer_work": "350"
+  }
+}

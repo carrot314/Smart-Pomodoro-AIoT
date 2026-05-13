@@ -10,7 +10,7 @@
   },
   "info": {
     "type": "pomodoro",
-    "key": "dee28d3f06bbfc5da8ed5ff1713588c44b3f628cb794476f5ac087b83528bde7"
+    "key": "d03d288a433056835c72ffac31bac1afa2dee1a37d11ba46256877cd78842e67"
   },
   "boot": {
     "debug": true,
@@ -18,5 +18,18 @@
       "wifiapp",
       "wsapp"
     ]
+  },
+  "pomodoro": {
+    "learning_t": 1,
+    "short_rest_t": 1,
+    "long_rest_t": 1,
+    "long_rest_interval": 2,
+    "target_count": 4,
+    "max_offline_records": 10,
+    "buzzer_start": "1350",
+    "buzzer_finish": "135565310",
+    "buzzer_short_rest": "530",
+    "buzzer_long_rest": "53530",
+    "buzzer_work": "350"
   }
 }

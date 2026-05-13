@@ -380,7 +380,7 @@ class DeviceStatusConsumer(AsyncJsonWebsocketConsumer):
                     "datetime": self._format_datetime_for_device(),
                 }
             )
-            print(f"DEBUG: 收到設備 {self.device_id} 的心跳包")
+            # print(f"DEBUG: 收到設備 {self.device_id} 的心跳包")
 
         elif message_type == "pomo_state":
             # ESP32 硬體主動通報番茄鐘生命週期變化，用於連動 AI Vision Worker。

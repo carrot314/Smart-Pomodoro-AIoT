@@ -51,17 +51,17 @@ _TAG_GROUPS: list[list[str]] = [
 ]
 
 # msg 備注池（None 代表只留代碼，不附加備注文字）
-_PAUSE_NOTES: list[str | None] = [
+_PAUSE_NOTES: list[str | None] =[
     None, None, "去喝水", "接電話", "有點睏", "伸展一下", "回個訊息",
 ]
-_RESUME_NOTES: list[str | None] = [
+_RESUME_NOTES: list[str | None] =[
     None, None, "繼續了", "回來了", "好多了",
 ]
-_LEARNING_NOTES: list[str] = [
+_LEARNING_NOTES: list[str] =[
     "這段有點難", "思路卡住了", "剛才走神", "記一下靈感",
     "快到了！", "今天狀態不錯", "有點想睡",
 ]
-_SUMMARY_POOL: list[str] = [
+_SUMMARY_POOL: list[str] =[
     "", "", "",  # 空白機率較高
     "學習 Python", "讀完第三章", "寫完報告初稿",
     "整理會議記錄", "刷了幾道題", "看完那篇論文",
@@ -112,7 +112,7 @@ class Command(BaseCommand):
         """
         groups: dict[int, list[Tag]] = {}
         for group_idx, names in enumerate(_TAG_GROUPS):
-            groups[group_idx] = []
+            groups[group_idx] =[]
             for name in names:
                 tag, _ = Tag.objects.get_or_create(name=name)
                 groups[group_idx].append(tag)
@@ -267,7 +267,7 @@ class Command(BaseCommand):
             stop_at = mock_ts["ts"] + segment_len * random.uniform(0.1, 0.9)
             mock_ts["ts"] = stop_at
 
-            stop_notes = [None, "臨時有事", "今天先到這", "狀態太差了", "有急事"]
+            stop_notes =[None, "臨時有事", "今天先到這", "狀態太差了", "有急事"]
             timer.update(
                 signal=PomodoroSignal.STOP,
                 msg=ActionCode.build_msg(ActionCode.USER_STOP, random.choice(stop_notes)),
@@ -355,13 +355,26 @@ class Command(BaseCommand):
                     end_reason=end_reason,
                 )
 
-                # 隨機綁定 0~5 個同組 Tag（從隨機選定的一個組別中抽取）
-                tag_count = random.randint(0, 5)
-                if tag_count > 0:
-                    # 先隨機選定一個組別，再從該組別中抽取
+                # 以約 1/6 的機率不綁定標籤（維持原有的無標籤機率）
+                if random.randint(0, 5) > 0:
+                    # 先隨機選定一個組別
                     group = random.choice(list(tag_groups.values()))
-                    chosen = random.sample(group, min(tag_count, len(group)))
+                    
+                    # 策略A：分組的第一個元素固定為主 Tag
+                    main_tag = group[0]
+                    
+                    # 從剩餘的標籤中隨機添加 0 到 3 個
+                    sub_tags_pool = group[1:]
+                    additional_count = random.randint(0, 3)
+                    chosen_sub_tags = random.sample(
+                        sub_tags_pool, 
+                        min(additional_count, len(sub_tags_pool))
+                    )
+                    
+                    # 合併主 Tag 與子 Tag
+                    chosen = [main_tag] + chosen_sub_tags
                     pomodoro.tags.set(chosen)
+                    
                     if len(chosen) >= 2:
                         TagCooccurrence.record_cooccurrence(chosen)
 

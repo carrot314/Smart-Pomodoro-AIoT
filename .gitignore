@@ -1,6 +1,7 @@
 *.bin
 _deprecated/
 個人資料/
+backend/media/images/
 # pyrightconfig.json
 docs/dev_logs/
 # Byte-compiled / optimized / DLL files
@@ -234,8 +235,3 @@ __marimo__/
 
 # nodejs
 node_modules/
-
-# 本地 Demo 檔案
-demo/
-frontend/demo/
-frontend/.vite/
